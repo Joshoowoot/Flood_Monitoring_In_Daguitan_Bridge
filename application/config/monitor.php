@@ -6,7 +6,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | Keep this key the same as API_KEY in arduino/daguitan_flood_monitor.ino
 |
 | Preferred ESP32 URL (no spaces):
-|   http://YOUR_PC_LAN_IP/daguitan/ingest.php
+|   http://YOUR_PC_LAN_IP/Flood_Monitoring_In_Daguitan_Bridge/daguitan/ingest.php
 */
 $config['monitor_api_key'] = 'daguitan-esp32-key';
 
@@ -20,8 +20,8 @@ $config['monitor_sensor_height_cm'] = 400;
 $config['monitor_offline_after'] = 90;
 
 /* Water-level thresholds in meters. */
-$config['monitor_threshold_yellow_m'] = 1.50;
-$config['monitor_threshold_red_m'] = 2.50;
+$config['monitor_threshold_yellow_m'] = 0.10;
+$config['monitor_threshold_red_m'] = 0.20;
 
 $config['monitor_station'] = 'Daguitan Bridge Monitoring Station';
 $config['monitor_location'] = 'Daguitan Bridge, Dulag, Leyte';

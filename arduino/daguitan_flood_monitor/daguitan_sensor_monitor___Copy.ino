@@ -67,8 +67,13 @@ const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 // Replace these with your actual Wi-Fi information.
 // DO NOT share your Wi-Fi password with anyone.
 
+<<<<<<< HEAD:arduino/daguitan_flood_monitor/daguitan_sensor_monitor/daguitan_sensor_monitor.ino
 const char* WIFI_SSID     = "Haha";
 const char* WIFI_PASSWORD = "00000001";
+=======
+const char* WIFI_SSID     = "HAHA";
+const char* WIFI_PASSWORD = "ayawdireako";
+>>>>>>> 749bcba4f4b372353f52769a046b58ab773623ef:arduino/daguitan_flood_monitor/daguitan_sensor_monitor___Copy.ino
 
 
 // ======================================================
@@ -76,7 +81,11 @@ const char* WIFI_PASSWORD = "00000001";
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
+<<<<<<< HEAD:arduino/daguitan_flood_monitor/daguitan_sensor_monitor/daguitan_sensor_monitor.ino
 const char* PC_IP = "10.81.86.245";
+=======
+const char* PC_IP = "172.16.0.102";
+>>>>>>> 749bcba4f4b372353f52769a046b58ab773623ef:arduino/daguitan_flood_monitor/daguitan_sensor_monitor___Copy.ino
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -106,7 +115,7 @@ String ingestUrl() {
 //
 // It will be replaced after measuring/calibrating
 // the prototype.
-const float REFERENCE_HEIGHT_CM = 200.0;
+const float REFERENCE_HEIGHT_CM = 69.99;
 
 
 // ======================================================

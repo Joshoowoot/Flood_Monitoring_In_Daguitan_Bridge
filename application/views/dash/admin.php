@@ -6,11 +6,12 @@ $a = $announcement;
 <html lang="en">
 <head>
 	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<title><?php echo html_escape($page_title); ?> · MDRRMO Dulag</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-responsive">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
 </head>
 <body class="dash-body">
 	<header class="dash-top">
@@ -76,8 +77,8 @@ $a = $announcement;
 			<section class="glass-card">
 				<h2>Station configuration</h2>
 				<dl class="dash-dl">
-					<div><dt>Yellow advisory</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> m</dd></div>
-					<div><dt>Red / critical</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> m</dd></div>
+					<div><dt>Yellow advisory</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> m (<?php echo number_format((float) $thresholds['yellow'] * 100, 0); ?> cm)</dd></div>
+					<div><dt>Red / critical</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> m (<?php echo number_format((float) $thresholds['red'] * 100, 0); ?> cm)</dd></div>
 					<div><dt>Sensor height</dt><dd><?php echo (int) $thresholds['height']; ?> cm</dd></div>
 					<div><dt>Public ingest</dt><dd class="mono"><?php echo html_escape($ingest_url); ?></dd></div>
 					<div><dt>ESP32 proxy URL</dt><dd class="mono"><?php echo html_escape($proxy_url); ?></dd></div>
@@ -121,6 +122,6 @@ $a = $announcement;
 	<script>
 		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 5000), JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
 </body>
 </html>

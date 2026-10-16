@@ -43,6 +43,14 @@ Some links use `site_url()` which includes `index.php` depending on config.
 
 **Logout:** `/logout` → `Auth::logout()` → destroys session → redirect `/`.
 
+### SMS broadcast setup
+
+The admin SMS broadcast uses the iProg SMS API (`https://sms.iprogtech.com/api/v1/sms_messages`) with JSON requests and provider `2` for Philippine mobile-network coverage. Configure `IPROG_API_TOKEN` in the Windows system environment, then restart Apache so PHP can read it. `IPROG_SMS_API_TOKEN` is also supported for existing deployments. For XAMPP Apache services that run under `LocalSystem`, a local `application/config/sms_credentials.php` can provide the token instead; that file is Git-ignored and must never be committed.
+
+Because the previous implementation stored the token in source, revoke that token with iProg and configure a replacement before using SMS.
+
+The admin page can broadcast to all resident accounts with registered phone numbers or send the current message to one resident. The recipient list also lets an admin remove a phone number without deleting its resident account; that change is queued for cloud sync. Confirm the recipient and message before sending. The result shows the exact destination, iProg message reference, and submission outcome. A successful gateway response means iProg accepted/submitted the request; it does not prove delivery to each handset. Use the iProg dashboard's delivery reports to confirm final delivery.
+
 ---
 
 ## 3. Route map (all custom routes)
@@ -355,14 +363,38 @@ flowchart LR
 Full schema: `database/mdrrmo_dulag.sql`.  
 Incremental scripts:
 
+For a new local installation, import the full schema. For an existing installation, apply only the migrations for features not already installed; do not rerun `ALTER TABLE` migrations against a schema that already has those columns.
+
 | File | Adds |
 |------|------|
 | `migrate_user_phone_and_logins.sql` | `users.phone`, `last_login_at`, `user_logins` |
+| `migrate_acd_features.sql` | SMS opt-in, sensor telemetry, `audit_log`, `sms_log` |
 | `migrate_admin_portal.sql` | `flood_alerts`, `announcements` |
+| `migrate_announcement_barangay.sql` | `announcements.barangay` for existing installations |
+| `migrate_community_reports.sql` | `community_reports` for resident hazard reports |
+| `migrate_resident_deletions.sql` | `resident_deletions` cloud-sync queue |
 | `migrate_notifications.sql` | `notifications`, `notification_reads` |
-| `hybrid_sync.sql` | Cloud schema notes |
+| `hybrid_sync.sql` | Cloud-side `users` and `water_readings` schema |
 
 Tables are also **auto-created** on first use (`Admin_portal_model`, `Notification_model`, `Sync_model`).
+
+### Hosted cloud database
+
+The cloud database connection defaults to a second local XAMPP schema for development. To use a hosted MySQL database, configure these environment variables on the Windows account that runs Apache and the scheduled PHP CLI task (use Windows system environment variables if Apache runs as a service). Restart Apache and Task Scheduler tasks/processes after changing them; do not put production credentials in source control:
+
+| Variable | Purpose |
+|----------|---------|
+| `FLOOD_CLOUD_DB_HOST` | Hosted MySQL hostname |
+| `FLOOD_CLOUD_DB_PORT` | MySQL port (defaults to `3306`) |
+| `FLOOD_CLOUD_DB_NAME` | Existing database/schema name |
+| `FLOOD_CLOUD_DB_USERNAME` | Database user |
+| `FLOOD_CLOUD_DB_PASSWORD` | Database password |
+
+Create the cloud database/schema with the hosting provider first and allow connections from the web server. The app creates/updates the sync tables after connecting, but does not create a remote database. Then use **Admin → Sync to cloud** and check the sync status and PHP application log if the connection fails. Some providers require additional TLS settings.
+
+For automatic retries even when no new sensor packet or admin request arrives, schedule the CLI worker `php index.php sync_job run` to run once per minute. On Windows, create a Task Scheduler task with the XAMPP PHP executable (for example, `C:\xampp\php\php.exe`) as the program and `index.php sync_job run` as the arguments; set the repository root as the task's working directory. The worker only runs from CLI, copies pending/failed rows when internet is reachable, and returns a non-zero exit code if the cloud connection or copy fails.
+
+The ESP32 firmware stores its unsent queue in Preferences/NVS flash, restores it after restart, and retries every 30 seconds while backlog remains. The queue is bounded to 24 readings; when full, the firmware keeps its existing policy of dropping the oldest unsent entry and reports this over Serial. For local-first operation during an internet outage, the ESP32 must still be able to reach the XAMPP PC's LAN IP over the station's Wi-Fi; the local network, PC, and Apache service must remain available.
 
 ### Table reference
 

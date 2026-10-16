@@ -1,13 +1,104 @@
 {
-    "fetched_at": 1790317879,
+    "fetched_at": 1792124150,
     "weather": {
-        "temp_c": 27,
-        "condition": "Dense drizzle",
-        "theme": "drizzle",
-        "humidity": 91,
-        "rainfall_mm": 0.3,
-        "wind_kmh": 6,
-        "weather_code": 55,
-        "source": "Open-Meteo · Dulag area"
+        "temp_c": 30,
+        "feels_like_c": 37,
+        "condition": "Overcast",
+        "theme": "cloudy",
+        "humidity": 75,
+        "rainfall_mm": 0,
+        "rain_chance": 82,
+        "cloud_pct": 90,
+        "pressure_hpa": 1010,
+        "wind_kmh": 9,
+        "wind_dir": "ESE",
+        "weather_code": 3,
+        "source": "Open-Meteo · Dulag area",
+        "forecast": [
+            {
+                "date": "2026-10-16",
+                "label": "Today",
+                "temp_max": 30,
+                "temp_min": 24,
+                "rain_mm": 6.6,
+                "rain_chance": 82,
+                "wind_kmh": 10,
+                "condition": "Rain showers",
+                "theme": "rainy",
+                "weather_code": 80
+            },
+            {
+                "date": "2026-10-17",
+                "label": "Sat",
+                "temp_max": 30,
+                "temp_min": 24,
+                "rain_mm": 4.3,
+                "rain_chance": 91,
+                "wind_kmh": 8,
+                "condition": "Dense drizzle",
+                "theme": "drizzle",
+                "weather_code": 55
+            },
+            {
+                "date": "2026-10-18",
+                "label": "Sun",
+                "temp_max": 30,
+                "temp_min": 23,
+                "rain_mm": 6,
+                "rain_chance": 95,
+                "wind_kmh": 8,
+                "condition": "Rain showers",
+                "theme": "rainy",
+                "weather_code": 81
+            },
+            {
+                "date": "2026-10-19",
+                "label": "Mon",
+                "temp_max": 29,
+                "temp_min": 23,
+                "rain_mm": 5.8,
+                "rain_chance": 97,
+                "wind_kmh": 6,
+                "condition": "Rain showers",
+                "theme": "rainy",
+                "weather_code": 80
+            },
+            {
+                "date": "2026-10-20",
+                "label": "Tue",
+                "temp_max": 32,
+                "temp_min": 23,
+                "rain_mm": 2.1,
+                "rain_chance": 74,
+                "wind_kmh": 7,
+                "condition": "Light drizzle",
+                "theme": "drizzle",
+                "weather_code": 51
+            },
+            {
+                "date": "2026-10-21",
+                "label": "Wed",
+                "temp_max": 32,
+                "temp_min": 24,
+                "rain_mm": 1.8,
+                "rain_chance": 88,
+                "wind_kmh": 12,
+                "condition": "Light drizzle",
+                "theme": "drizzle",
+                "weather_code": 51
+            },
+            {
+                "date": "2026-10-22",
+                "label": "Thu",
+                "temp_max": 31,
+                "temp_min": 24,
+                "rain_mm": 1.8,
+                "rain_chance": 91,
+                "wind_kmh": 4,
+                "condition": "Light drizzle",
+                "theme": "drizzle",
+                "weather_code": 51
+            }
+        ]
     }
 }
