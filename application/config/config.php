@@ -37,6 +37,10 @@ if ( ! $is_https && in_array($remote_addr, array('127.0.0.1', '::1'), TRUE) && $
 {
 	$is_https = TRUE;
 }
+if (getenv('DAGUITAN_FORCE_HTTPS') === '1')
+{
+	$is_https = TRUE;
+}
 $protocol = $is_https ? 'https' : 'http';
 $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
 $folder = str_replace('\\', '/', dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : ''));
@@ -343,7 +347,22 @@ $config['cache_query_string'] = FALSE;
 | https://codeigniter.com/userguide3/libraries/encryption.html
 |
 */
-$config['encryption_key'] = 'daguitan-mdrrmo-dulag-monitor-key';
+$config['encryption_key'] = getenv('DAGUITAN_ENCRYPTION_KEY');
+if ( ! is_string($config['encryption_key']) || strlen($config['encryption_key']) < 64)
+{
+	$local_secrets_file = APPPATH . 'config' . DIRECTORY_SEPARATOR . 'secrets.php';
+	if (is_file($local_secrets_file))
+	{
+		$local_secrets = require $local_secrets_file;
+		$config['encryption_key'] = is_array($local_secrets) && isset($local_secrets['encryption_key'])
+			? $local_secrets['encryption_key']
+			: '';
+	}
+}
+if ( ! is_string($config['encryption_key']) || strlen($config['encryption_key']) < 64)
+{
+	throw new RuntimeException('Set DAGUITAN_ENCRYPTION_KEY to a randomly generated secret of at least 64 characters, or configure application/config/secrets.php.');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -403,11 +422,11 @@ $config['encryption_key'] = 'daguitan-mdrrmo-dulag-monitor-key';
 $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'ci_session';
 $config['sess_samesite'] = 'Lax';
-$config['sess_expiration'] = 2592000;
+$config['sess_expiration'] = 7200;
 $config['sess_save_path'] = APPPATH . 'cache/sessions';
 $config['sess_match_ip'] = FALSE;
 $config['sess_time_to_update'] = 300;
-$config['sess_regenerate_destroy'] = FALSE;
+$config['sess_regenerate_destroy'] = TRUE;
 
 /*
 |--------------------------------------------------------------------------
@@ -429,7 +448,7 @@ $config['cookie_prefix']	= '';
 $config['cookie_domain']	= '';
 $config['cookie_path']		= '/';
 $config['cookie_secure']	= $is_https;
-$config['cookie_httponly'] 	= FALSE;
+$config['cookie_httponly'] 	= TRUE;
 $config['cookie_samesite'] 	= 'Lax';
 
 /*
@@ -474,12 +493,12 @@ $config['global_xss_filtering'] = FALSE;
 | 'csrf_regenerate' = Regenerate token on every submission
 | 'csrf_exclude_uris' = Array of URIs which ignore CSRF checks
 */
-$config['csrf_protection'] = FALSE;
-$config['csrf_token_name'] = 'csrf_test_name';
-$config['csrf_cookie_name'] = 'csrf_cookie_name';
+$config['csrf_protection'] = TRUE;
+$config['csrf_token_name'] = 'csrf_token';
+$config['csrf_cookie_name'] = 'csrf_cookie';
 $config['csrf_expire'] = 7200;
-$config['csrf_regenerate'] = TRUE;
-$config['csrf_exclude_uris'] = array('api/ingest', 'api/status', 'api/monitor/status', 'api/sync');
+$config['csrf_regenerate'] = FALSE;
+$config['csrf_exclude_uris'] = array('api/ingest', 'api/notifications/push_subscription');
 
 /*
 |--------------------------------------------------------------------------

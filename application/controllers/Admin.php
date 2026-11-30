@@ -4,12 +4,14 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 #[\AllowDynamicProperties]
 class Admin extends CI_Controller {
 
+	protected const ADMIN_TRUST_COOKIE = 'daguitan_admin_trust';
+	protected const ADMIN_TRUST_DAYS = 89;
+
 	protected $nav = array(
 		'dashboard'     => array('label' => 'Dashboard', 'href' => 'admin'),
 		'live'          => array('label' => 'Live Monitoring', 'href' => 'admin/live'),
 		'history'       => array('label' => 'Monitoring History', 'href' => 'admin/history'),
 		'alerts'        => array('label' => 'Flood Alerts', 'href' => 'admin/alerts'),
-		'analytics'     => array('label' => 'Analytics', 'href' => 'admin/analytics'),
 		'sensors'       => array('label' => 'Sensor Status', 'href' => 'admin/sensors'),
 		'announcements' => array('label' => 'Announcements', 'href' => 'admin/announcements'),
 		'community_reports' => array('label' => 'Community Reports', 'href' => 'admin/community-reports'),
@@ -46,61 +48,152 @@ class Admin extends CI_Controller {
 		$username = '';
 		$this->load->model('Monitor_model');
 		$station_health = $this->Monitor_model->station_health();
-		$attempt_window = 15 * 60;
-		$attempts = $this->session->userdata('admin_login_attempts');
-		$attempts = is_array($attempts) ? $attempts : array();
-		$now = time();
-		$recent_attempts = array();
-		foreach ($attempts as $attempt) {
-			if ((int) $attempt > ($now - $attempt_window)) {
-				$recent_attempts[] = (int) $attempt;
-			}
+		$challenge = $this->session->userdata('admin_email_challenge');
+		if ( ! is_array($challenge))
+		{
+			$challenge = NULL;
 		}
-		$this->session->set_userdata('admin_login_attempts', $recent_attempts);
+
 		if ($this->input->method(TRUE) === 'POST')
 		{
-			$username = trim((string) $this->input->post('username'));
-			$password = (string) $this->input->post('password');
-			if (count($recent_attempts) >= 5)
+			if ($this->input->post('cancel_email_challenge') !== NULL)
 			{
-				$wait_minutes = max(1, (int) ceil(($recent_attempts[0] + $attempt_window - $now) / 60));
-				$error = 'Too many sign-in attempts. Please wait ' . $wait_minutes . ' minute' . ($wait_minutes === 1 ? '' : 's') . ' and try again.';
+				$this->session->unset_userdata('admin_email_challenge');
+				$challenge = NULL;
 			}
-			else
+			elseif ($challenge)
 			{
-				$user = $this->Auth_model->verify($username, $password);
+				$ip_address = $this->input->ip_address();
+				$login_name = isset($challenge['username']) ? (string) $challenge['username'] : '';
+				$blocked_seconds = $this->Auth_model->admin_login_block_seconds($login_name, $ip_address);
+				$posted_code = $this->input->post('email_code');
+				$email_code = is_string($posted_code) ? trim($posted_code) : '';
 
-				if ( ! $user)
+				if ($blocked_seconds > 0)
 				{
-					$recent_attempts[] = $now;
-					$this->session->set_userdata('admin_login_attempts', $recent_attempts);
-					$error = 'Incorrect username or password.';
-				}
-				elseif ($user['role'] !== 'admin')
-				{
-					$recent_attempts[] = $now;
-					$this->session->set_userdata('admin_login_attempts', $recent_attempts);
-					$error = 'This page is for MDRRMO administrators only.';
+					$wait_minutes = max(1, (int) ceil($blocked_seconds / 60));
+					$error = 'Too many sign-in attempts. Please wait ' . $wait_minutes . ' minute' . ($wait_minutes === 1 ? '' : 's') . ' and try again.';
 				}
 				else
 				{
-					$this->Auth_model->record_login($user);
-					$this->session->unset_userdata('admin_login_attempts');
-					if ( ! empty($user['last_login_at']))
+					$challenge_active = isset($challenge['user_id'], $challenge['code_hash'], $challenge['expires_at'], $challenge['attempts'], $challenge['auth_version'])
+						&& (int) $challenge['expires_at'] >= time()
+						&& (int) $challenge['attempts'] < 5;
+					$user = $challenge_active
+						? $this->Auth_model->find_admin_for_email_challenge($challenge['user_id'])
+						: NULL;
+					$valid_code = $challenge_active
+						&& preg_match('/^\d{6}$/', $email_code)
+						&& hash_equals(
+							(string) $challenge['code_hash'],
+							hash_hmac('sha256', $email_code, (string) $this->config->item('encryption_key'))
+						);
+
+					if ( ! $challenge_active || ! $user || (int) $user['admin_auth_version'] !== (int) $challenge['auth_version'])
 					{
-						$this->session->set_flashdata('admin_login_notice', 'Last successful sign-in: ' . date('M j, Y g:i A', strtotime($user['last_login_at'])));
+						$this->session->unset_userdata('admin_email_challenge');
+						$challenge = NULL;
+						$error = 'The verification session expired. Sign in again.';
 					}
-					$this->session->set_userdata(array(
-						'auth_user'  => $user['username'],
-						'auth_name'  => $user['name'],
-						'auth_role'  => $user['role'],
-						'auth_phone' => isset($user['phone']) ? $user['phone'] : '',
-						'auth_uid'   => isset($user['record_uid']) ? $user['record_uid'] : '',
-						'auth_id'    => isset($user['id']) ? (int) $user['id'] : 0,
-						'auth_last_activity' => time(),
-					));
-					redirect('admin');
-					return;
+					elseif ($valid_code)
+					{
+						$this->session->unset_userdata('admin_email_challenge');
+						$this->finish_admin_login($user, $login_name, $ip_address, TRUE);
+						return;
+					}
+					else
+					{
+						$challenge['attempts'] = (int) $challenge['attempts'] + 1;
+						if ($challenge['attempts'] >= 5)
+						{
+							$this->session->unset_userdata('admin_email_challenge');
+							$challenge = NULL;
+						}
+						else
+						{
+							$this->session->set_userdata('admin_email_challenge', $challenge);
+						}
+						$this->Auth_model->record_admin_login_failure($login_name, $ip_address);
+						$error = $challenge
+							? 'That code is invalid. Check your email and try again.'
+							: 'Too many incorrect codes. Sign in again to request a new code.';
+					}
+				}
+			}
+			else
+			{
+				$posted_username = $this->input->post('username');
+				$posted_password = $this->input->post('password');
+				$username = is_string($posted_username) ? trim($posted_username) : '';
+				$password = is_string($posted_password) ? $posted_password : '';
+				$ip_address = $this->input->ip_address();
+				$blocked_seconds = $this->Auth_model->admin_login_block_seconds($username, $ip_address);
+
+				if ($blocked_seconds > 0)
+				{
+					$wait_minutes = max(1, (int) ceil($blocked_seconds / 60));
+					$error = 'Too many sign-in attempts. Please wait ' . $wait_minutes . ' minute' . ($wait_minutes === 1 ? '' : 's') . ' and try again.';
+				}
+				else
+				{
+					$user = ($username !== '' && $password !== '' && strlen($username) <= 64 && strlen($password) <= 1024)
+						? $this->Auth_model->verify($username, $password)
+						: NULL;
+					$valid_admin = $user
+						&& $user['role'] === 'admin'
+						&& $this->Auth_model->admin_password_is_initialized($user);
+
+					if ( ! $valid_admin)
+					{
+						$this->Auth_model->record_admin_login_failure($username, $ip_address);
+						$require_email_code_next_login = $this->Auth_model->record_admin_password_failure($username, $ip_address);
+						if ($require_email_code_next_login)
+						{
+							if ($this->Auth_model->revoke_admin_trusted_devices_for_username($username))
+							{
+								$this->clear_admin_trusted_device_cookie();
+							}
+						}
+						$error = 'Unable to sign in. Check your username and password.';
+					}
+					else
+					{
+						$this->Auth_model->clear_admin_password_failures($username, $ip_address);
+						$trusted_token = $this->admin_trusted_device_token();
+						if ($trusted_token !== ''
+							&& $this->Auth_model->is_admin_trusted_device(
+								$user['id'],
+								$user['admin_auth_version'],
+								$trusted_token
+							))
+						{
+							$this->finish_admin_login($user, $username, $ip_address);
+							return;
+						}
+
+						$code = (string) random_int(100000, 999999);
+						$mail_config = $this->config->item('admin_mfa_smtp', 'auth');
+						$recipient = $this->config->item('admin_mfa_email', 'auth');
+						$sent = $this->send_admin_email_code($recipient, $code, $mail_config);
+						if ( ! $sent)
+						{
+							log_message('error', 'Administrator email verification could not be sent. Check SMTP configuration.');
+							$error = 'Could not send the verification email. Please contact the system administrator.';
+						}
+						else
+						{
+							$challenge = array(
+								'user_id' => (int) $user['id'],
+								'username' => $user['username'],
+								'code_hash' => hash_hmac('sha256', $code, (string) $this->config->item('encryption_key')),
+								'expires_at' => time() + 300,
+								'attempts' => 0,
+								'auth_version' => (int) $user['admin_auth_version'],
+							);
+							$this->session->set_userdata('admin_email_challenge', $challenge);
+							$challenge = $this->session->userdata('admin_email_challenge');
+						}
+					}
 				}
 			}
 		}
@@ -112,8 +205,121 @@ class Admin extends CI_Controller {
 			'page_title' => 'Administrator Sign in',
 			'error'      => $error,
 			'username'   => $username,
+			'email_challenge_active' => (bool) $challenge,
 			'station_health' => $station_health,
 		));
+	}
+
+	protected function send_admin_email_code($recipient, $code, $smtp)
+	{
+		if ( ! is_string($recipient) || ! filter_var($recipient, FILTER_VALIDATE_EMAIL)
+			|| ! is_array($smtp) || empty($smtp['host']) || empty($smtp['user']) || empty($smtp['password'])
+			|| empty($smtp['port']))
+		{
+			return FALSE;
+		}
+
+		$this->load->library('email');
+		$this->email->initialize(array(
+			'protocol' => 'smtp',
+			'smtp_host' => $smtp['host'],
+			'smtp_port' => (int) $smtp['port'],
+			'smtp_user' => $smtp['user'],
+			'smtp_pass' => $smtp['password'],
+			'smtp_crypto' => 'tls',
+			'smtp_timeout' => 15,
+			'mailtype' => 'html',
+			'charset' => 'utf-8',
+			'newline' => "\r\n",
+			'crlf' => "\r\n",
+		));
+		$this->email->from($smtp['user'], 'Daguitan Flood Monitor');
+		$this->email->to($recipient);
+		$this->email->subject('Your MDRRMO administrator sign-in code');
+		$this->email->set_alt_message(
+			"Your administrator sign-in code is: " . $code
+			. "\n\nEnter this code on the administrator sign-in page. It expires in 5 minutes."
+			. "\n\nNever share this code. If you did not request it, you can ignore this email."
+		);
+		$this->email->message($this->load->view('emails/admin_signin_code', array('code' => $code), TRUE));
+
+		return $this->email->send();
+	}
+
+	protected function finish_admin_login($user, $username, $ip_address, $remember_device = FALSE)
+	{
+		$device_remembered = ! $remember_device || $this->remember_admin_browser($user);
+		$this->Auth_model->record_login($user);
+		$this->Auth_model->clear_admin_login_failures($username, $ip_address);
+		$this->session->sess_regenerate(TRUE);
+		if ($remember_device && ! $device_remembered)
+		{
+			$this->session->set_flashdata('admin_login_notice', 'Sign-in succeeded, but this browser could not be remembered. Email verification will be required next time.');
+		}
+		elseif ( ! empty($user['last_login_at']))
+		{
+			$this->session->set_flashdata('admin_login_notice', 'Last successful sign-in: ' . date('M j, Y g:i A', strtotime($user['last_login_at'])));
+		}
+		$this->session->set_userdata(array(
+			'auth_user'  => $user['username'],
+			'auth_name'  => $user['name'],
+			'auth_role'  => $user['role'],
+			'auth_phone' => isset($user['phone']) ? $user['phone'] : '',
+			'auth_uid'   => isset($user['record_uid']) ? $user['record_uid'] : '',
+			'auth_id'    => isset($user['id']) ? (int) $user['id'] : 0,
+			'admin_auth_version' => (int) $user['admin_auth_version'],
+			'auth_last_activity' => time(),
+		));
+		redirect('admin');
+	}
+
+	protected function admin_trusted_device_token()
+	{
+		$token = isset($_COOKIE[self::ADMIN_TRUST_COOKIE]) ? $_COOKIE[self::ADMIN_TRUST_COOKIE] : '';
+		return is_string($token) && preg_match('/^[a-f0-9]{64}$/', $token) ? $token : '';
+	}
+
+	protected function remember_admin_browser($user)
+	{
+		$token = bin2hex(random_bytes(32));
+		$expires_at = time() + (self::ADMIN_TRUST_DAYS * 86400);
+		$this->Auth_model->remember_admin_trusted_device(
+			$user['id'],
+			$user['admin_auth_version'],
+			$token,
+			$expires_at
+		);
+
+		if ( ! setcookie(self::ADMIN_TRUST_COOKIE, $token, $this->admin_trusted_cookie_options($expires_at)))
+		{
+			$this->Auth_model->forget_admin_trusted_device($token);
+			log_message('error', 'Could not set the administrator trusted-device cookie.');
+			return FALSE;
+		}
+
+		$_COOKIE[self::ADMIN_TRUST_COOKIE] = $token;
+		return TRUE;
+	}
+
+	protected function clear_admin_trusted_device_cookie()
+	{
+		setcookie(self::ADMIN_TRUST_COOKIE, '', $this->admin_trusted_cookie_options(time() - 3600));
+		unset($_COOKIE[self::ADMIN_TRUST_COOKIE]);
+	}
+
+	protected function admin_trusted_cookie_options($expires)
+	{
+		$path = parse_url(base_url(), PHP_URL_PATH);
+		$path = is_string($path) && $path !== '' ? rtrim($path, '/') : '';
+		$path = $path === '' ? '/' : $path . '/';
+
+		return array(
+			'expires' => (int) $expires,
+			'path' => $path,
+			'secure' => (bool) $this->config->item('cookie_secure'),
+			'httponly' => TRUE,
+			'samesite' => 'Lax',
+		);
 	}
 
 	public function dashboard()
@@ -122,6 +328,7 @@ class Admin extends CI_Controller {
 		$this->load->model('Admin_portal_model');
 		$ctx = $this->Admin_portal_model->portal_context();
 		$this->Admin_portal_model->sync_alerts_from_monitor($ctx['monitor'], $this->session->userdata('auth_user'));
+		$analytics_view = $this->dashboard_analytics_data($ctx);
 
 		$this->render('dashboard', array(
 			'page_title'   => 'Admin Dashboard',
@@ -132,7 +339,7 @@ class Admin extends CI_Controller {
 			'snapshot'     => $this->Admin_portal_model->dashboard_snapshot(),
 			'recent_logins'=> $this->Admin_portal_model->list_recent_logins(5),
 			'sync_notice'  => $this->session->flashdata('sync_notice'),
-		) + $ctx);
+		) + $analytics_view + $ctx);
 	}
 
 	public function live()
@@ -140,13 +347,51 @@ class Admin extends CI_Controller {
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
 		$ctx = $this->Admin_portal_model->portal_context();
-		$chart = $this->Admin_portal_model->chart_series(800, time() - 3600);
-		$chart['max_points'] = 800;
+		$now = time();
+		$chart = $this->Admin_portal_model->live_chart_series($now - 86400, $now, 1440);
+		$chart['start_ts'] = $now - 86400;
+		$chart['end_ts'] = $now;
+		$chart['max_points'] = 2000;
+		$live_summaries = array();
+		$periods = array(
+			'15m' => array('seconds' => 900, 'label' => 'Last 15 minutes'),
+			'30m' => array('seconds' => 1800, 'label' => 'Last 30 minutes'),
+			'60m' => array('seconds' => 3600, 'label' => 'Last 60 minutes'),
+			'24h' => array('seconds' => 86400, 'label' => 'Last 24 hours'),
+		);
+		foreach ($periods as $key => $period)
+		{
+			$period_start = $now - $period['seconds'];
+			$summary = $this->Admin_portal_model->analytics_summary($period_start, $now);
+			$previous = NULL;
+			$rates = array();
+			foreach ($chart['points'] as $point)
+			{
+				if ((int) $point['ts'] < $period_start)
+				{
+					continue;
+				}
+				if ($previous !== NULL)
+				{
+					$elapsed = (int) $point['ts'] - (int) $previous['ts'];
+					if ($elapsed > 0 && $elapsed <= max(120, (int) $chart['step_seconds'] * 2))
+					{
+						$rates[] = max(0, (((float) $point['water_level_m'] - (float) $previous['water_level_m']) * 100) / ($elapsed / 60));
+					}
+				}
+				$previous = $point;
+			}
+			$summary['peak_rise_cm_min'] = empty($rates) ? NULL : round(max($rates), 2);
+			$summary['label'] = $period['label'];
+			$live_summaries[$key] = $summary;
+		}
 		$this->render('live', array(
-			'page_title'   => 'Live Monitoring',
-			'page_heading' => 'Live monitoring',
-			'page_lede'    => 'Current river level, trend, and field hardware status at Daguitan Bridge.',
+			'page_title'   => 'Live Flood Monitoring',
+			'page_heading' => 'Live Flood Monitoring',
+			'page_lede'    => 'Real-time water-level monitoring and flood condition assessment at Daguitan Bridge, Dulag, Leyte.',
 			'chart'        => $chart,
+			'live_summaries' => $live_summaries,
+			'live_periods' => $periods,
 		) + $ctx);
 	}
 
@@ -215,28 +460,116 @@ class Admin extends CI_Controller {
 	public function analytics()
 	{
 		$this->require_admin();
-		$this->load->model('Admin_portal_model');
-		$ctx = $this->Admin_portal_model->portal_context();
-		$days = (int) $this->input->get('days');
-		if ( ! in_array($days, array(0, 7, 30, 90), TRUE))
+		redirect('admin');
+	}
+
+	protected function dashboard_analytics_data($ctx)
+	{
+		$this->load->model('Monitor_model');
+		$timezone = new DateTimeZone('Asia/Manila');
+		$today = new DateTimeImmutable('today', $timezone);
+		$now = time();
+		$range = (string) $this->input->get('range', TRUE);
+		if ( ! in_array($range, array('today', '7d', '30d', 'custom'), TRUE))
 		{
-			$days = 30;
+			$range = '7d';
 		}
-		$filters = array();
-		if ($days > 0)
+		$range_error = '';
+		$range_start = $today->modify('-6 days');
+		$range_end = $today;
+		$range_from_value = $range_start->format('Y-m-d');
+		$range_to_value = $range_end->format('Y-m-d');
+
+		if ($range === 'today')
 		{
-			$filters['since_ts'] = $this->Admin_portal_model->history_since($days);
+			$range_start = $today;
+			$range_from_value = $today->format('Y-m-d');
+			$range_to_value = $today->format('Y-m-d');
 		}
-		$since = ($days > 0) ? $filters['since_ts'] : NULL;
-		$this->render('analytics', array(
-			'page_title'   => 'Analytics',
-			'page_heading' => 'Analytics',
-			'page_lede'    => 'Historical water levels and warning-band counts from stored sensor readings.',
-			'summary'      => $this->Admin_portal_model->analytics_summary($since),
-			'chart'        => $this->Admin_portal_model->chart_series(500, $since),
-			'history_rows' => $this->Admin_portal_model->history_table(50, $filters),
-			'analytics_days' => $days,
-		) + $ctx);
+		elseif ($range === '30d')
+		{
+			$range_start = $today->modify('-29 days');
+			$range_from_value = $range_start->format('Y-m-d');
+		}
+		elseif ($range === 'custom')
+		{
+			$requested_from = trim((string) $this->input->get('from', TRUE));
+			$requested_to = trim((string) $this->input->get('to', TRUE));
+			$parse_date = function ($value) use ($timezone) {
+				if ( ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value))
+				{
+					return NULL;
+				}
+				$date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, $timezone);
+				$errors = DateTimeImmutable::getLastErrors();
+				if ($date === FALSE || ($errors !== FALSE && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)) || $date->format('Y-m-d') !== $value)
+				{
+					return NULL;
+				}
+				return $date;
+			};
+			$custom_start = $parse_date($requested_from);
+			$custom_end = $parse_date($requested_to);
+			$range_from_value = $requested_from;
+			$range_to_value = $requested_to;
+
+			if ($custom_start === NULL || $custom_end === NULL)
+			{
+				$range_error = 'Choose a valid start and end date for the custom range.';
+			}
+			elseif ($custom_end < $custom_start)
+			{
+				$range_error = 'The end date must be on or after the start date.';
+			}
+			elseif ($custom_end > $today)
+			{
+				$range_error = 'Future dates are not available.';
+			}
+			elseif ($custom_start->diff($custom_end)->days > 365)
+			{
+				$range_error = 'Custom ranges are limited to 366 calendar days.';
+			}
+			else
+			{
+				$range_start = $custom_start;
+				$range_end = $custom_end;
+			}
+
+			if ($range_error !== '')
+			{
+				$range = '7d';
+				$range_start = $today->modify('-6 days');
+				$range_end = $today;
+				$range_from_value = $range_start->format('Y-m-d');
+				$range_to_value = $range_end->format('Y-m-d');
+			}
+		}
+
+		$start_ts = $range_start->getTimestamp();
+		$end_ts = ($range_end->format('Y-m-d') === $today->format('Y-m-d'))
+			? $now
+			: $range_end->setTime(23, 59, 59)->getTimestamp();
+		$end_ts = max($start_ts, min($end_ts, $now));
+		$range_label = $range === 'today' ? 'Today'
+			: ($range === '7d' ? 'Last 7 days'
+			: ($range === '30d' ? 'Last 30 days' : 'Custom range'));
+		$analytics_data = $this->Admin_portal_model->analytics_chart_data($start_ts, $end_ts);
+		$analytics_data['rainfall'] = $this->Monitor_model->historical_rainfall_series($start_ts, $end_ts);
+		$analytics_data['current'] = array(
+			'sensor_status' => isset($ctx['monitor']['sensor_status']) ? $ctx['monitor']['sensor_status'] : 'unavailable',
+			'internet_online' => ! empty($ctx['sync']['internet']),
+		);
+
+		return array(
+			'summary'      => $this->Admin_portal_model->analytics_summary($start_ts, $end_ts),
+			'analytics_data' => $analytics_data,
+			'analytics_range' => $range,
+			'analytics_range_label' => $range_label,
+			'analytics_range_from' => $range_from_value,
+			'analytics_range_to' => $range_to_value,
+			'analytics_today' => $today->format('Y-m-d'),
+			'analytics_range_error' => $range_error,
+		);
 	}
 
 	public function sensors()
@@ -247,7 +580,7 @@ class Admin extends CI_Controller {
 		$this->render('sensors', array(
 			'page_title'   => 'Sensor Status',
 			'page_heading' => 'Sensor & connectivity',
-			'page_lede'    => 'ESP32, JSN-SR04T, network, and power indicators for the bridge station.',
+			'page_lede'    => 'Live device health, telemetry freshness, network status, and cloud upload queue for the bridge station.',
 		) + $ctx);
 	}
 
@@ -569,6 +902,41 @@ class Admin extends CI_Controller {
 			{
 				$error = 'This SMS form has expired. Refresh the page and try again.';
 			}
+			elseif ($action === 'test_connection')
+			{
+				$connection = $this->sms_service->check_connection();
+				if ( ! empty($connection['ok']))
+				{
+					$balance = isset($connection['balance']) ? (float) $connection['balance'] : 0;
+					$success = 'iProg API connection verified. Available SMS credits: ' . number_format($balance, 2) . '. No SMS was sent.';
+				}
+				else
+				{
+					$error = isset($connection['error']) ? $connection['error'] : 'Could not verify the iProg API connection.';
+				}
+			}
+			elseif ($action === 'set_auto_sms')
+			{
+				$enabled_value = (string) $this->input->post('enabled');
+				if ( ! in_array($enabled_value, array('0', '1'), TRUE))
+				{
+					$error = 'Invalid automatic SMS setting. Refresh the page and try again.';
+				}
+				else
+				{
+					$setting_result = $this->Admin_portal_model->set_sms_auto_enabled($enabled_value === '1');
+					if ( ! empty($setting_result['ok']))
+					{
+						$success = $enabled_value === '1'
+							? 'Automatic SMS alerts are on for future transitions into Yellow or Red. No message was sent by enabling this setting.'
+							: 'Automatic SMS alerts are off. Manual SMS broadcasts are still available.';
+					}
+					else
+					{
+						$error = isset($setting_result['error']) ? $setting_result['error'] : 'Could not save the automatic SMS setting.';
+					}
+				}
+			}
 			elseif ($action === 'remove_phone')
 			{
 				$recipient = $this->Admin_portal_model->get_sms_recipient($recipient_id);
@@ -579,11 +947,73 @@ class Admin extends CI_Controller {
 				elseif ($this->Admin_portal_model->clear_resident_phone($recipient_id))
 				{
 					$success = 'Mobile number removed. The resident account was kept.';
+					$residents = $this->Admin_portal_model->list_residents();
+					$recipients = array_values(array_filter($residents, function ($resident) {
+						return ! empty($resident['phone']);
+					}));
 				}
 				else
 				{
 					$error = 'Could not remove the mobile number. Check the database log and try again.';
 				}
+			}
+			elseif ($action === 'bulk_remove_phones')
+			{
+				$posted_recipient_ids = $this->input->post('recipient_ids');
+				if ( ! is_array($posted_recipient_ids) || empty($posted_recipient_ids))
+				{
+					$error = 'Select at least one resident before removing mobile numbers.';
+				}
+				else
+				{
+					$selected_ids = array();
+					foreach ($posted_recipient_ids as $posted_id)
+					{
+						$validated_id = is_scalar($posted_id) ? filter_var($posted_id, FILTER_VALIDATE_INT) : FALSE;
+						if ($validated_id === FALSE || (int) $validated_id < 1)
+						{
+							$error = 'The selected resident list is invalid. Refresh the page and try again.';
+							break;
+						}
+						$selected_ids[] = (int) $validated_id;
+					}
+
+					$selected_ids = array_values(array_unique($selected_ids));
+					if ($error === '' && empty($selected_ids))
+					{
+						$error = 'Select at least one resident before removing mobile numbers.';
+					}
+					if ($error === '')
+					{
+						$removed_count = 0;
+						$failed_count = 0;
+						foreach ($selected_ids as $selected_id)
+						{
+							$recipient = $this->Admin_portal_model->get_sms_recipient($selected_id);
+							if ( ! $recipient || empty($recipient['phone'])
+								|| ! $this->Admin_portal_model->clear_resident_phone($selected_id))
+							{
+								$failed_count++;
+								continue;
+							}
+							$removed_count++;
+						}
+
+						if ($removed_count > 0)
+						{
+							$success = $removed_count . ' mobile number(s) removed. Resident accounts were kept.';
+						}
+						if ($failed_count > 0)
+						{
+							$error = $failed_count . ' selected number(s) could not be removed because they were missing or could not be saved.';
+						}
+					}
+				}
+
+				$residents = $this->Admin_portal_model->list_residents();
+				$recipients = array_values(array_filter($residents, function ($resident) {
+					return ! empty($resident['phone']);
+				}));
 			}
 			elseif ($action === 'send_one' || $action === 'broadcast')
 			{
@@ -643,15 +1073,18 @@ class Admin extends CI_Controller {
 			}
 		}
 
+		$sms_settings = $this->Admin_portal_model->settings();
 		$this->render('sms', array(
 			'page_title' => 'SMS Broadcast',
 			'page_heading' => 'SMS broadcast',
-			'page_lede' => 'Send an emergency text message to residents with a registered mobile number.',
+			'page_lede' => 'Broadcast a reviewed alert to residents with mobile numbers on file, or manage automatic status alerts.',
 			'recipients' => $recipients,
 			'sms_admin_token' => $this->session->userdata('sms_admin_token'),
 			'sms_error' => $error,
 			'sms_success' => $success,
 			'sms_results' => $sms_results,
+			'sms_auto_enabled' => ! empty($sms_settings['notify_residents_sms_auto']),
+			'sms_auto_last_result' => isset($sms_settings['sms_auto_last_result']) ? $sms_settings['sms_auto_last_result'] : NULL,
 		));
 	}
 
@@ -684,7 +1117,9 @@ class Admin extends CI_Controller {
 				'q'      => trim((string) $this->input->get('q')),
 				'status' => trim((string) $this->input->get('status')),
 				'barangay' => trim((string) $this->input->get('barangay')),
-			));
+			), function ($value) {
+				return $value !== '';
+			});
 			redirect('admin/residents' . ($query ? '?' . http_build_query($query) : ''));
 			return;
 		}
@@ -695,7 +1130,16 @@ class Admin extends CI_Controller {
 		$barangay = trim((string) $this->input->get('barangay'));
 		$this->load->model('Hazard_model');
 		$barangays = $this->Hazard_model->barangays();
-		if ($barangay !== '' && $barangay !== '__none__' && ! isset($barangays[$barangay]))
+		$barangay_counts = $this->Admin_portal_model->resident_barangay_counts();
+		$valid_barangay_filters = array_fill_keys(array_keys($barangays), TRUE);
+		foreach ($barangay_counts as $count)
+		{
+			if (isset($count['barangay']) && $count['barangay'] !== '')
+			{
+				$valid_barangay_filters[$count['barangay']] = TRUE;
+			}
+		}
+		if ($barangay !== '' && $barangay !== '__none__' && ! isset($valid_barangay_filters[$barangay]))
 		{
 			$barangay = '';
 		}
@@ -706,7 +1150,7 @@ class Admin extends CI_Controller {
 			'page_lede'    => 'Registered community members with contact details and account status.',
 			'residents'    => $residents,
 			'resident_count' => count($residents),
-			'barangay_counts' => $this->Admin_portal_model->resident_barangay_counts(),
+			'barangay_counts' => $barangay_counts,
 			'barangays' => $barangays,
 			'recent_logins'=> $this->Admin_portal_model->list_recent_logins(15),
 			'resident_delete_token' => $this->session->userdata('resident_delete_token'),
@@ -758,14 +1202,154 @@ class Admin extends CI_Controller {
 		{
 			if ((string) $this->input->post('action') === 'delete')
 			{
-				$this->Evacuation_center_model->delete((int) $this->input->post('id'));
-				$this->session->set_flashdata('sync_notice', 'Evacuation pin deleted.');
+				$delete_id = $this->input->post('id');
+				$existing_center = $this->Evacuation_center_model->find(is_scalar($delete_id) ? (int) $delete_id : 0);
+				$deleted = $this->Evacuation_center_model->delete(is_scalar($delete_id) ? (int) $delete_id : 0);
+				$notice = $deleted
+					? 'Evacuation pin deleted.'
+					: 'The evacuation center could not be deleted. Refresh and try again.';
+				if ($deleted && $existing_center && ! empty($existing_center['image'])
+					&& ! $this->remove_evacuation_center_image($existing_center['image']))
+				{
+					$notice = 'Evacuation pin deleted, but its photo could not be removed. Please contact the system administrator.';
+				}
+				$this->session->set_flashdata('sync_notice', $notice);
 			}
 			else
 			{
-				$id = (int) $this->input->post('id');
-				$this->Evacuation_center_model->save($this->input->post(), $id);
-				$this->session->set_flashdata('sync_notice', $id > 0 ? 'Evacuation pin updated.' : 'Evacuation pin saved.');
+				$id_value = $this->input->post('id');
+				$id = is_scalar($id_value) ? (int) $id_value : 0;
+				$existing_center = $id > 0 ? $this->Evacuation_center_model->find($id) : NULL;
+				$form_values = $this->input->post();
+				foreach (array('name', 'barangay', 'address', 'latitude', 'longitude', 'capacity', 'phone', 'active') as $field)
+				{
+					if (isset($form_values[$field]) && ! is_scalar($form_values[$field]))
+					{
+						$form_values[$field] = '';
+					}
+				}
+				$name = trim((string) (isset($form_values['name']) ? $form_values['name'] : ''));
+				$barangay = trim((string) (isset($form_values['barangay']) ? $form_values['barangay'] : ''));
+				$address = trim((string) (isset($form_values['address']) ? $form_values['address'] : ''));
+				$latitude = isset($form_values['latitude']) ? trim((string) $form_values['latitude']) : '';
+				$longitude = isset($form_values['longitude']) ? trim((string) $form_values['longitude']) : '';
+				$capacity = isset($form_values['capacity']) ? trim((string) $form_values['capacity']) : '';
+				$phone = isset($form_values['phone']) ? trim((string) $form_values['phone']) : '';
+				$error = '';
+
+				if ($name === '' || strlen($name) > 160
+					|| $barangay === '' || strlen($barangay) > 80
+					|| $address === '' || strlen($address) > 220)
+				{
+					$error = 'Enter a center name, barangay, and street address or landmark within the indicated length limits.';
+				}
+				elseif ( ! is_numeric($latitude) || (float) $latitude < 9 || (float) $latitude > 12
+					|| ! is_numeric($longitude) || (float) $longitude < 123 || (float) $longitude > 127)
+				{
+					$error = 'Place the pin on the map or enter a valid latitude (9–12) and longitude (123–127) for Dulag.';
+				}
+				elseif (strlen($capacity) > 120 || strlen($phone) > 30)
+				{
+					$error = 'Capacity information must be 120 characters or fewer and the contact number 30 characters or fewer.';
+				}
+				elseif ($id > 0 && ! $this->Evacuation_center_model->find($id))
+				{
+					$error = 'This evacuation center could not be found. Refresh the directory and try again.';
+				}
+
+				$image = NULL;
+				if ($error === '' && isset($_FILES['image']['error'])
+					&& (int) $_FILES['image']['error'] !== UPLOAD_ERR_NO_FILE)
+				{
+					$upload_directory = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'evacuation_center_uploads';
+					if ( ! is_dir($upload_directory) && ! @mkdir($upload_directory, 0750, TRUE) && ! is_dir($upload_directory))
+					{
+						log_message('error', 'Evacuation center photo upload directory could not be created.');
+						$error = 'The photo storage folder is unavailable. Please contact the system administrator.';
+					}
+					else
+					{
+						$this->load->library('upload');
+						$this->upload->initialize(array(
+							'upload_path' => $upload_directory . DIRECTORY_SEPARATOR,
+							'allowed_types' => 'jpg|jpeg|png|webp',
+							'max_size' => 3072,
+							'file_name' => bin2hex(random_bytes(16)),
+							'overwrite' => FALSE,
+							'detect_mime' => TRUE,
+						));
+						if ( ! $this->upload->do_upload('image'))
+						{
+							$error = 'Photo upload failed: ' . trim(strip_tags($this->upload->display_errors('', '')));
+						}
+						else
+						{
+							$upload_data = $this->upload->data();
+							$image = isset($upload_data['file_name']) ? $upload_data['file_name'] : '';
+							$uploaded_image_path = isset($upload_data['full_path']) ? $upload_data['full_path'] : NULL;
+							$image_info = ($uploaded_image_path && is_file($uploaded_image_path))
+								? @getimagesize($uploaded_image_path)
+								: FALSE;
+							if ( ! is_string($image) || ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $image)
+								|| ! is_array($image_info) || empty($image_info['mime'])
+								|| ! in_array($image_info['mime'], array('image/jpeg', 'image/png', 'image/webp'), TRUE))
+							{
+								if ($uploaded_image_path && is_file($uploaded_image_path) && ! @unlink($uploaded_image_path))
+								{
+									log_message('error', 'Could not remove rejected evacuation center photo upload.');
+								}
+								log_message('error', 'Uploaded evacuation center photo failed image validation.');
+								$image = NULL;
+								$error = 'Choose a valid JPG, PNG, or WebP photo.';
+							}
+						}
+					}
+				}
+
+				if ($error === '')
+				{
+					if ($image !== NULL)
+					{
+						$form_values['image'] = $image;
+					}
+					$saved = $this->Evacuation_center_model->save($form_values, $id);
+					if ( ! $saved)
+					{
+						log_message('error', 'Evacuation center could not be saved to the directory data file.');
+						$error = 'The center could not be saved. Check the directory storage and try again.';
+						if ($image !== NULL && ! $this->remove_evacuation_center_image($image))
+						{
+							$error .= ' The new photo could not be removed; contact the system administrator.';
+						}
+					}
+					else
+					{
+						$notice = $id > 0 ? 'Evacuation pin updated.' : 'Evacuation pin saved.';
+						if ($image !== NULL && $existing_center && ! empty($existing_center['image'])
+							&& ! $this->remove_evacuation_center_image($existing_center['image']))
+						{
+							$notice .= ' The previous photo could not be removed; contact the system administrator.';
+						}
+						$this->session->set_flashdata('sync_notice', $notice);
+					}
+				}
+
+				if ($error !== '')
+				{
+					if ($existing_center && ! empty($existing_center['image']))
+					{
+						$form_values['image'] = $existing_center['image'];
+					}
+					else
+					{
+						unset($form_values['image']);
+					}
+					unset($form_values[$this->security->get_csrf_token_name()]);
+					$this->session->set_flashdata('evacuation_error', $error);
+					$this->session->set_flashdata('evacuation_form_values', $form_values);
+					redirect('admin/evacuation' . ($id > 0 ? '?edit=' . $id : ''));
+					return;
+				}
 			}
 			redirect('admin/evacuation');
 			return;
@@ -777,8 +1361,29 @@ class Admin extends CI_Controller {
 			'page_lede'    => 'Pin official evacuation locations by barangay for resident directions and emergency planning.',
 			'centers'      => $this->Evacuation_center_model->all(),
 			'edit_row'     => $edit,
+			'form_values'  => $this->session->flashdata('evacuation_form_values'),
+			'evacuation_error' => $this->session->flashdata('evacuation_error'),
 			'sync_notice'  => $this->session->flashdata('sync_notice'),
 		));
+	}
+
+	protected function remove_evacuation_center_image($name)
+	{
+		if ( ! is_string($name) || ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $name))
+		{
+			return FALSE;
+		}
+		$path = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'evacuation_center_uploads' . DIRECTORY_SEPARATOR . $name;
+		if ( ! is_file($path))
+		{
+			return TRUE;
+		}
+		if ( ! @unlink($path))
+		{
+			log_message('error', 'Could not remove evacuation center photo ' . $name . '.');
+			return FALSE;
+		}
+		return TRUE;
 	}
 
 	public function hazards()
@@ -933,12 +1538,15 @@ class Admin extends CI_Controller {
 			return;
 		}
 
+		$this->load->library('web_push_service');
+		$push_delivery = $this->web_push_service->client_config();
 		$this->render('settings', array(
 			'page_title'   => 'Settings',
 			'page_heading' => 'Settings',
 			'page_lede'    => 'Flood thresholds, monitoring windows, and notification preferences.',
 			'sync_notice'  => $this->session->flashdata('sync_notice'),
 			'ingest_url'   => rtrim(base_url(), '/') . '/index.php/api/ingest',
+			'push_delivery_configured' => ! empty($push_delivery['configured']),
 			'published_announcements' => $this->Admin_portal_model->count_published_announcements(),
 		) + $ctx);
 	}
@@ -985,6 +1593,49 @@ class Admin extends CI_Controller {
 		}
 		fclose($out);
 		exit;
+	}
+
+	public function residents_export_pdf()
+	{
+		$this->require_admin();
+		$this->load->model('Admin_portal_model');
+		$this->load->model('Hazard_model');
+		$search = trim((string) $this->input->get('q'));
+		$status = trim((string) $this->input->get('status'));
+		$barangay = trim((string) $this->input->get('barangay'));
+		$rows = $this->Admin_portal_model->list_residents($search, $status, $barangay);
+		$barangays = $this->Hazard_model->barangays();
+		$barangay_label = $barangay === '__none__'
+			? 'Not specified'
+			: ($barangay !== '' && isset($barangays[$barangay]) ? $barangays[$barangay] : ($barangay !== '' ? $barangay : 'All barangays'));
+		$status_labels = array(
+			'' => 'All account activity',
+			'active' => 'Signed in at least once',
+			'no_phone' => 'Missing mobile number',
+		);
+		$filter_parts = array();
+		if ($search !== '')
+		{
+			$filter_parts[] = 'Search: ' . $search;
+		}
+		if ($barangay !== '')
+		{
+			$filter_parts[] = 'Barangay: ' . $barangay_label;
+		}
+		$filter_parts[] = isset($status_labels[$status]) ? $status_labels[$status] : 'All account activity';
+
+		$this->load->library('Residents_report_pdf');
+		$pdf = $this->residents_report_pdf->render($rows, array(
+			'generated' => date('F j, Y g:i:s A'),
+			'filters' => implode(' | ', $filter_parts),
+			'record_count' => count($rows),
+		));
+
+		$this->output
+			->set_header('Content-Type: application/pdf')
+			->set_header('Content-Disposition: attachment; filename=daguitan-residents-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_output($pdf);
 	}
 
 	protected function is_safe_admin_return($url)
@@ -1040,24 +1691,130 @@ class Admin extends CI_Controller {
 		exit;
 	}
 
+	public function history_export_pdf()
+	{
+		$this->require_admin();
+		$this->load->model('Admin_portal_model');
+		$date_from = $this->input->get('date_from');
+		$date_to = $this->input->get('date_to');
+		$warning = trim((string) $this->input->get('warning'));
+		$date_from_ts = $date_from ? strtotime($date_from) : NULL;
+		$date_to_ts = $date_to ? strtotime($date_to . ' 23:59:59') : NULL;
+		$filters = array(
+			'warning'   => $warning,
+			'date_from' => $date_from_ts,
+			'date_to'   => $date_to_ts,
+		);
+		$rows = $this->Admin_portal_model->history_table(2000, $filters);
+		$history_chart = $this->Admin_portal_model->history_chart_series();
+		$chart_period = trim((string) $this->input->get('period'));
+		if ( ! isset($history_chart['periods'][$chart_period]))
+		{
+			$chart_period = 'week';
+		}
+		$this->load->library('History_report_pdf');
+		$pdf = $this->history_report_pdf->render($rows, array(
+			'date_from' => $date_from_ts !== NULL && $date_from_ts !== FALSE ? date('F j, Y', $date_from_ts) : 'All available dates',
+			'date_to'   => $date_to_ts !== NULL && $date_to_ts !== FALSE ? date('F j, Y', $date_to_ts) : 'Present',
+			'warning'   => $warning,
+			'generated' => date('F j, Y g:i:s A'),
+			'record_count' => count($rows),
+			'chart' => $history_chart['periods'][$chart_period],
+			'chart_label' => $history_chart['periods'][$chart_period]['label'],
+			'yellow_threshold' => $history_chart['yellow'],
+			'red_threshold' => $history_chart['red'],
+		));
+
+		$this->output
+			->set_header('Content-Type: application/pdf')
+			->set_header('Content-Disposition: attachment; filename=daguitan-history-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_output($pdf);
+	}
+
 	public function reports_export()
 	{
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
 		$ctx = $this->Admin_portal_model->portal_context();
-		$summary = $this->Admin_portal_model->analytics_summary();
+		$since_30 = $this->Admin_portal_model->history_since(30);
+		$summary = $this->Admin_portal_model->analytics_summary($since_30);
+		$history_rows = $this->Admin_portal_model->history_table(30, array('since_ts' => $since_30));
+		$alerts = $this->Admin_portal_model->list_alerts(20);
+		$generated_at = date('Y-m-d H:i:s');
+		$has_readings = ! empty($summary['available']) && (int) $summary['readings'] > 0;
 		header('Content-Type: text/csv; charset=utf-8');
-		header('Content-Disposition: attachment; filename=daguitan-report-' . date('Y-m-d') . '.csv');
+		header('Content-Disposition: attachment; filename=daguitan-operations-report-' . date('Y-m-d') . '.csv');
+		header('Cache-Control: private, max-age=0, must-revalidate');
 		$out = fopen('php://output', 'w');
-		fputcsv($out, array('Daguitan Bridge operations report', date('c')));
-		fputcsv($out, array('current_water_level_m', $ctx['monitor']['water_level_m']));
-		fputcsv($out, array('warning_level', $ctx['monitor']['warning_label']));
-		fputcsv($out, array('rate_cm_min', $ctx['monitor']['rate_cm_min']));
-		fputcsv($out, array('ett', $ctx['monitor']['ett_label']));
-		fputcsv($out, array('readings_stored', $summary['readings']));
-		fputcsv($out, array('max_level_m', $summary['max_level']));
-		fputcsv($out, array('min_level_m', $summary['min_level']));
-		fputcsv($out, array('avg_level_m', $summary['avg_level']));
+		fwrite($out, "\xEF\xBB\xBF");
+		fputcsv($out, array('DAGUITAN BRIDGE FLOOD MONITORING REPORT'));
+		fputcsv($out, array('Generated at', $generated_at));
+		fputcsv($out, array('Reporting period', 'Last 30 days'));
+		fputcsv($out, array('Monitoring site', 'Daguitan Bridge'));
+		fputcsv($out, array());
+		fputcsv($out, array('OPERATIONS SUMMARY'));
+		fputcsv($out, array('Metric', 'Value', 'Unit', 'Notes'));
+		fputcsv($out, array('Current water level', number_format((float) $ctx['monitor']['water_level_m'], 2, '.', ''), 'm', 'Latest station reading'));
+		fputcsv($out, array('Warning status', $ctx['monitor']['warning_label'], '', 'Classified using configured thresholds'));
+		fputcsv($out, array('Rate of change', number_format((float) $ctx['monitor']['rate_cm_min'], 2, '.', ''), 'cm/min', 'Latest station trend'));
+		fputcsv($out, array('Estimated time to threshold', $ctx['monitor']['ett_label'], '', 'Based on current trend'));
+		fputcsv($out, array('Stored readings', (int) $summary['readings'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Green threshold readings', (int) $summary['warning_counts']['green'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Yellow threshold readings', (int) $summary['warning_counts']['yellow'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Red threshold readings', (int) $summary['warning_counts']['red'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Active alerts in recent log', count($alerts['active']), 'alerts', 'Latest 20 alert records'));
+		fputcsv($out, array('Alerts in recent log', count($alerts['all']), 'alerts', 'Latest 20 alert records'));
+		fputcsv($out, array());
+		fputcsv($out, array('RECENT WATER LEVEL READINGS'));
+		fputcsv($out, array('Date & time', 'Water level (m)', 'Trend', 'Rate of change (cm/min)', 'Estimated time to threshold', 'Warning status', 'Sensor status', 'Sync status'));
+		if ($history_rows)
+		{
+			foreach ($history_rows as $row)
+			{
+				fputcsv($out, array(
+					date('Y-m-d H:i:s', (int) $row['ts']),
+					number_format((float) $row['water_level_m'], 3, '.', ''),
+					$row['trend_label'],
+					number_format((float) $row['rate_cm_min'], 2, '.', ''),
+					$row['ett_label'],
+					$row['warning_label'],
+					$row['sensor_label'],
+					$row['sync_status'],
+				));
+			}
+		}
+		else
+		{
+			fputcsv($out, array('No stored readings are available for this period.'));
+		}
+		fputcsv($out, array());
+		fputcsv($out, array('RECENT ALERTS'));
+		fputcsv($out, array('Date & time', 'Alert', 'Status'));
+		if ($alerts['all'])
+		{
+			foreach ($alerts['all'] as $alert)
+			{
+				$title = (string) $alert['title'];
+				if (preg_match('/^[\x00-\x20]*[=+\-@]/', $title))
+				{
+					$title = "'" . $title;
+				}
+				$triggered_at = strtotime($alert['triggered_at']);
+				fputcsv($out, array(
+					$triggered_at !== FALSE ? date('Y-m-d H:i:s', $triggered_at) : $alert['triggered_at'],
+					$title,
+					ucfirst($alert['status']),
+				));
+			}
+		}
+		else
+		{
+			fputcsv($out, array('No alert records are available.'));
+		}
 		fclose($out);
 		exit;
 	}

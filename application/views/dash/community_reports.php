@@ -13,21 +13,27 @@ $form_value = function ($key) use ($form_values) {
 <html lang="en">
 <head>
 	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224"><meta name="robots" content="noindex,nofollow">
 	<meta name="description" content="Submit and track a local flooding or hazard report for MDRRMO review.">
 	<title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261012-reports-landscape1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
 </head>
 <body class="portal-page resident-portal community-reports-page">
-	<a class="skip-link" href="#main">Skip to content</a>
 	<div class="gov-bar"><div class="gov-bar__inner"><span>Republic of the Philippines · Municipality of Dulag, Leyte</span><span>Municipal Disaster Risk Reduction and Management Office</span></div></div>
-	<header class="topbar"><div class="topbar__inner"><a class="brand" href="<?php echo html_escape($portal_url); ?>"><span class="brand__mark"><img class="brand__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40"></span><span class="brand__text"><span class="brand__name brand__name--desktop">DAGUITAN FLOOD MONITOR</span><span class="brand__name brand__name--mobile">Daguitan Monitor</span></span></a><div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><span class="btn btn--ghost btn--compact portal-user"><?php echo html_escape($auth_name); ?></span><a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div></div></header>
+	<header class="topbar"><div class="topbar__inner"><?php $this->load->view('partials/resident_mobile_identity'); ?><div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div></div></header>
 	<main id="main" class="resident-layout">
 		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation">
-			<div class="resident-sidebar__profile"><img class="resident-sidebar__avatar resident-sidebar__avatar--logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt=""><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div>
+			<div class="resident-sidebar__profile"><a class="resident-sidebar__avatar-button" href="<?php echo html_escape(site_url('portal/profile#profilePictureCard')); ?>" aria-label="Change profile picture" title="Change profile picture"><img class="resident-sidebar__avatar" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt=""></a><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div>
 			<nav class="resident-sidebar__nav" aria-label="Resident portal">
 				<a href="<?php echo html_escape($portal_url); ?>">Dashboard</a>
 				<a href="<?php echo site_url('portal/go-bag'); ?>">Go Bag</a>
@@ -38,7 +44,6 @@ $form_value = function ($key) use ($form_values) {
 				<a href="<?php echo site_url('portal/help'); ?>">Help / How to Use</a>
 			</nav>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-			<div class="resident-sidebar__government"><span>Republic of the Philippines</span><strong>Municipality of Dulag, Leyte</strong></div>
 		</aside>
 		<div class="resident-layout__content">
 			<section class="hero community-reports-hero">
@@ -58,6 +63,7 @@ $form_value = function ($key) use ($form_values) {
 				<section class="community-report-panel" aria-labelledby="reportFormTitle">
 					<header><p class="card-kicker">Submit a report</p><h2 id="reportFormTitle">What did you observe?</h2><p>Share a specific location and what you saw. Photo is optional.</p></header>
 					<form class="community-report-form" id="communityReportForm" method="post" enctype="multipart/form-data" action="<?php echo site_url('portal/reports'); ?>">
+						<?php echo csrf_field(); ?>
 						<input type="hidden" name="report_token" value="<?php echo html_escape($report_token); ?>">
 						<div class="community-report-form__fields">
 							<label for="reportType">Report type
@@ -126,10 +132,28 @@ $form_value = function ($key) use ($form_values) {
 		</div>
 	</main>
 	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
-	<footer class="footer portal-footer"><div class="portal-footer__inner"><p class="footer__note">In an emergency, follow MDRRMO and barangay instructions. This report form is not monitored as an emergency hotline.</p></div></footer>
+	<nav class="bottom-nav" aria-label="Flood and hazard report quick navigation">
+		<a href="<?php echo html_escape($portal_url); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m3 10 9-7 9 7"/><path d="M5.5 9v11h13V9M9.5 20v-6h5v6"/></svg>
+			<span>Dashboard</span>
+		</a>
+		<a href="<?php echo site_url('portal/reports'); ?>" class="is-active" aria-current="page">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/></svg>
+			<span>Reports</span>
+		</a>
+		<a href="<?php echo site_url('portal/evacuation-centers'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+			<span>Centers</span>
+		</a>
+		<a href="<?php echo site_url('portal/profile'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+			<span>Profile</span>
+		</a>
+	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261007-mobile-plus"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

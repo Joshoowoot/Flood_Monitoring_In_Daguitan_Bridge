@@ -1,27 +1,93 @@
-<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+$w = $weather;
+$wx_theme = isset($w['theme']) ? (string) $w['theme'] : 'cloudy';
+if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
+{
+	$wx_theme = 'cloudy';
+}
+$about_slide_groups = array(
+	array(
+		'label' => 'Flood Monitoring',
+		'folder' => 'FLOOD MONITORING',
+	),
+	array(
+		'label' => 'Gawad Kahandaan',
+		'folder' => 'GAWAD KAHANDAAN',
+	),
+	array(
+		'label' => 'River Cleaning for Safer Dulag',
+		'folder' => 'RIVER CLEANING for SAFER DULAG',
+	),
+);
+$about_slides = array();
+foreach ($about_slide_groups as $about_slide_group) {
+	$about_image_files = glob(FCPATH . 'assets/img/' . $about_slide_group['folder'] . '/*.{jpg,jpeg,png,webp}', GLOB_BRACE);
+	if (!is_array($about_image_files)) continue;
+	foreach ($about_image_files as $about_image_file) {
+		$about_slides[] = array(
+			'label' => $about_slide_group['label'],
+			'url' => $asset_url . 'img/' . rawurlencode($about_slide_group['folder']) . '/' . rawurlencode(basename($about_image_file)),
+		);
+	}
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="description" content="Learn how the Daguitan Flood Monitor supports river-level awareness and early-warning information for Daguitan Bridge, Dulag, Leyte.">
 	<title><?php echo html_escape($page_title); ?> · Dulag, Leyte</title>
 	<link rel="manifest" href="<?php echo html_escape($base_url); ?>manifest.webmanifest">
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
 	<link rel="apple-touch-icon" href="<?php echo html_escape($asset_url); ?>icons/pwa-icon-192.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-panel3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-publicheader1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261129-about-org-mobile-compact-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-red-glass-footer-v114">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-about-laptop-v15">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
 </head>
-<body class="landing-page about-page">
-	<a class="skip-link" href="#main">Skip to content</a>
+<body class="landing-page landing-home about-page">
 
 	<div class="gov-bar">
 		<div class="gov-bar__inner">
 			<span>Republic of the Philippines · Municipality of Dulag, Leyte</span>
 			<span>Municipal Disaster Risk Reduction and Management Office</span>
 		</div>
+	</div>
+
+	<div class="wx-scene" id="wxScene" data-theme="<?php echo html_escape($wx_theme); ?>" data-weather-state="loading" data-wind="calm" aria-hidden="true">
+		<div class="wx-sky"></div>
+		<div class="wx-sun">
+			<div class="wx-sun__glow"></div>
+			<div class="wx-sun__disc"></div>
+		</div>
+		<div class="wx-clouds">
+			<div class="wx-cloud wx-cloud--1"></div>
+			<div class="wx-cloud wx-cloud--2"></div>
+			<div class="wx-cloud wx-cloud--3"></div>
+			<div class="wx-cloud wx-cloud--4"></div>
+			<div class="wx-cloud wx-cloud--5"></div>
+			<div class="wx-cloud wx-cloud--6"></div>
+			<div class="wx-cloud wx-cloud--7"></div>
+			<div class="wx-cloud wx-cloud--8"></div>
+		</div>
+		<div class="wx-rain wx-rain--back" id="wxRainBack"></div>
+		<div class="wx-rain wx-rain--front" id="wxRainFront"></div>
+		<div class="wx-lightning"></div>
+		<div class="wx-fog"></div>
+		<div class="wx-ground"></div>
+		<svg class="wx-river" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
+			<path class="wx-river__wave wx-river__wave--1" d="M0,120 C240,90 480,150 720,110 S1200,80 1440,120 L1440,200 L0,200 Z"/>
+			<path class="wx-river__wave wx-river__wave--2" d="M0,140 C360,160 720,100 1080,130 S1320,150 1440,135 L1440,200 L0,200 Z"/>
+		</svg>
 	</div>
 
 	<header class="topbar" id="topbar">
@@ -87,7 +153,15 @@
 
 	<main id="main" class="about-main">
 		<section class="about-hero" aria-labelledby="aboutTitle">
-			<img class="about-hero__image" src="<?php echo html_escape($asset_url); ?>img/DULAG.jpg" alt="Dulag, Leyte, the community served by the Daguitan Flood Monitor" fetchpriority="high">
+			<div class="about-hero-carousel" id="aboutHeroCarousel" role="region" aria-roledescription="carousel" aria-label="Flood monitoring, preparedness, and community operations photos">
+				<div class="about-hero-carousel__track" data-about-carousel-track>
+					<?php foreach ($about_slides as $slide_index => $slide): ?>
+					<figure class="about-hero-carousel__slide<?php echo $slide_index === 0 ? ' is-active' : ''; ?>" data-about-carousel-slide role="group" aria-roledescription="slide" aria-hidden="<?php echo $slide_index === 0 ? 'false' : 'true'; ?>" aria-label="<?php echo ($slide_index + 1) . ' of ' . count($about_slides); ?>">
+						<img src="<?php echo html_escape($slide['url']); ?>" alt="<?php echo html_escape($slide['label']); ?> activity in Dulag, Leyte" <?php echo $slide_index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'; ?> decoding="async">
+					</figure>
+					<?php endforeach; ?>
+				</div>
+			</div>
 			<div class="about-hero__copy">
 				<p class="eyebrow">MDRRMO Dulag · System overview</p>
 				<h1 id="aboutTitle">Daguitan Flood Monitor</h1>
@@ -240,6 +314,37 @@
 			</div>
 		</section>
 
+		<section class="about-developers" aria-labelledby="developersTitle">
+			<header class="about-developers__heading">
+				<p class="eyebrow">Project team</p>
+				<h2 id="developersTitle">Development team</h2>
+				<p class="about-section-lede">The people who designed and developed Daguitan Flood Monitor.</p>
+			</header>
+			<div class="about-developers__grid">
+				<article class="about-developer-card">
+					<span class="about-developer-card__avatar" aria-hidden="true">JA</span>
+					<div>
+						<p class="about-developer-card__label">Developer</p>
+						<h3>John Roque B. Abina</h3>
+					</div>
+				</article>
+				<article class="about-developer-card">
+					<span class="about-developer-card__avatar" aria-hidden="true">EA</span>
+					<div>
+						<p class="about-developer-card__label">Developer</p>
+						<h3>Euan Josh Amor</h3>
+					</div>
+				</article>
+				<article class="about-developer-card">
+					<span class="about-developer-card__avatar" aria-hidden="true">JL</span>
+					<div>
+						<p class="about-developer-card__label">Developer</p>
+						<h3>Jennie Merrielle G. Lagunzad</h3>
+					</div>
+				</article>
+			</div>
+		</section>
+
 		<section class="about-flow" aria-labelledby="flowTitle">
 			<p class="eyebrow">Monitoring process</p>
 			<h2 id="flowTitle">From river reading to public notice</h2>
@@ -332,13 +437,62 @@
 	<script>
 		window.DAGUITAN = <?php echo json_encode(array('homeUrl' => $home_url, 'serviceWorkerUrl' => $base_url . 'sw.js'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
+	<script>
+		window.DAGUITAN.weather = <?php echo json_encode($w, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+		window.DAGUITAN.weatherUrl = <?php echo json_encode(site_url('api/weather'), JSON_UNESCAPED_SLASHES); ?>;
+	</script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261016-alert-panel3"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261127-csrf-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
 	<?php endif; ?>
+	<script>
+		(function () {
+			var carousel = document.getElementById('aboutHeroCarousel');
+			if (!carousel) return;
+			var track = carousel.querySelector('[data-about-carousel-track]');
+			var slides = carousel.querySelectorAll('[data-about-carousel-slide]');
+			var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			var activeIndex = 0;
+			var timer = null;
+			if (!track || slides.length === 0) return;
+
+			function showSlide(index) {
+				activeIndex = (index + slides.length) % slides.length;
+				track.style.transform = 'translate3d(-' + (activeIndex * 100) + '%, 0, 0)';
+				slides.forEach(function (slide, slideIndex) {
+					var active = slideIndex === activeIndex;
+					slide.classList.toggle('is-active', active);
+					slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+				});
+			}
+
+			function stopRotation() {
+				if (timer !== null) window.clearInterval(timer);
+				timer = null;
+			}
+
+			function startRotation() {
+				stopRotation();
+				if (reducedMotion || document.hidden || slides.length < 2) return;
+				timer = window.setInterval(function () {
+					showSlide(activeIndex + 1);
+				}, 6000);
+			}
+
+			document.addEventListener('visibilitychange', function () {
+				if (document.hidden) stopRotation();
+				else startRotation();
+			});
+
+			showSlide(0);
+			startRotation();
+		})();
+	</script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

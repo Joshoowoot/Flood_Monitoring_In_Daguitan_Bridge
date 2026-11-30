@@ -11,6 +11,7 @@ class Auth extends CI_Controller {
 		$this->load->helper(array('url', 'form'));
 		$this->load->helper('auth_session');
 		maintain_admin_session($this);
+		maintain_resident_session($this);
 	}
 
 	public function login($role = 'user')
@@ -51,6 +52,12 @@ class Auth extends CI_Controller {
 					$error = 'This sign-in page is for residents only.';
 					$error_field = 'signin-username';
 				}
+				elseif (empty($user['email_verified_at']))
+				{
+					$this->begin_resident_verification($user['id']);
+					redirect('verification-pending');
+					return;
+				}
 				else
 				{
 					$this->Auth_model->record_login($user);
@@ -66,6 +73,7 @@ class Auth extends CI_Controller {
 		$data['username'] = $username;
 		$data['name'] = '';
 		$data['phone'] = '';
+		$data['email'] = '';
 		$data['barangay'] = '';
 		$this->load->model('Hazard_model');
 		$data['barangays'] = $this->Hazard_model->barangays();
@@ -87,19 +95,21 @@ class Auth extends CI_Controller {
 		$username = '';
 		$name = '';
 		$phone = '';
+		$email = '';
 		$barangay = '';
 		if ($this->input->method(TRUE) === 'POST')
 		{
 			$name = trim((string) $this->input->post('name'));
 			$username = strtolower(trim((string) $this->input->post('username')));
 			$phone = trim((string) $this->input->post('phone'));
+			$email = strtolower(trim((string) $this->input->post('email')));
 			$barangay = trim((string) $this->input->post('barangay'));
 			$password = (string) $this->input->post('password');
 			$confirm = (string) $this->input->post('password_confirm');
 
-			if (mb_strlen(trim($name), 'UTF-8') < 2 || mb_strlen(trim($name), 'UTF-8') > 120)
+			if ( ! $this->Auth_model->is_valid_resident_name($name))
 			{
-				$error = 'Enter your full name using 2 to 120 characters.';
+				$error = 'Use 2–120 characters with at least one letter; spaces, apostrophes, periods, and hyphens are allowed.';
 				$error_field = 'signup-name';
 			}
 			elseif ( ! isset($barangays[$barangay]))
@@ -107,12 +117,12 @@ class Auth extends CI_Controller {
 				$error = 'Select your barangay from the list.';
 				$error_field = 'signup-barangay';
 			}
-			elseif ( ! preg_match('/^[a-z0-9_]{3,32}$/', $username))
+			elseif ( ! $this->Auth_model->is_valid_username($username))
 			{
 				$error = 'Username must be 3–32 characters using letters, numbers, or underscore.';
 				$error_field = 'signup-username';
 			}
-			elseif (strlen($password) < 8)
+			elseif ( ! $this->Auth_model->is_valid_resident_password($password))
 			{
 				$error = 'Password must be at least 8 characters.';
 				$error_field = 'signup-password';
@@ -124,7 +134,7 @@ class Auth extends CI_Controller {
 			}
 			else
 			{
-				$result = $this->Auth_model->register_resident($username, $name, $phone, $barangay, $password);
+				$result = $this->Auth_model->register_resident($username, $name, $phone, $email, $barangay, $password);
 				if (empty($result['ok']))
 				{
 					$error = isset($result['error']) ? $result['error'] : 'Could not create your account.';
@@ -134,9 +144,15 @@ class Auth extends CI_Controller {
 				{
 					$this->load->model('Notification_model');
 					$this->Notification_model->on_resident_signup($result['user']);
-					$this->Auth_model->record_login($result['user']);
-					$this->establish_session($result['user']);
-					redirect('portal');
+					$this->begin_resident_verification($result['user']['id']);
+					$delivery = $this->send_resident_verification_email($result['user']['id']);
+					$this->session->set_flashdata(
+						! empty($delivery['ok']) ? 'verification_notice' : 'verification_error',
+						! empty($delivery['ok'])
+							? 'We sent a six-digit verification code to your email address. Enter it to activate your account.'
+							: 'Your account was created, but the verification email could not be sent. ' . $delivery['error']
+					);
+					redirect('verification-pending');
 					return;
 				}
 			}
@@ -148,10 +164,193 @@ class Auth extends CI_Controller {
 		$data['username'] = $username;
 		$data['name'] = $name;
 		$data['phone'] = $phone;
+		$data['email'] = $email;
 		$data['barangay'] = $barangay;
 		$data['barangays'] = $barangays;
 		$data['auth_mode'] = 'signup';
 		$this->load->view('auth/login', $data);
+	}
+
+	public function verification_pending()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		$user_id = (int) $this->session->userdata('resident_verification_user_id');
+		$user = $user_id > 0 ? $this->Auth_model->pending_resident_by_id($user_id) : NULL;
+		if ( ! $user)
+		{
+			$this->session->unset_userdata('resident_verification_user_id');
+			redirect('login');
+			return;
+		}
+		if ( ! empty($user['email_verified_at']))
+		{
+			return $this->complete_resident_verification($user);
+		}
+
+		$data = $this->shell('Verify your email');
+		$data['user'] = $user;
+		$data['notice'] = $this->session->flashdata('verification_notice');
+		$data['error'] = $this->session->flashdata('verification_error');
+		$data['email_missing'] = empty($user['email']);
+		$this->load->view('auth/verification_pending', $data);
+	}
+
+	public function resend_verification()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_404();
+			return;
+		}
+
+		$user_id = (int) $this->session->userdata('resident_verification_user_id');
+		$user = $user_id > 0 ? $this->Auth_model->pending_resident_by_id($user_id) : NULL;
+		if ( ! $user)
+		{
+			$this->session->unset_userdata('resident_verification_user_id');
+			redirect('login');
+			return;
+		}
+		if ( ! empty($user['email_verified_at']))
+		{
+			return $this->complete_resident_verification($user);
+		}
+
+		$email = strtolower(trim((string) $this->input->post('email')));
+		if ($email !== '' && $email !== strtolower((string) $user['email']))
+		{
+			$saved = $this->Auth_model->save_unverified_resident_email($user_id, $email);
+			if (empty($saved['ok']))
+			{
+				$this->session->set_flashdata('verification_error', $saved['error']);
+				redirect('verification-pending');
+				return;
+			}
+		}
+
+		$result = $this->send_resident_verification_email($user_id);
+		$this->session->set_flashdata(
+			! empty($result['ok']) ? 'verification_notice' : 'verification_error',
+			! empty($result['ok'])
+				? 'A new six-digit verification code has been sent. Codes expire after 10 minutes.'
+				: 'Could not send the verification email. ' . $result['error']
+		);
+		redirect('verification-pending');
+	}
+
+	public function verify_email_code()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_404();
+			return;
+		}
+
+		$user_id = (int) $this->session->userdata('resident_verification_user_id');
+		$user = $user_id > 0 ? $this->Auth_model->pending_resident_by_id($user_id) : NULL;
+		if ( ! $user)
+		{
+			$this->session->unset_userdata('resident_verification_user_id');
+			redirect('login');
+			return;
+		}
+
+		$status = $this->Auth_model->verify_resident_email_code(
+			$user_id,
+			(string) $this->input->post('code')
+		);
+		if ($status === 'verified' || $status === 'already_verified')
+		{
+			$user = $this->Auth_model->pending_resident_by_id($user_id);
+			if ($user)
+			{
+				return $this->complete_resident_verification($user);
+			}
+			$this->session->unset_userdata('resident_verification_user_id');
+			redirect('login');
+			return;
+		}
+
+		$messages = array(
+			'expired' => 'That verification code has expired. Request a new code and try again.',
+			'too_many_attempts' => 'Too many incorrect codes. Request a new code to continue.',
+			'invalid_code' => 'That code is incorrect or invalid. Check the email and try again.',
+		);
+		$this->session->set_flashdata(
+			'verification_error',
+			isset($messages[$status]) ? $messages[$status] : 'Could not verify that code. Please request a new one.'
+		);
+		redirect('verification-pending');
+	}
+
+	public function verify_email($token = '')
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		$this->output->set_header('Referrer-Policy: no-referrer');
+		$token = strtolower(trim((string) $token));
+		if ($this->input->method(TRUE) === 'POST')
+		{
+			$token = strtolower(trim((string) $this->input->post('token')));
+			$status = $this->Auth_model->verify_resident_email($token);
+			if ($status === 'verified' || $status === 'already_verified')
+			{
+				$verification = $this->Auth_model->pending_resident_by_id(
+					(int) $this->session->userdata('resident_verification_user_id')
+				);
+				if ($verification)
+				{
+					return $this->complete_resident_verification($verification);
+				}
+			}
+			return $this->render_verification_result($status);
+		}
+		if ($this->input->method(TRUE) !== 'GET')
+		{
+			show_404();
+			return;
+		}
+
+		$status = $this->Auth_model->resident_email_verification_status($token);
+		if ($status !== 'ready')
+		{
+			return $this->render_verification_result($status);
+		}
+
+		$data = $this->shell('Confirm your email');
+		$data['token'] = $token;
+		$this->load->view('auth/verification_confirm', $data);
+	}
+
+	public function check_username()
+	{
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			return $this->output
+				->set_status_header(405)
+				->set_content_type('application/json', 'utf-8')
+				->set_header('Cache-Control: no-store, private')
+				->set_output(json_encode(array('error' => 'Use POST to check username availability.')));
+		}
+
+		$username = strtolower(trim((string) $this->input->post('username')));
+		if ( ! $this->Auth_model->is_valid_username($username))
+		{
+			return $this->output
+				->set_status_header(422)
+				->set_content_type('application/json', 'utf-8')
+				->set_header('Cache-Control: no-store, private')
+				->set_output(json_encode(array('error' => 'Enter a valid username first.')));
+		}
+
+		return $this->output
+			->set_status_header(200)
+			->set_content_type('application/json', 'utf-8')
+			->set_header('Cache-Control: no-store, private')
+			->set_output(json_encode(array(
+				'available' => ! $this->Auth_model->find_by_username($username),
+			)));
 	}
 
 	public function logout()
@@ -163,6 +362,7 @@ class Auth extends CI_Controller {
 
 	protected function establish_session($user)
 	{
+		$this->session->sess_regenerate(TRUE);
 		$this->session->set_userdata(array(
 			'auth_user'  => $user['username'],
 			'auth_name'  => $user['name'],
@@ -172,6 +372,81 @@ class Auth extends CI_Controller {
 			'auth_uid'   => isset($user['record_uid']) ? $user['record_uid'] : '',
 			'auth_id'    => isset($user['id']) ? (int) $user['id'] : 0,
 		));
+	}
+
+	protected function begin_resident_verification($user_id)
+	{
+		$this->session->sess_regenerate(TRUE);
+		$this->session->set_userdata('resident_verification_user_id', (int) $user_id);
+	}
+
+	protected function complete_resident_verification($user)
+	{
+		$this->Auth_model->record_login($user);
+		$this->establish_session($user);
+		$this->session->unset_userdata('resident_verification_user_id');
+		redirect('portal');
+	}
+
+	protected function send_resident_verification_email($user_id)
+	{
+		$issued = $this->Auth_model->issue_resident_email_code($user_id);
+		if (empty($issued['ok']))
+		{
+			$error = isset($issued['error']) ? $issued['error'] : 'Please try again later.';
+			if (isset($issued['retry_after']))
+			{
+				$error .= ' Try again in ' . (int) $issued['retry_after'] . ' seconds.';
+			}
+			return array('ok' => FALSE, 'error' => $error);
+		}
+
+		$smtp = $this->config->item('admin_mfa_smtp', 'auth');
+		$sender = 'mdrrmodulag2026@gmail.com';
+		if ( ! is_array($smtp) || empty($smtp['host']) || empty($smtp['user'])
+			|| empty($smtp['password']) || empty($smtp['port']))
+		{
+			log_message('error', 'Resident verification email is not configured with SMTP credentials.');
+			return array('ok' => FALSE, 'error' => 'Email delivery is not configured. Contact the system administrator.');
+		}
+
+		$this->load->library('email');
+		$this->email->clear(TRUE);
+		$this->email->initialize(array(
+			'protocol' => 'smtp',
+			'smtp_host' => $smtp['host'],
+			'smtp_port' => (int) $smtp['port'],
+			'smtp_user' => $smtp['user'],
+			'smtp_pass' => $smtp['password'],
+			'smtp_crypto' => 'tls',
+			'smtp_timeout' => 15,
+			'mailtype' => 'text',
+			'charset' => 'utf-8',
+			'newline' => "\r\n",
+			'crlf' => "\r\n",
+		));
+		$this->email->from($sender, 'MDRRMO Dulag');
+		$this->email->to($issued['email']);
+		$this->email->subject('Your Daguitan Flood Monitor verification code');
+		$this->email->message(
+			"Hello,\n\nYour six-digit code to verify your Daguitan Flood Monitor resident account is:\n\n"
+			. $issued['code']
+			. "\n\nThis one-time code expires in 10 minutes. If you did not create this account, you can ignore this message."
+		);
+		$sent = $this->email->send();
+		if ( ! $sent)
+		{
+			log_message('error', 'The resident verification email could not be delivered.');
+			return array('ok' => FALSE, 'error' => 'Check the email address and SMTP settings, then try again after the resend cooldown.');
+		}
+		return array('ok' => TRUE);
+	}
+
+	protected function render_verification_result($status)
+	{
+		$data = $this->shell('Email verification');
+		$data['status'] = $status;
+		$this->load->view('auth/verification_result', $data);
 	}
 
 	protected function redirect_for_role($role)

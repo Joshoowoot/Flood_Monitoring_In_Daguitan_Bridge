@@ -7,11 +7,17 @@ $a = $announcement;
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<title><?php echo html_escape($page_title); ?> · MDRRMO Dulag</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-responsive">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-responsive-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 </head>
 <body class="dash-body">
 	<header class="dash-top">
@@ -71,6 +77,7 @@ $a = $announcement;
 					<div><dt>Last cloud copy</dt><dd><?php echo $sync['last_synced_at'] ? html_escape($sync['last_synced_at']) : 'Not yet'; ?></dd></div>
 				</dl>
 				<form method="post" action="<?php echo site_url('admin/sync'); ?>">
+					<?php echo csrf_field(); ?>
 					<button class="btn btn--primary" type="submit">Copy pending to cloud</button>
 				</form>
 			</section>
@@ -120,8 +127,9 @@ $a = $announcement;
 		</section>
 	</main>
 	<script>
-		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 5000), JSON_UNESCAPED_SLASHES); ?>;
+		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 2000), JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

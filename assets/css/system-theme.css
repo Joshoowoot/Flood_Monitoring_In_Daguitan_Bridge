@@ -1,0 +1,410 @@
+:root {
+	--system-red: #9b1224;
+	--system-red-deep: #6e0d1a;
+	--system-red-bright: #c31631;
+	--system-paper: #f5f1ef;
+	--system-surface: #fff;
+	--system-surface-soft: #fbf7f7;
+	--system-ink: #241a1c;
+	--system-muted: #6d5d60;
+	--system-line: rgba(155, 18, 36, 0.12);
+	--system-radius: 16px;
+	--system-shadow: 0 14px 34px rgba(77, 14, 28, 0.08);
+	--system-shadow-hover: 0 18px 38px rgba(77, 14, 28, 0.13);
+}
+
+body {
+	color: var(--system-ink);
+}
+
+.landing-page,
+.resident-portal,
+.auth-body,
+.admin-portal {
+	--red: var(--system-red);
+	--red-deep: var(--system-red-deep);
+	--red-bright: var(--system-red-bright);
+	--paper: var(--system-paper);
+	--ink: var(--system-ink);
+	--muted: var(--system-muted);
+	--line: var(--system-line);
+}
+
+/* Shared public, resident, and admin header */
+body.landing-page:not(.resident-portal) .topbar,
+.resident-portal .topbar,
+.admin-portal .admin-header {
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.055), transparent 55%),
+		linear-gradient(135deg, #771022 0%, #9b1224 58%, #68101d 100%);
+	box-shadow: 0 8px 24px rgba(82, 10, 24, 0.16);
+	backdrop-filter: blur(16px) saturate(120%);
+	-webkit-backdrop-filter: blur(16px) saturate(120%);
+}
+
+body.landing-page:not(.resident-portal) .topbar {
+	color: #fff;
+}
+
+body.landing-page:not(.resident-portal) .topbar .brand__name,
+body.landing-page:not(.resident-portal) .topbar .brand__text,
+body.landing-page:not(.resident-portal) .topbar .nav-desktop a,
+.resident-portal .topbar,
+.admin-portal .admin-header {
+	color: #fff;
+}
+
+body.landing-page:not(.resident-portal) .topbar .icon-btn {
+	border-color: rgba(255, 255, 255, 0.32);
+	color: #fff;
+	background: rgba(255, 255, 255, 0.12);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.landing-page:not(.resident-portal) .topbar .icon-btn:hover,
+body.landing-page:not(.resident-portal) .topbar .icon-btn:focus-visible {
+	border-color: rgba(255, 255, 255, 0.52);
+	color: #fff;
+	background: rgba(255, 255, 255, 0.22);
+}
+
+body.landing-page:not(.resident-portal) .topbar .hamburger span {
+	background: #fff;
+}
+
+body.landing-page:not(.resident-portal) .topbar .nav-desktop a {
+	border-radius: 10px;
+}
+
+.landing-page:not(.resident-portal) .topbar .nav-desktop a:hover,
+.landing-page:not(.resident-portal) .topbar .nav-desktop a:focus-visible,
+.landing-page:not(.resident-portal) .topbar .nav-desktop a.is-current {
+	background: rgba(255, 255, 255, 0.14);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+	color: #fff;
+}
+
+/* Shared navigation and surface hierarchy */
+.landing-page .footer,
+.resident-portal .footer,
+.resident-portal > .footer {
+	background: linear-gradient(135deg, #74101f 0%, #8d1124 56%, #5e0d18 100%);
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+	color: rgba(255, 255, 255, 0.92);
+}
+
+.resident-portal .portal-footer,
+.resident-portal > .footer {
+	box-shadow: 0 -10px 28px rgba(74, 8, 20, 0.12);
+}
+
+.resident-portal .footer a,
+.resident-portal > .footer a,
+.landing-page .footer a {
+	color: #fff;
+}
+
+.landing-page .footer .brand__name,
+.landing-page .footer .footer__place,
+.landing-page .footer__nav a,
+.landing-page .footer__bar p {
+	color: #fff;
+}
+
+.landing-page .footer .brand__logo {
+	border: 1px solid rgba(255, 255, 255, 0.78);
+	background: #fff;
+	box-shadow: 0 2px 8px rgba(45, 0, 9, 0.16);
+}
+
+.landing-page .footer__nav a {
+	border: 1px solid transparent;
+}
+
+.landing-page .footer__nav a:hover,
+.landing-page .footer__nav a:focus-visible,
+.landing-page .footer__nav a.is-current {
+	border-color: rgba(255, 255, 255, 0.18);
+	background: rgba(255, 255, 255, 0.12);
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+	color: #fff;
+}
+
+@media (max-width: 720px) {
+	body.landing-page:not(.resident-portal) .topbar {
+		min-height: 64px;
+	}
+
+	body.landing-page:not(.resident-portal) .topbar__inner {
+		min-height: 64px;
+		padding:
+			0.55rem max(0.75rem, env(safe-area-inset-right))
+			0.55rem max(0.75rem, env(safe-area-inset-left));
+		gap: 0.55rem;
+	}
+
+	body.landing-page:not(.resident-portal) .topbar .brand {
+		gap: 0.55rem;
+	}
+
+	body.landing-page:not(.resident-portal) .topbar .brand__mark {
+		width: 42px;
+		height: 42px;
+		flex: 0 0 42px;
+		border: 1px solid rgba(255, 255, 255, 0.46);
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.12);
+	}
+
+	body.landing-page:not(.resident-portal) .topbar .brand__logo {
+		width: 38px;
+		height: 38px;
+		border: 1px solid rgba(255, 255, 255, 0.9);
+	}
+
+	body.landing-page:not(.resident-portal) .topbar .brand__name--mobile {
+		font-size: 0.94rem;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+
+	body.landing-page:not(.resident-portal) .topbar__actions {
+		gap: 0.5rem;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer {
+		background: rgba(36, 7, 14, 0.48);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__panel {
+		top: calc(72px + env(safe-area-inset-top));
+		right: max(0.65rem, env(safe-area-inset-right));
+		bottom: auto;
+		left: auto;
+		width: min(348px, calc(100vw - 1.3rem));
+		max-height: calc(100dvh - 88px - env(safe-area-inset-top));
+		padding: 0.72rem;
+		border: 1px solid rgba(155, 18, 36, 0.14);
+		border-radius: 18px;
+		background: #fffdfd;
+		box-shadow: 0 18px 46px rgba(63, 6, 17, 0.28);
+		overflow-y: auto;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__head {
+		min-height: 52px;
+		padding: 0 0.1rem 0.55rem 0.65rem;
+		border-bottom: 1px solid rgba(155, 18, 36, 0.11);
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__head p {
+		color: #6e0d1a;
+		font-size: 1.05rem;
+		font-weight: 850;
+		letter-spacing: 0.02em;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__head .icon-btn {
+		width: 44px;
+		height: 44px;
+		border-radius: 12px;
+		border-color: rgba(155, 18, 36, 0.14);
+		color: #8d1124;
+		background: #fff;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav {
+		gap: 0.3rem;
+		margin: 0.65rem 0;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav a {
+		min-height: 50px;
+		padding: 0 0.8rem;
+		border: 1px solid transparent;
+		border-radius: 12px;
+		color: #4e383b;
+		background: #fff;
+		font-size: 0.92rem;
+		font-weight: 750;
+		justify-content: space-between;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav a::after {
+		content: "\203A";
+		width: 24px;
+		height: 24px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		color: #8d1124;
+		background: #fff2f3;
+		font-size: 1.1rem;
+		line-height: 1;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav a.is-current {
+		border-color: rgba(155, 18, 36, 0.18);
+		background: linear-gradient(135deg, #981225, #74101f);
+		box-shadow: 0 8px 18px rgba(155, 18, 36, 0.16);
+		color: #fff;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav a.is-current::after {
+		color: #fff;
+		background: rgba(255, 255, 255, 0.14);
+	}
+
+	body.landing-page:not(.resident-portal) .drawer__nav a:hover,
+	body.landing-page:not(.resident-portal) .drawer__nav a:focus-visible {
+		border-color: rgba(155, 18, 36, 0.14);
+		background: #fff5f6;
+		color: #771022;
+	}
+
+	body.landing-page:not(.resident-portal) .drawer > .btn--block {
+		min-height: 48px;
+		border-radius: 12px;
+		font-size: 0.92rem;
+	}
+}
+
+.landing-page .glass-card,
+.resident-portal .glass-card,
+.admin-portal .glass-card,
+.admin-portal .admin-card,
+.admin-portal .dashboard-card,
+.admin-portal .panel {
+	border: 1px solid var(--system-line);
+	border-radius: var(--system-radius);
+	background: rgba(255, 255, 255, 0.96);
+	box-shadow: var(--system-shadow);
+}
+
+.landing-page .glass-card,
+.resident-portal .glass-card,
+.admin-portal .glass-card,
+.admin-portal .admin-card,
+.admin-portal .dashboard-card,
+.admin-portal .panel {
+	transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.landing-page .glass-card:hover,
+.resident-portal .glass-card:hover,
+.admin-portal .admin-card:hover,
+.admin-portal .dashboard-card:hover,
+.admin-portal .panel:hover {
+	border-color: rgba(155, 18, 36, 0.18);
+	box-shadow: var(--system-shadow-hover);
+}
+
+/* Shared buttons */
+.landing-page .btn--primary,
+.resident-portal .btn--primary,
+.admin-portal .btn--primary,
+.admin-portal button[type="submit"],
+.admin-portal .admin-primary,
+.auth-body .btn--primary,
+.auth-body button[type="submit"] {
+	border: 1px solid rgba(155, 18, 36, 0.2);
+	border-radius: 11px;
+	background: linear-gradient(135deg, #a3152b 0%, #76101f 100%);
+	box-shadow: 0 8px 18px rgba(122, 14, 34, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+	color: #fff;
+	font-weight: 800;
+}
+
+.landing-page .btn--ghost,
+.resident-portal .btn--ghost,
+.admin-portal .btn--ghost,
+.auth-body .btn--ghost {
+	border: 1px solid var(--system-line);
+	border-radius: 11px;
+	background: #fff;
+	color: var(--system-red-deep);
+}
+
+/* Shared dark admin and resident sidebars */
+.resident-portal .resident-sidebar,
+.admin-portal .admin-sidebar {
+	border-right: 1px solid rgba(255, 255, 255, 0.12);
+	background:
+		radial-gradient(circle at 18% 3%, rgba(255, 255, 255, 0.1), transparent 20rem),
+		linear-gradient(165deg, #641022 0%, #7d1022 48%, #350710 100%);
+	box-shadow: 12px 0 36px rgba(52, 7, 16, 0.18);
+	color: #fff;
+}
+
+.resident-portal .resident-sidebar__nav a,
+.resident-portal .resident-sidebar__signout,
+.admin-portal .admin-nav__link {
+	border-radius: 11px;
+}
+
+.resident-portal .resident-sidebar__nav a.is-active,
+.admin-portal .admin-nav__link.is-active {
+	border-color: rgba(255, 255, 255, 0.18);
+	background: rgba(255, 255, 255, 0.16);
+	box-shadow: inset 3px 0 0 #fff;
+	color: #fff;
+}
+
+.resident-portal .resident-sidebar__nav a:hover,
+.resident-portal .resident-sidebar__nav a:focus-visible,
+.admin-portal .admin-nav__link:hover,
+.admin-portal .admin-nav__link:focus-visible {
+	background: rgba(255, 255, 255, 0.11);
+	color: #fff;
+}
+
+.admin-portal .admin-header__title,
+.admin-portal .admin-kicker,
+.admin-portal .admin-header__actions,
+.admin-portal .admin-header {
+	color: #fff;
+}
+
+/* Shared auth surface */
+.auth-body {
+	background:
+		radial-gradient(circle at 82% 12%, rgba(225, 29, 46, 0.09), transparent 34rem),
+		linear-gradient(145deg, #f8f4f3 0%, #efe6e5 100%);
+}
+
+.auth-body .auth-shell,
+.auth-body .auth-panel,
+.auth-body .auth-card,
+.auth-body .auth-form {
+	border-radius: var(--system-radius);
+}
+
+.auth-body .auth-panel,
+.auth-body .auth-card {
+	border: 1px solid rgba(155, 18, 36, 0.11);
+	box-shadow: 0 20px 48px rgba(78, 14, 27, 0.11);
+}
+
+@media (max-width: 960px) {
+	.admin-portal .admin-header {
+		border-radius: 0;
+	}
+
+	.resident-portal .resident-sidebar,
+	.admin-portal .admin-sidebar {
+		border-right: 1px solid rgba(255, 255, 255, 0.14);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.landing-page .glass-card,
+	.resident-portal .glass-card,
+	.admin-portal .admin-card,
+	.admin-portal .dashboard-card,
+	.admin-portal .panel {
+		transition: none;
+	}
+}

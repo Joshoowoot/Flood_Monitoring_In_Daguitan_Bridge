@@ -76,7 +76,15 @@ class Sync_model extends CI_Model {
 		}
 		if ($this->db->table_exists('users') && $this->has_column('users', 'sync_status'))
 		{
-			$pending_users = (int) $this->db->where_in('sync_status', array('pending', 'failed'))->count_all_results('users');
+			$this->db->where_in('sync_status', array('pending', 'failed'))
+				->group_start()
+					->where('role', 'admin')
+					->or_group_start()
+						->where('role', 'user')
+						->where('email_verified_at IS NOT NULL', NULL, FALSE)
+					->group_end()
+				->group_end();
+			$pending_users = (int) $this->db->count_all_results('users');
 		}
 		if ($this->db->table_exists('resident_deletions'))
 		{
@@ -225,12 +233,24 @@ class Sync_model extends CI_Model {
 			return array();
 		}
 
-		return $this->db
+		$query = $this->db
 			->where_in('sync_status', array('pending', 'failed'))
 			->order_by('id', 'ASC')
 			->limit((int) $limit)
-			->get($table)
-			->result_array();
+			->from($table);
+		if ($table === 'users')
+		{
+			$query
+				->group_start()
+					->where('role', 'admin')
+					->or_group_start()
+						->where('role', 'user')
+						->where('email_verified_at IS NOT NULL', NULL, FALSE)
+					->group_end()
+				->group_end();
+		}
+
+		return $query->get()->result_array();
 	}
 
 	protected function push_reading($cloud, $row)
@@ -260,11 +280,13 @@ class Sync_model extends CI_Model {
 	{
 		$uid = ! empty($row['record_uid']) ? $row['record_uid'] : $this->new_uid();
 		$sql = 'INSERT INTO `users`
-			(`record_uid`, `username`, `name`, `phone`, `barangay`, `role`, `password_hash`)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
+			(`record_uid`, `username`, `name`, `phone`, `email`, `email_verified_at`, `barangay`, `role`, `password_hash`)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE
 				`name` = VALUES(`name`),
 				`phone` = VALUES(`phone`),
+				`email` = VALUES(`email`),
+				`email_verified_at` = VALUES(`email_verified_at`),
 				`barangay` = VALUES(`barangay`),
 				`role` = VALUES(`role`),
 				`password_hash` = VALUES(`password_hash`),
@@ -275,6 +297,8 @@ class Sync_model extends CI_Model {
 			$row['username'],
 			$row['name'],
 			isset($row['phone']) ? $row['phone'] : NULL,
+			isset($row['email']) ? $row['email'] : NULL,
+			isset($row['email_verified_at']) ? $row['email_verified_at'] : NULL,
 			isset($row['barangay']) ? $row['barangay'] : NULL,
 			$row['role'],
 			$row['password_hash'],
@@ -362,7 +386,7 @@ class Sync_model extends CI_Model {
 		if ( ! $this->is_local_development_cloud($cloud_cfg))
 		{
 			$required_columns = array(
-				'users' => array('record_uid', 'username', 'name', 'phone', 'barangay', 'role', 'password_hash'),
+				'users' => array('record_uid', 'username', 'name', 'phone', 'email', 'email_verified_at', 'barangay', 'role', 'password_hash'),
 				'water_readings' => array('record_uid', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'received_at'),
 			);
 			foreach ($required_columns as $table => $columns)
@@ -394,6 +418,8 @@ class Sync_model extends CI_Model {
 			`username` VARCHAR(64) NOT NULL,
 			`name` VARCHAR(120) NOT NULL,
 			`phone` VARCHAR(20) NULL,
+			`email` VARCHAR(254) NULL,
+			`email_verified_at` DATETIME NULL,
 			`barangay` VARCHAR(80) NULL,
 			`role` ENUM('admin','user') NOT NULL,
 			`password_hash` VARCHAR(255) NOT NULL,
@@ -403,7 +429,8 @@ class Sync_model extends CI_Model {
 			PRIMARY KEY (`id`),
 			UNIQUE KEY `uk_users_username` (`username`),
 			UNIQUE KEY `uk_users_uid` (`record_uid`),
-			UNIQUE KEY `uk_users_phone` (`phone`)
+			UNIQUE KEY `uk_users_phone` (`phone`),
+			UNIQUE KEY `uk_users_email` (`email`)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 		$cloud->query("CREATE TABLE IF NOT EXISTS `water_readings` (
@@ -426,6 +453,19 @@ class Sync_model extends CI_Model {
 		if ( ! $cloud->field_exists('barangay', 'users'))
 		{
 			$cloud->query("ALTER TABLE `users` ADD COLUMN `barangay` VARCHAR(80) NULL AFTER `phone`");
+		}
+		if ( ! $cloud->field_exists('email', 'users'))
+		{
+			$cloud->query("ALTER TABLE `users` ADD COLUMN `email` VARCHAR(254) NULL AFTER `phone`");
+		}
+		if ( ! $cloud->field_exists('email_verified_at', 'users'))
+		{
+			$cloud->query("ALTER TABLE `users` ADD COLUMN `email_verified_at` DATETIME NULL AFTER `email`");
+		}
+		$email_index = $cloud->query("SHOW INDEX FROM `users` WHERE Key_name = 'uk_users_email'");
+		if ($email_index && $email_index->num_rows() === 0)
+		{
+			$cloud->query("ALTER TABLE `users` ADD UNIQUE KEY `uk_users_email` (`email`)");
 		}
 
 		$this->cloud = $cloud;
@@ -488,6 +528,8 @@ class Sync_model extends CI_Model {
 		{
 			$this->add_column('users', 'record_uid', "CHAR(36) NULL AFTER `id`");
 			$this->add_column('users', 'phone', "VARCHAR(20) NULL AFTER `name`");
+			$this->add_column('users', 'email', "VARCHAR(254) NULL AFTER `phone`");
+			$this->add_column('users', 'email_verified_at', "DATETIME NULL AFTER `email`");
 			$this->add_column('users', 'barangay', "VARCHAR(80) NULL AFTER `phone`");
 			$this->add_column('users', 'last_login_at', "DATETIME NULL AFTER `password_hash`");
 			$this->add_column('users', 'sync_status', "ENUM('pending','synced','failed') NOT NULL DEFAULT 'pending' AFTER `password_hash`");
@@ -496,6 +538,7 @@ class Sync_model extends CI_Model {
 			$this->backfill_uids('users');
 			$this->add_unique('users', 'uk_users_uid', 'record_uid');
 			$this->add_unique('users', 'uk_users_phone', 'phone');
+			$this->add_unique('users', 'uk_users_email', 'email');
 		}
 
 		if ( ! $this->db->table_exists('user_logins'))
@@ -540,6 +583,24 @@ class Sync_model extends CI_Model {
 		{
 			return;
 		}
+
+		if ($table === 'water_readings' && $column === 'record_uid')
+		{
+			$duplicates = $this->db->query(
+				'SELECT `record_uid`, COUNT(*) AS `copies` FROM `water_readings` '
+				. 'WHERE `record_uid` IS NOT NULL AND `record_uid` <> \'\' '
+				. 'GROUP BY `record_uid` HAVING COUNT(*) > 1 LIMIT 1'
+			);
+			if ($duplicates && $duplicates->num_rows() > 0)
+			{
+				log_message(
+					'error',
+					'Unique reading IDs contain historical duplicates; existing readings were preserved and the unique index was not added.'
+				);
+				return;
+			}
+		}
+
 		$this->db->query('ALTER TABLE `' . $table . '` ADD UNIQUE KEY `' . $index . '` (`' . $column . '`)');
 	}
 

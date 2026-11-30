@@ -9,11 +9,23 @@ foreach ($hazards as $hazard)
 	if ( ! empty($hazard['active'])) $visible_count++;
 }
 $hidden_count = count($hazards) - $visible_count;
+$hazard_icon_paths = array(
+	'flood' => '<path d="M3 8.5c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/><path d="M3 14c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/>',
+	'landslide' => '<path d="m3 19 6.5-12L14 15l2.4-4L21 19H3Z"/><path d="m8 12 1.5 1.5 1.4-1.5"/>',
+	'storm_surge' => '<path d="M5.2 12.5a4.2 4.2 0 0 1 .8-8.3 5.2 5.2 0 0 1 9.8 1.6 3.4 3.4 0 1 1 .8 6.7H5.2Z"/><path d="M4 17c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0"/>',
+	'fire' => '<path d="M12 21a6 6 0 0 0 6-6c0-3.1-2.2-5.3-5-8-.2 2-1.1 3.1-2.3 3.8C10.8 8 9.7 5.7 8.2 3 8.4 7 6 9.3 6 13.2A6.2 6.2 0 0 0 12 21Z"/><path d="M12 21a3 3 0 0 0 3-3c0-1.3-.9-2.4-2.3-3.8-.2 1.4-1 1.8-1.7 2.2.1-.9-.4-1.8-1.1-2.7-.1 2.5-.9 3-.9 4.3A3 3 0 0 0 12 21Z"/>',
+);
 $map_config = array();
 foreach ($hazard_types as $key => $type)
 {
-	$map_config[$key] = array('label' => $type['label'], 'color' => $type['color']);
+	$map_config[$key] = array(
+		'label' => $type['label'],
+		'color' => $type['color'],
+		'icon' => isset($hazard_icon_paths[$key]) ? $hazard_icon_paths[$key] : $hazard_icon_paths['flood'],
+	);
 }
+$initial_type = ($edit && isset($edit['type'], $hazard_types[$edit['type']])) ? $edit['type'] : 'flood';
+$initial_type_config = isset($hazard_types[$initial_type]) ? $hazard_types[$initial_type] : reset($hazard_types);
 ?>
 <div class="admin-hazards-page">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -21,13 +33,19 @@ foreach ($hazard_types as $key => $type)
 	<section class="glass-card hazard-management-form">
 		<div class="hazard-form-heading">
 			<p class="admin-kicker"><?php echo $edit ? 'Update resident map listing' : 'Pin a verified hazard location'; ?></p>
-			<h2><?php echo $edit ? 'Edit hazard pin' : 'Add hazard pin'; ?></h2>
+			<div class="hazard-form-heading__title">
+				<span class="hazard-section-icon" aria-hidden="true">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.3"/></svg>
+				</span>
+				<h2><?php echo $edit ? 'Edit hazard pin' : 'Add hazard pin'; ?></h2>
+			</div>
 			<p class="admin-muted">Mark a known hazard location. A pin marks one point, not the surveyed boundary of a hazard area.</p>
 		</div>
 		<form method="post" action="<?php echo site_url('admin/hazards'); ?>" class="admin-form hazard-form" enctype="multipart/form-data">
+			<?php echo csrf_field(); ?>
 			<input type="hidden" name="id" value="<?php echo $edit ? (int) $edit['id'] : 0; ?>">
 			<fieldset class="hazard-form-section">
-				<legend>Location details</legend>
+				<legend><span class="hazard-form-legend-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 3 4-6"/></svg></span>Location details</legend>
 				<div class="hazard-form-grid">
 					<label class="hazard-form-field--wide" for="hazardName">Location name
 						<input id="hazardName" type="text" name="name" required maxlength="160" value="<?php echo $edit ? html_escape($edit['name']) : ''; ?>" placeholder="Low-lying riverside area">
@@ -66,7 +84,7 @@ foreach ($hazard_types as $key => $type)
 				</div>
 			</fieldset>
 			<fieldset class="hazard-form-section">
-				<legend>Pin location</legend>
+				<legend><span class="hazard-form-legend-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>Pin location</legend>
 				<p class="hazard-form-help" id="hazardMapHelp">Click the map to place the pin. You can also enter coordinates directly.</p>
 				<div class="hazard-form-grid">
 					<label for="hazardLatitude">Latitude
@@ -77,7 +95,10 @@ foreach ($hazard_types as $key => $type)
 					</label>
 				</div>
 				<div id="hazardAdminMap" class="evacuation-admin-map" aria-label="Map for selecting hazard coordinates" aria-describedby="hazardMapHelp"></div>
-				<p class="hazard-color-preview" id="hazardColorPreview" aria-live="polite"><i></i><span></span></p>
+				<p class="hazard-color-preview" id="hazardColorPreview" aria-live="polite">
+					<span class="hazard-type-icon hazard-color-preview__icon" style="--hazard-color: <?php echo html_escape($initial_type_config['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($hazard_icon_paths[$initial_type]) ? $hazard_icon_paths[$initial_type] : $hazard_icon_paths['flood']; ?></svg></span>
+					<span class="hazard-color-preview__label"><?php echo html_escape($initial_type_config['label']); ?> marker color</span>
+				</p>
 			</fieldset>
 			<div class="hazard-form-footer">
 				<label class="admin-check"><input type="checkbox" name="active" value="1"<?php echo (!$edit || ! empty($edit['active'])) ? ' checked' : ''; ?>> Show on resident maps</label>
@@ -92,7 +113,7 @@ foreach ($hazard_types as $key => $type)
 		<div class="hazard-list-heading">
 			<div>
 				<p class="admin-kicker">Resident map directory</p>
-				<h2>Managed hazard pins <span class="hazard-directory-total"><?php echo count($hazards); ?></span></h2>
+				<h2><span class="hazard-section-icon hazard-section-icon--list" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Managed hazard pins</span><span class="hazard-directory-total"><?php echo count($hazards); ?></span></h2>
 				<p class="admin-muted"><span id="hazardResultCount"><?php echo count($hazards); ?></span> matching hazard pins</p>
 			</div>
 		</div>
@@ -102,8 +123,8 @@ foreach ($hazard_types as $key => $type)
 		</div>
 		<div class="hazard-directory-toolbar">
 			<div class="hazard-legend" aria-label="Hazard map color legend">
-				<?php foreach ($hazard_types as $type): ?>
-				<span><i style="--hazard-color: <?php echo html_escape($type['color']); ?>"></i><?php echo html_escape($type['label']); ?></span>
+				<?php foreach ($hazard_types as $type_key => $type): ?>
+				<span><span class="hazard-type-icon hazard-type-icon--legend" style="--hazard-color: <?php echo html_escape($type['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($hazard_icon_paths[$type_key]) ? $hazard_icon_paths[$type_key] : $hazard_icon_paths['flood']; ?></svg></span><?php echo html_escape($type['label']); ?></span>
 				<?php endforeach; ?>
 			</div>
 			<div class="hazard-list-tools">
@@ -116,7 +137,7 @@ foreach ($hazard_types as $key => $type)
 					<kbd>/</kbd>
 				</label>
 				<label class="hazard-classification">
-					<span>Classification</span>
+					<span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>Classification</span>
 					<select id="hazardClassification" aria-label="Filter by hazard classification">
 						<option value="all">All classifications</option>
 						<?php foreach ($hazard_types as $key => $type): ?>
@@ -142,7 +163,7 @@ foreach ($hazard_types as $key => $type)
 					?>
 					<section class="hazard-pin-group" data-hazard-group data-classification="<?php echo html_escape($type_key); ?>">
 						<h3 class="hazard-pin-group__heading">
-							<i style="--hazard-color: <?php echo html_escape($type['color']); ?>"></i>
+							<span class="hazard-type-icon hazard-type-icon--group" style="--hazard-color: <?php echo html_escape($type['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($hazard_icon_paths[$type_key]) ? $hazard_icon_paths[$type_key] : $hazard_icon_paths['flood']; ?></svg></span>
 							<span><?php echo html_escape($type['label']); ?></span>
 							<span class="hazard-pin-group__count" data-hazard-group-count><?php echo count($group_hazards); ?></span>
 						</h3>
@@ -150,20 +171,24 @@ foreach ($hazard_types as $key => $type)
 							<?php foreach ($group_hazards as $hazard): ?>
 								<li class="glass-card admin-announce-item" data-hazard-pin data-name="<?php echo html_escape($hazard['name']); ?>" data-barangay="<?php echo html_escape($hazard['barangay']); ?>" data-visible="<?php echo ! empty($hazard['active']) ? '1' : '0'; ?>">
 									<div>
-										<strong><i class="hazard-list-dot" style="--hazard-color: <?php echo html_escape($hazard['color']); ?>"></i><?php echo html_escape($hazard['name']); ?></strong>
+										<strong class="hazard-pin-card__title">
+											<span class="hazard-type-icon hazard-type-icon--card" style="--hazard-color: <?php echo html_escape($hazard['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($hazard_icon_paths[$hazard['type']]) ? $hazard_icon_paths[$hazard['type']] : $hazard_icon_paths['flood']; ?></svg></span>
+											<span><?php echo html_escape($hazard['name']); ?></span>
+										</strong>
 										<p class="hazard-pin-location"><?php echo html_escape($hazard['type_label']); ?> <span aria-hidden="true">·</span> Barangay <?php echo html_escape($hazard['barangay']); ?></p>
 										<?php if ($hazard['description'] !== ''): ?><p class="hazard-pin-description"><?php echo html_escape($hazard['description']); ?></p><?php endif; ?>
 										<div class="hazard-pin-facts">
-											<span class="hazard-pin-coordinates"><?php echo html_escape($hazard['latitude']); ?>, <?php echo html_escape($hazard['longitude']); ?></span>
+											<span class="hazard-pin-coordinates"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><?php echo html_escape($hazard['latitude']); ?>, <?php echo html_escape($hazard['longitude']); ?></span>
 											<span class="hazard-pin-status<?php echo ! empty($hazard['active']) ? ' is-visible' : ''; ?>"><?php echo ! empty($hazard['active']) ? 'Visible to residents' : 'Hidden from residents'; ?></span>
 										</div>
 									</div>
-									<div class="admin-announce-actions">
-										<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/hazards?edit=' . (int) $hazard['id']); ?>">Edit pin</a>
+									<div class="admin-announce-actions hazard-pin-actions">
+										<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/hazards?edit=' . (int) $hazard['id']); ?>"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4.3-.9L19 8.4 15.6 5 4.9 15.7 4 20Z"/></svg><span>Edit pin</span></a>
 										<form method="post" action="<?php echo site_url('admin/hazards'); ?>" onsubmit="return confirm('Delete this hazard pin?');">
+											<?php echo csrf_field(); ?>
 											<input type="hidden" name="action" value="delete">
 											<input type="hidden" name="id" value="<?php echo (int) $hazard['id']; ?>">
-											<button class="btn btn--ghost btn--compact" type="submit">Delete</button>
+											<button class="btn btn--ghost btn--compact hazard-pin-delete" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span>Delete</span></button>
 										</form>
 									</div>
 								</li>
@@ -283,9 +308,13 @@ foreach ($hazard_types as $key => $type)
 	}
 	function updatePreview() {
 		var type = selectedType();
-		var dot = preview.querySelector('i');
-		var label = preview.querySelector('span');
-		if (dot) dot.style.setProperty('--hazard-color', type.color);
+		var icon = preview.querySelector('.hazard-color-preview__icon');
+		var label = preview.querySelector('.hazard-color-preview__label');
+		if (icon) {
+			icon.style.setProperty('--hazard-color', type.color);
+			var svg = icon.querySelector('svg');
+			if (svg) svg.innerHTML = type.icon;
+		}
 		if (label) label.textContent = type.label + ' marker color';
 		syncManualCoordinates();
 	}

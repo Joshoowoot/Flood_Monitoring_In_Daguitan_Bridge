@@ -22,9 +22,9 @@
 				maxZoom: 19
 			});
 			var options = [
-				{ label: 'Street', layer: street },
-				{ label: 'Satellite', layer: satellite },
-				{ label: 'Terrain', layer: terrain }
+				{ label: 'Street', layer: street, icon: ['M6 3 3.5 21', 'M18 3l2.5 18', 'M12 5v2m0 4v2m0 4v2'] },
+				{ label: 'Satellite', layer: satellite, icon: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z', 'M3 12h18', 'M12 3a15 15 0 0 1 0 18', 'M12 3a15 15 0 0 0 0 18'] },
+				{ label: 'Terrain', layer: terrain, icon: ['m3 19 6-10 4 6 3-4 5 8H3Z', 'M8 12l1.5 1.5L11 12'] }
 			];
 			var buttons = [];
 			if (!picker) {
@@ -36,7 +36,25 @@
 				var button = document.createElement('button');
 				button.type = 'button';
 				button.className = 'map-style-switcher__option';
-				button.textContent = option.label;
+				var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+				icon.setAttribute('viewBox', '0 0 24 24');
+				icon.setAttribute('width', '16');
+				icon.setAttribute('height', '16');
+				icon.setAttribute('fill', 'none');
+				icon.setAttribute('stroke', 'currentColor');
+				icon.setAttribute('stroke-width', '1.8');
+				icon.setAttribute('stroke-linecap', 'round');
+				icon.setAttribute('stroke-linejoin', 'round');
+				icon.setAttribute('aria-hidden', 'true');
+				icon.setAttribute('focusable', 'false');
+				icon.classList.add('map-style-switcher__icon');
+				option.icon.forEach(function (pathData) {
+					var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+					path.setAttribute('d', pathData);
+					icon.appendChild(path);
+				});
+				button.appendChild(icon);
+				button.appendChild(document.createTextNode(option.label));
 				button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
 				button.addEventListener('click', function () {
 					options.forEach(function (item) {

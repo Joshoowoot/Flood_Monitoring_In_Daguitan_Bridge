@@ -2,7 +2,7 @@
 $section = isset($admin_section) ? $admin_section : 'dashboard';
 $admin_login_notice = $this->session->flashdata('admin_login_notice');
 $nav_groups = array(
-	'Overview' => array('dashboard', 'live', 'history', 'analytics'),
+	'Overview' => array('dashboard', 'live', 'history'),
 	'Operations' => array('alerts', 'announcements', 'community_reports', 'evacuation', 'hazards', 'sms', 'sensors'),
 	'Administration' => array('residents', 'family_plans', 'reports', 'settings'),
 );
@@ -12,11 +12,12 @@ function admin_nav_icon($key) {
 		'live' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M12 16v3"/><circle cx="12" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
 		'history' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
 		'alerts' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
-		'analytics' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5"/><path d="M8 19v-6"/><path d="M12 19V9"/><path d="M16 19v-9"/><path d="M20 19V7"/></svg>',
 		'sensors' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3"/><path d="M6 8a6 6 0 1 0 12 0"/><path d="M4 20h16"/></svg>',
 		'announcements' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4"/><path d="M7 8v8"/><path d="M10 6v12"/><path d="M13 9v6"/><path d="M16 7v10"/><path d="M19 10v4"/></svg>',
 		'evacuation' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.2"/></svg>',
 		'hazards' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 20h18.4L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg>',
+		'community_reports' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5a2.5 2.5 0 0 1-1-2z"/><path d="M8 8h8M8 11h5"/></svg>',
+		'sms' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-5.5a2.5 2.5 0 0 1-1-2z"/><path d="M8 8h8M8 11h5"/></svg>',
 		'residents' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.4-3.2 3.8-4.8 7-4.8s5.6 1.6 7 4.8"/></svg>',
 		'family_plans' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20"/><path d="M9 8h7M9 11h5"/></svg>',
 		'reports' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h9l3 3v13H6z"/><path d="M9 13h6M9 17h4"/></svg>',
@@ -30,14 +31,28 @@ function admin_nav_icon($key) {
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#6e0d1a">
 	<meta name="robots" content="noindex,nofollow">
 	<title><?php echo html_escape($page_title); ?> · MDRRMO Admin Portal</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-webpush1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261014-family-plans1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-webpush1-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261127-settings-functional-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-shell.css?v=20261126-shell-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-dashboard-cards.css?v=20261126-dashboard-cards-v2">
+	<?php if ($section === 'dashboard'): ?>
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261127-dashboard-charts-v6">
+	<?php endif; ?>
+	<?php if ($section === 'live'): ?>
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261127-live-ops-v3">
+	<?php endif; ?>
 </head>
 <body class="admin-portal">
 	<div class="admin-layout">
@@ -93,16 +108,23 @@ function admin_nav_icon($key) {
 						<span></span><span></span><span></span>
 					</button>
 					<div>
-						<p class="admin-kicker">Daguitan Bridge · MDRRMO Dulag</p>
+						<p class="admin-kicker"><span>Daguitan Bridge</span><span class="admin-header__crumb-separator" aria-hidden="true">/</span><span>MDRRMO Dulag</span></p>
 						<h1><?php echo html_escape($page_heading); ?></h1>
 					</div>
 				</div>
 				<div class="admin-header__actions">
 					<?php $this->load->view('partials/notifications_bell'); ?>
-					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($public_url); ?>">Public site</a>
+					<a class="btn btn--ghost btn--compact admin-header__public" href="<?php echo html_escape($public_url); ?>">
+						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+						<span>Public site</span>
+					</a>
 					<form method="post" action="<?php echo site_url('admin/sync'); ?>">
+						<?php echo csrf_field(); ?>
 						<input type="hidden" name="return_to" value="<?php echo html_escape(current_url()); ?>">
-						<button class="btn btn--primary btn--compact" type="submit">Sync to cloud<?php if (! empty($portal_stats['pending_sync'])): ?> (<?php echo (int) $portal_stats['pending_sync']; ?>)<?php endif; ?></button>
+						<button class="btn btn--primary btn--compact admin-header__sync" type="submit">
+							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17"/><path d="M12 21v-9m-3 3 3-3 3 3"/></svg>
+							<span>Sync to cloud<?php if (! empty($portal_stats['pending_sync'])): ?> (<?php echo (int) $portal_stats['pending_sync']; ?>)<?php endif; ?></span>
+						</button>
 					</form>
 				</div>
 			</header>
@@ -131,26 +153,39 @@ function admin_nav_icon($key) {
 		window.DAGUITAN_ADMIN = <?php
 		$admin_js = array(
 			'statusUrl'  => isset($status_url) ? $status_url : '',
-			'pollMs'     => 5000,
+			'weatherUrl' => site_url('api/weather'),
+			'pollMs'     => 2000,
 			'thresholds' => isset($thresholds) ? $thresholds : array('yellow' => 1.5, 'red' => 2.5),
 		);
 		if (isset($chart))
 		{
 			$admin_js['chart'] = $chart;
 		}
+		if (isset($live_summaries))
+		{
+			$admin_js['liveSummaries'] = $live_summaries;
+		}
 		if (isset($history_chart))
 		{
 			$admin_js['historyChart'] = $history_chart;
 		}
-		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES);
+		if (isset($analytics_data))
+		{
+			$admin_js['analytics'] = $analytics_data;
+		}
+		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261016-alert-state2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261127-resident-profile-v2"></script>
+	<?php if ($section === 'dashboard'): ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261127-dashboard-charts-v6"></script>
+	<?php endif; ?>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>
 		window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

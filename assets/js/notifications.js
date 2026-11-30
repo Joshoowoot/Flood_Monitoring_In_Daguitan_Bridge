@@ -20,6 +20,8 @@
   var filter = 'all';
   var itemsCache = [];
   var loading = false;
+  var fetchFailureCount = 0;
+  var nextFetchAllowedAt = 0;
   var knownNotificationIds = Object.create(null);
   var notificationListInitialized = false;
   var alertedNotificationIds = Object.create(null);
@@ -36,8 +38,8 @@
   function updateSoundButton() {
     if (!soundButton) return;
     soundButton.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
-    soundButton.setAttribute('aria-label', soundEnabled ? 'Turn in-page notification sound off' : 'Turn in-page notification sound on');
-    if (soundLabel) soundLabel.textContent = soundEnabled ? 'Page sound on' : 'Page sound off';
+    soundButton.setAttribute('aria-label', soundEnabled ? 'Turn notification alarm off' : 'Turn notification alarm on');
+    if (soundLabel) soundLabel.textContent = soundEnabled ? 'Alert sound on' : 'Alert sound off';
   }
 
   function playAlertTone() {
@@ -49,19 +51,21 @@
       var context = alertAudioContext;
       var playChime = function () {
         if (context.state !== 'running') return;
-        [784, 988, 1175].forEach(function (frequency, index) {
-          var start = context.currentTime + 0.02 + index * 0.2;
+        var notes = [880, 1175, 880, 1568, 1175, 1568];
+        notes.concat(notes).forEach(function (frequency, index) {
+          var start = context.currentTime + 0.025 + index * 0.22;
           var oscillator = context.createOscillator();
           var gain = context.createGain();
-          oscillator.type = 'sine';
+          oscillator.type = 'triangle';
           oscillator.frequency.setValueAtTime(frequency, start);
           gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.exponentialRampToValueAtTime(0.18, start + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.17);
+          gain.gain.exponentialRampToValueAtTime(0.38, start + 0.02);
+          gain.gain.setValueAtTime(0.38, start + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
           oscillator.connect(gain);
           gain.connect(context.destination);
           oscillator.start(start);
-          oscillator.stop(start + 0.19);
+          oscillator.stop(start + 0.21);
         });
       };
 
@@ -213,18 +217,50 @@
     }).join('');
   }
 
+  function notificationLoadMessage(error) {
+    if (!navigator.onLine) return 'You appear to be offline. Reconnect and retry to load notifications.';
+    if (error && error.status === 401) return 'Your session may have expired. Refresh the page and sign in again.';
+    if (error && error.status === 404) return 'The notification service could not be found. Refresh the page and try again.';
+    if (error && error.status >= 500) return 'The notification service is temporarily unavailable. Please retry in a moment.';
+    if (error && error.name === 'AbortError') return 'The notification request timed out. Check your connection and retry.';
+    if (error && error.invalidResponse) return 'The server returned an unexpected response. Refresh the page and try again.';
+    return 'Could not load notifications. Check your connection and try again.';
+  }
+
   function fetchList(showSkeleton) {
-    if (loading) return Promise.resolve();
+    if (loading) return Promise.resolve(false);
+    if (!showSkeleton && Date.now() < nextFetchAllowedAt) return Promise.resolve(false);
     loading = true;
     if (showSkeleton) renderSkeleton();
-    return fetch(cfg.listUrl, { credentials: 'same-origin', cache: 'no-store' })
+    var controller = window.AbortController ? new window.AbortController() : null;
+    var timeout = controller ? window.setTimeout(function () { controller.abort(); }, 12000) : null;
+    var request = {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    };
+    if (controller) request.signal = controller.signal;
+    return fetch(cfg.listUrl, request)
       .then(function (r) {
-        if (!r.ok) throw new Error('Notification service returned HTTP ' + r.status);
-        return r.json();
+        if (!r.ok) {
+          var responseError = new Error('Notification service returned HTTP ' + r.status);
+          responseError.status = r.status;
+          throw responseError;
+        }
+        return r.json().catch(function () {
+          var responseError = new Error('Notification service returned invalid JSON');
+          responseError.invalidResponse = true;
+          throw responseError;
+        });
       })
       .then(function (data) {
-        if (!data || !data.ok) throw new Error('Notification response was not successful');
-        var nextItems = Array.isArray(data.items) ? data.items : [];
+        if (!data || data.ok !== true || !Array.isArray(data.items)
+          || typeof data.unread !== 'number' || !Number.isInteger(data.unread) || data.unread < 0) {
+          var responseError = new Error('Notification response was not successful');
+          responseError.invalidResponse = true;
+          throw responseError;
+        }
+        var nextItems = data.items;
         var freshUnread = [];
         nextItems.forEach(function (item) {
           var key = String(item.id || '');
@@ -243,29 +279,44 @@
         if (shouldPlayAlert && !document.hidden) playAlertTone();
         setBadge(data.unread);
         renderItems();
+        fetchFailureCount = 0;
+        nextFetchAllowedAt = 0;
+        return true;
       })
       .catch(function (error) {
+        fetchFailureCount++;
+        var retryDelay = Math.min(60000, 5000 * Math.pow(2, Math.min(fetchFailureCount - 1, 4)));
+        nextFetchAllowedAt = Date.now() + retryDelay;
         if (list) {
           list.innerHTML =
             '<li class="notify-empty notify-empty--error">' +
               '<strong>Could not load notifications</strong>' +
-              '<p>Check your connection and try again.</p>' +
+              '<p>' + escapeHtml(notificationLoadMessage(error)) + '</p>' +
               '<button type="button" class="notify-retry" id="notifyRetry">Retry</button>' +
             '</li>';
           var retry = document.getElementById('notifyRetry');
           if (retry) retry.addEventListener('click', function () { fetchList(true); });
         }
         console.warn('Notifications could not be loaded.', error);
+        return false;
       })
-      .finally(function () { loading = false; });
+      .finally(function () {
+        if (timeout !== null) window.clearTimeout(timeout);
+        loading = false;
+      });
   }
 
   function postJson(url, body) {
+    var csrfName = document.querySelector('meta[name="csrf-token-name"]');
+    var csrfToken = document.querySelector('meta[name="csrf-token"]');
+    var requestBody = new URLSearchParams(body);
+    if (csrfName && csrfToken) requestBody.set(csrfName.content, csrfToken.content);
+
     return fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body,
+      body: requestBody.toString(),
     }).then(function (r) {
       if (!r.ok) throw new Error('Notification service returned HTTP ' + r.status);
       return r.json();
@@ -350,7 +401,7 @@
           return;
         }
         if (Notification.permission === 'denied') {
-          setPushStatus('Notifications are blocked. Open this site’s browser settings, set Notifications to Allow, then check again.', 'Check again', true);
+          setPushStatus('Browser push is blocked. In-page alerts still work while this tab is open. Allow Notifications in this site’s browser settings for alerts when you are away.', 'Check again', true);
           return;
         }
         return getPushRegistration().then(function (registration) {
@@ -382,7 +433,7 @@
     permission.then(function (result) {
       if (result !== 'granted') {
         setPushStatus(result === 'denied'
-          ? 'Notifications are blocked. Open this site’s browser settings, set Notifications to Allow, then check again.'
+          ? 'Browser push is blocked. In-page alerts still work while this tab is open. Allow Notifications in this site’s browser settings for alerts when you are away.'
           : 'Push alerts were not enabled. You can choose to enable them later.',
         result === 'denied' ? 'Check again' : 'Enable on this device', true);
         return;
@@ -641,5 +692,8 @@
   window.addEventListener('focus', function () {
     if (navigator.onLine) fetchList(false);
   });
-  window.addEventListener('online', function () { fetchList(false); });
+  window.addEventListener('online', function () {
+    nextFetchAllowedAt = 0;
+    fetchList(false);
+  });
 })();

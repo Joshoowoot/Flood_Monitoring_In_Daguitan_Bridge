@@ -1,29 +1,38 @@
 (() => {
-  const button = document.getElementById("profileImageButton");
-  const input = document.getElementById("profileImageInput");
-  const image = document.getElementById("profileImage");
-  const storageKey = "daguitanResidentProfileImage";
+  const previewImages = document.querySelectorAll(
+    ".profile-picture-card__image, .resident-sidebar__avatar"
+  );
+  const choices = document.querySelectorAll(
+    'input[name="profile_avatar"][data-avatar-preview]'
+  );
 
-  if (!button || !input || !image) return;
-
-  try {
-    const savedImage = window.localStorage.getItem(storageKey);
-    if (savedImage) image.src = savedImage;
-  } catch (error) {}
-
-  button.addEventListener("click", () => input.click());
-  input.addEventListener("change", () => {
-    const file = input.files && input.files[0];
-    if (!file || !file.type.startsWith("image/")) return;
-
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      if (typeof reader.result !== "string") return;
-      image.src = reader.result;
-      try {
-        window.localStorage.setItem(storageKey, reader.result);
-      } catch (error) {}
+  const previewAvatar = (choice) => {
+    if (!choice || !choice.checked) return;
+    previewImages.forEach((image) => {
+      image.src = choice.dataset.avatarPreview;
     });
-    reader.readAsDataURL(file);
+  };
+
+  choices.forEach((choice) => {
+    choice.addEventListener("change", () => previewAvatar(choice));
+  });
+  previewAvatar(document.querySelector('input[name="profile_avatar"]:checked'));
+
+  document.querySelectorAll(".profile-message").forEach((message) => {
+    const closeButton = message.querySelector(".profile-message__close");
+    if (!closeButton) return;
+
+    closeButton.addEventListener("click", () => {
+      message.classList.add("is-dismissing");
+      window.setTimeout(() => message.remove(), 200);
+    });
+
+    if (message.classList.contains("profile-message--success")) {
+      window.setTimeout(() => {
+        if (!message.isConnected) return;
+        message.classList.add("is-dismissing");
+        window.setTimeout(() => message.remove(), 200);
+      }, 7000);
+    }
   });
 })();

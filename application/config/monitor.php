@@ -25,8 +25,11 @@ $config['monitor_threshold_red_m'] = 0.20;
 
 $config['monitor_station'] = 'Daguitan Bridge Monitoring Station';
 $config['monitor_location'] = 'Daguitan Bridge, Dulag, Leyte';
+/* OpenStreetMap point for Daguitan Bridge; adjust if the sensor GPS is surveyed. */
+$config['monitor_latitude']  = 10.9367438;
+$config['monitor_longitude'] = 125.0222287;
 
 /* Open-Meteo (no API key) — Dulag, Leyte area */
 $config['weather_latitude']  = 10.9525;
 $config['weather_longitude'] = 125.0322;
-$config['weather_cache_ttl'] = 1800;
+$config['weather_cache_ttl'] = 300;

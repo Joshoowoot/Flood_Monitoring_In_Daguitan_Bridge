@@ -2,9 +2,271 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Sms_service {
-	protected $api_url = 'https://sms.iprogtech.com/api/v1/sms_messages';
+	protected $api_url = 'https://www.iprogsms.com/api/v1/sms_messages';
+	protected $api_base_url = 'https://www.iprogsms.com/api/v1';
+
+	public function should_send_automatic_alert($previous_warning_level, $monitor)
+	{
+		if ( ! is_array($monitor)
+			|| ! isset($monitor['source'], $monitor['warning_level'])
+			|| $monitor['source'] !== 'arduino'
+			|| ! in_array($monitor['warning_level'], array('yellow', 'red'), TRUE))
+		{
+			return FALSE;
+		}
+
+		return (string) $previous_warning_level !== (string) $monitor['warning_level'];
+	}
+
+	public function build_automatic_alert_message($monitor)
+	{
+		if ( ! is_array($monitor)
+			|| ! isset($monitor['warning_level'], $monitor['water_level_m'], $monitor['last_updated_iso'])
+			|| ! in_array($monitor['warning_level'], array('yellow', 'red'), TRUE)
+			|| ! is_numeric($monitor['water_level_m']))
+		{
+			return array('ok' => FALSE, 'error' => 'The current bridge status is missing valid alert details.');
+		}
+
+		$timestamp = strtotime((string) $monitor['last_updated_iso']);
+		if ($timestamp === FALSE)
+		{
+			return array('ok' => FALSE, 'error' => 'The current bridge reading has no valid timestamp.');
+		}
+
+		if ($monitor['warning_level'] === 'red')
+		{
+			$alert = 'CRITICAL FLOOD WARNING';
+			$guidance = 'Water has reached the critical threshold. Stay away from the river and follow MDRRMO instructions.';
+		}
+		else
+		{
+			$alert = 'FLOOD ADVISORY';
+			$guidance = 'Water is approaching caution levels. Stay alert and monitor updates.';
+		}
+
+		$message = 'MDRRMO DULAG: ' . $alert . ' at Daguitan Bridge. Water level: '
+			. number_format((float) $monitor['water_level_m'], 2, '.', '')
+			. ' m. ' . $guidance . ' Time: ' . date('M j, g:i A', $timestamp) . '.';
+		$character_count = preg_match_all('/./us', $message, $characters);
+		if ($character_count === FALSE || $character_count > 320)
+		{
+			return array('ok' => FALSE, 'error' => 'The generated alert message exceeds the 320-character limit.');
+		}
+
+		return array('ok' => TRUE, 'message' => $message, 'character_count' => $character_count);
+	}
+
+	public function check_connection()
+	{
+		$api_token = $this->get_api_token();
+		if ($api_token === '')
+		{
+			return array('ok' => FALSE, 'error' => 'The iProg API token is not configured on the server.');
+		}
+		if ( ! function_exists('curl_init'))
+		{
+			return array('ok' => FALSE, 'error' => 'The PHP cURL extension is not enabled.');
+		}
+
+		$url = $this->api_base_url . '/account/sms_credits?' . http_build_query(
+			array('api_token' => $api_token),
+			'',
+			'&',
+			PHP_QUERY_RFC3986
+		);
+		$response = $this->request_json($url);
+		if ( ! $response['transport_ok'])
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => 'Could not connect to the iProg SMS API'
+					. ($response['curl_error'] !== '' ? ': ' . $this->redact($response['curl_error'], $api_token) : '.'),
+			);
+		}
+		if ($response['http_code'] < 200 || $response['http_code'] >= 300)
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => $this->response_error(
+					$response['decoded'],
+					$api_token,
+					'iProg returned HTTP ' . $response['http_code'] . '.'
+				),
+			);
+		}
+
+		$decoded = $response['decoded'];
+		if ( ! $this->is_provider_success($decoded)
+			|| ! isset($decoded['data']['load_balance'])
+			|| ! is_numeric($decoded['data']['load_balance']))
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => $this->response_error(
+					$decoded,
+					$api_token,
+					'iProg did not confirm the account connection. Check the API token and account status.'
+				),
+			);
+		}
+
+		return array(
+			'ok' => TRUE,
+			'balance' => (float) $decoded['data']['load_balance'],
+		);
+	}
 
 	public function send_broadcast($recipients, $message)
+	{
+		if ( ! is_array($recipients) || empty($recipients))
+		{
+			return array('ok' => FALSE, 'sent' => 0, 'total' => 0, 'results' => array(), 'error' => 'No resident phone numbers were provided.');
+		}
+		if ( ! is_string($message) || trim($message) === '')
+		{
+			return array('ok' => FALSE, 'sent' => 0, 'total' => count($recipients), 'results' => array(), 'error' => 'The SMS message is empty.');
+		}
+
+		$api_token = $this->get_api_token();
+		if ($api_token === '')
+		{
+			return array(
+				'ok' => FALSE,
+				'sent' => 0,
+				'total' => count($recipients),
+				'results' => array(),
+				'error' => 'SMS cannot be sent because the iProg API token is not configured on the server.',
+			);
+		}
+		if ( ! function_exists('curl_init'))
+		{
+			return array('ok' => FALSE, 'sent' => 0, 'total' => count($recipients), 'results' => array(), 'error' => 'SMS cannot be sent because the PHP cURL extension is not enabled.');
+		}
+
+		$total = count($recipients);
+		$sent = 0;
+		$results = array();
+		$valid_recipients = array();
+		foreach ($recipients as $index => $recipient)
+		{
+			$recipient = is_array($recipient) ? $recipient : array();
+			$phone = $this->normalize_phone(isset($recipient['phone']) ? $recipient['phone'] : '');
+			$name = isset($recipient['name']) ? (string) $recipient['name'] : '';
+			if ($phone === '')
+			{
+				$results[$index] = array(
+					'name' => $name,
+					'phone' => '',
+					'ok' => FALSE,
+					'message_id' => '',
+					'error' => 'Invalid Philippine mobile number. Use a valid 09XXXXXXXXX or +639XXXXXXXXX number.',
+				);
+				continue;
+			}
+
+			$valid_recipients[$index] = array('name' => $name, 'phone' => $phone);
+		}
+
+		if ( ! empty($valid_recipients))
+		{
+			$is_bulk = count($valid_recipients) > 1;
+			$phones = array();
+			foreach ($valid_recipients as $recipient)
+			{
+				$phones[] = $recipient['phone'];
+			}
+
+			$payload = array(
+				'api_token' => $api_token,
+				'phone_number' => implode(',', $phones),
+				'message' => $message,
+				'sms_provider' => 2,
+			);
+			$url = $is_bulk ? $this->api_url . '/send_bulk' : $this->api_url;
+			$response = $this->request_json($url, $payload);
+			$decoded = $response['decoded'];
+			$api_ok = $response['transport_ok']
+				&& $response['http_code'] >= 200
+				&& $response['http_code'] < 300
+				&& $this->is_provider_success($decoded);
+			$result_error = '';
+			if ( ! $response['transport_ok'])
+			{
+				$result_error = 'Could not connect to the iProg SMS API'
+					. ($response['curl_error'] !== '' ? ': ' . $this->redact($response['curl_error'], $api_token) : '.');
+			}
+			elseif ($response['http_code'] < 200 || $response['http_code'] >= 300)
+			{
+				$result_error = $this->response_error(
+					$decoded,
+					$api_token,
+					'iProg returned HTTP ' . $response['http_code'] . '.'
+				);
+			}
+			elseif ( ! $api_ok)
+			{
+				$result_error = $this->response_error(
+					$decoded,
+					$api_token,
+					'iProg did not confirm that the message was queued. Check the API token, account credits, and recipient number.'
+				);
+			}
+
+			$message_ids = array();
+			if ($api_ok && is_array($decoded))
+			{
+				if ($is_bulk && isset($decoded['message_ids']))
+				{
+					if (is_array($decoded['message_ids']))
+					{
+						$message_ids = array_values($decoded['message_ids']);
+					}
+					elseif (is_scalar($decoded['message_ids']))
+					{
+						$message_ids = array_map('trim', explode(',', (string) $decoded['message_ids']));
+					}
+				}
+				elseif ( ! $is_bulk && isset($decoded['message_id']) && is_scalar($decoded['message_id']))
+				{
+					$message_ids[] = (string) $decoded['message_id'];
+				}
+			}
+
+			$message_index = 0;
+			foreach ($valid_recipients as $index => $recipient)
+			{
+				$message_id = isset($message_ids[$message_index]) && is_scalar($message_ids[$message_index])
+					? trim((string) $message_ids[$message_index])
+					: '';
+				$results[$index] = array(
+					'name' => $recipient['name'],
+					'phone' => $recipient['phone'],
+					'ok' => $api_ok,
+					'message_id' => $message_id,
+					'error' => $result_error,
+				);
+				if ($api_ok)
+				{
+					$sent++;
+				}
+				$message_index++;
+			}
+		}
+
+		ksort($results);
+		$results = array_values($results);
+		$failed = $total - $sent;
+		return array(
+			'ok' => $sent === $total && $total > 0,
+			'sent' => $sent,
+			'total' => $total,
+			'results' => $results,
+			'error' => $failed > 0 ? $sent . ' of ' . $total . ' SMS messages were submitted; ' . $failed . ' recipient(s) failed validation or submission.' : '',
+		);
+	}
+
+	protected function get_api_token()
 	{
 		$api_token = trim((string) getenv('IPROG_API_TOKEN'));
 		if ($api_token === '')
@@ -17,136 +279,136 @@ class Sms_service {
 			$CI->config->load('sms_credentials', TRUE);
 			$api_token = trim((string) $CI->config->item('api_token', 'sms_credentials'));
 		}
-		if ($api_token === '')
-		{
-			return array(
-				'ok' => FALSE,
-				'sent' => 0,
-				'error' => 'SMS cannot be sent because the iProg API token is not configured on the server.',
-			);
-		}
-		if ( ! function_exists('curl_init'))
-		{
-			return array('ok' => FALSE, 'sent' => 0, 'error' => 'SMS cannot be sent because the PHP cURL extension is not enabled.');
-		}
+		return $api_token;
+	}
 
-		$total = count($recipients);
-		$sent = 0;
-		$results = array();
-		foreach ($recipients as $recipient)
+	protected function request_json($url, $payload = NULL)
+	{
+		$encoded_payload = NULL;
+		if ($payload !== NULL)
 		{
-			$phone = $this->normalize_phone($recipient['phone'] ?? '');
-			if ($phone === '')
+			$encoded_payload = json_encode($payload, JSON_UNESCAPED_UNICODE);
+			if ($encoded_payload === FALSE)
 			{
-				$results[] = array(
-					'name' => isset($recipient['name']) ? (string) $recipient['name'] : '',
-					'phone' => '',
-					'ok' => FALSE,
-					'message_id' => '',
-					'error' => 'Missing phone number.',
+				return array(
+					'transport_ok' => FALSE,
+					'http_code' => 0,
+					'decoded' => NULL,
+					'curl_error' => 'Could not encode the SMS API request as JSON.',
 				);
-				continue;
-			}
-
-			$payload = array(
-				'api_token' => $api_token,
-				'phone_number' => $phone,
-				'message' => $message,
-				'sms_provider' => 2,
-			);
-
-			$ch = curl_init($this->api_url);
-			curl_setopt_array($ch, array(
-				CURLOPT_POST => TRUE,
-				CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-				CURLOPT_RETURNTRANSFER => TRUE,
-				CURLOPT_TIMEOUT => 20,
-				CURLOPT_HTTPHEADER => array(
-					'Accept: application/json',
-					'Content-Type: application/json; charset=UTF-8',
-				),
-			));
-			$response = curl_exec($ch);
-			$http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-			$curl_error = curl_error($ch);
-			curl_close($ch);
-
-			$decoded = $response !== FALSE ? json_decode($response, TRUE) : NULL;
-			$api_status = is_array($decoded) && isset($decoded['status']) ? $decoded['status'] : NULL;
-			$api_ok = $response !== FALSE
-				&& $http_code >= 200
-				&& $http_code < 300
-				&& ((string) $api_status === '200' || strtolower((string) $api_status) === 'success');
-			$result_error = '';
-			if ($response === FALSE)
-			{
-				$result_error = 'Could not connect to the iProg SMS gateway' . ($curl_error !== '' ? ': ' . $curl_error : '.');
-			}
-			elseif ($http_code < 200 || $http_code >= 300)
-			{
-				$result_error = 'iProg returned HTTP ' . $http_code . '.';
-			}
-			elseif ( ! $api_ok)
-			{
-				$provider_message = is_array($decoded) && isset($decoded['message']) && is_scalar($decoded['message'])
-					? trim((string) $decoded['message'])
-					: '';
-				$result_error = $provider_message !== ''
-					? $provider_message
-					: 'iProg did not confirm that the message was queued. Check the token, account credits, and recipient number.';
-			}
-
-			$results[] = array(
-				'name' => isset($recipient['name']) ? (string) $recipient['name'] : '',
-				'phone' => $phone,
-				'ok' => $api_ok,
-				'message_id' => $api_ok && is_array($decoded) && isset($decoded['message_id'])
-					? (string) $decoded['message_id']
-					: '',
-				'error' => $result_error,
-			);
-			if ($api_ok)
-			{
-				$sent++;
 			}
 		}
 
-		$failed = $total - $sent;
-		if ($total === 0)
+		$ch = curl_init($url);
+		if ($ch === FALSE)
 		{
 			return array(
-				'ok' => FALSE,
-				'sent' => $sent,
-				'total' => $total,
-				'results' => $results,
-				'error' => 'No recipients were provided.',
+				'transport_ok' => FALSE,
+				'http_code' => 0,
+				'decoded' => NULL,
+				'curl_error' => 'Could not initialize the HTTPS request.',
 			);
 		}
+
+		$options = array(
+			CURLOPT_RETURNTRANSFER => TRUE,
+			CURLOPT_CONNECTTIMEOUT => 8,
+			CURLOPT_TIMEOUT => 20,
+			CURLOPT_SSL_VERIFYPEER => TRUE,
+			CURLOPT_SSL_VERIFYHOST => 2,
+			CURLOPT_HTTPHEADER => array('Accept: application/json'),
+			CURLOPT_USERAGENT => 'DaguitanFloodMonitor/1.0',
+		);
+		if ($encoded_payload !== NULL)
+		{
+			$options[CURLOPT_POST] = TRUE;
+			$options[CURLOPT_POSTFIELDS] = $encoded_payload;
+			$options[CURLOPT_HTTPHEADER][] = 'Content-Type: application/json; charset=UTF-8';
+		}
+		else
+		{
+			$options[CURLOPT_HTTPGET] = TRUE;
+		}
+
+		if ( ! curl_setopt_array($ch, $options))
+		{
+			curl_close($ch);
+			return array(
+				'transport_ok' => FALSE,
+				'http_code' => 0,
+				'decoded' => NULL,
+				'curl_error' => 'Could not configure the HTTPS request.',
+			);
+		}
+
+		$body = curl_exec($ch);
+		$http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		$curl_error = curl_error($ch);
+		curl_close($ch);
 
 		return array(
-			'ok' => $sent === $total && $total > 0,
-			'sent' => $sent,
-			'total' => $total,
-			'results' => $results,
-			'error' => $failed > 0 ? $sent . ' of ' . $total . ' messages queued by iProg; ' . $failed . ' failed.' : '',
+			'transport_ok' => $body !== FALSE,
+			'http_code' => $http_code,
+			'decoded' => is_string($body) ? json_decode($body, TRUE) : NULL,
+			'curl_error' => (string) $curl_error,
 		);
+	}
+
+	protected function is_provider_success($decoded)
+	{
+		if ( ! is_array($decoded) || ! isset($decoded['status']) || ! is_scalar($decoded['status']))
+		{
+			return FALSE;
+		}
+		$status = strtolower(trim((string) $decoded['status']));
+		return $status === '200' || $status === 'success';
+	}
+
+	protected function response_error($decoded, $api_token, $fallback)
+	{
+		$message = '';
+		if (is_array($decoded))
+		{
+			foreach (array('message', 'error') as $key)
+			{
+				if (isset($decoded[$key]) && is_scalar($decoded[$key]))
+				{
+					$message = trim((string) $decoded[$key]);
+					if ($message !== '')
+					{
+						break;
+					}
+				}
+			}
+		}
+		if ($message === '')
+		{
+			return $fallback;
+		}
+		$message = $this->redact($message, $api_token);
+		if (preg_match('/.{0,300}/us', $message, $matches))
+		{
+			$message = $matches[0];
+		}
+		return $message;
+	}
+
+	protected function redact($message, $api_token)
+	{
+		return $api_token !== '' ? str_replace($api_token, '[redacted]', (string) $message) : (string) $message;
 	}
 
 	protected function normalize_phone($phone)
 	{
 		$digits = preg_replace('/\D+/', '', (string) $phone);
-		if ($digits === '')
-		{
-			return '';
-		}
-		if (strncmp($digits, '63', 2) === 0)
-		{
-			return $digits;
-		}
-		if (strncmp($digits, '0', 1) === 0)
+		if (preg_match('/^09\d{9}$/', $digits))
 		{
 			return '63' . substr($digits, 1);
 		}
-		return '63' . $digits;
+		if (preg_match('/^639\d{9}$/', $digits))
+		{
+			return $digits;
+		}
+		return '';
 	}
 }

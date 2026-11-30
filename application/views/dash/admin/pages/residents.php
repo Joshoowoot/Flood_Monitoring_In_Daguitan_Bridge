@@ -1,6 +1,25 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
 <div class="admin-residents-page">
 <section class="glass-card admin-filter-bar">
+	<?php
+	$resident_filters = array_filter(array(
+		'q' => $search,
+		'status' => isset($status_filter) ? $status_filter : '',
+		'barangay' => isset($barangay_filter) ? $barangay_filter : '',
+	), function ($value) {
+		return $value !== '';
+	});
+	$export_q = http_build_query($resident_filters);
+	$resident_query = $export_q !== '' ? '?' . $export_q : '';
+	?>
+	<header class="admin-resident-filter-head">
+		<div>
+			<p class="card-kicker">Resident directory</p>
+			<h2>Find resident accounts</h2>
+			<p>Filter the directory by name, barangay, or account activity.</p>
+		</div>
+		<span class="admin-resident-filter-head__count"><?php echo (int) $resident_count; ?> shown</span>
+	</header>
 	<form method="get" action="<?php echo site_url('admin/residents'); ?>" class="admin-filters">
 		<label>Search <input type="search" name="q" value="<?php echo html_escape($search); ?>" placeholder="Name, username, phone"></label>
 		<label>Barangay
@@ -12,24 +31,34 @@
 				<?php endforeach; ?>
 			</select>
 		</label>
-		<label>Filter
+		<label>Account activity
 			<select name="status">
 				<option value="">All residents</option>
 				<option value="active"<?php echo (isset($status_filter) && $status_filter === 'active') ? ' selected' : ''; ?>>Signed in at least once</option>
 				<option value="no_phone"<?php echo (isset($status_filter) && $status_filter === 'no_phone') ? ' selected' : ''; ?>>Missing mobile number</option>
 			</select>
 		</label>
-		<?php
-		$export_q = http_build_query(array_filter(array(
-			'q'      => $search,
-			'status' => isset($status_filter) ? $status_filter : '',
-			'barangay' => isset($barangay_filter) ? $barangay_filter : '',
-		)));
-		?>
 		<div class="admin-residents-actions">
-			<button class="btn btn--primary" type="submit">Apply filters</button>
-			<a class="btn btn--ghost" href="<?php echo site_url('admin/residents'); ?>">Clear</a>
-			<a class="btn btn--ghost" href="<?php echo site_url('admin/residents_export' . ($export_q ? '?' . $export_q : '')); ?>">Download CSV</a>
+			<div class="admin-residents-actions__filters">
+				<button class="btn btn--primary" type="submit">Apply filters</button>
+				<a class="btn btn--ghost" href="<?php echo site_url('admin/residents'); ?>">Clear filters</a>
+			</div>
+			<details class="admin-history-export admin-residents-export">
+				<summary class="btn btn--ghost admin-history-export__trigger admin-residents-export__trigger" aria-label="Choose resident export format">
+					<span>Export records</span>
+					<span class="admin-history-export__chevron" aria-hidden="true"></span>
+				</summary>
+				<div class="admin-history-export__menu" aria-label="Resident export formats">
+					<a class="admin-history-export__option" href="<?php echo site_url('admin/residents_export' . ($export_q ? '?' . $export_q : '')); ?>">
+						<span>CSV spreadsheet</span>
+						<small>Resident records for spreadsheets and data processing</small>
+					</a>
+					<a class="admin-history-export__option" href="<?php echo site_url('admin/residents_export_pdf' . ($export_q ? '?' . $export_q : '')); ?>">
+						<span>Formal PDF report</span>
+						<small>Branded directory with current filters and page numbers</small>
+					</a>
+				</div>
+			</details>
 		</div>
 	</form>
 </section>
@@ -71,55 +100,76 @@
 				<option value="6:desc:number">Most sign-ins</option>
 				<option value="6:asc:number">Fewest sign-ins</option>
 			</select>
-			<span><?php echo (int) $resident_count; ?> total</span>
+			<span aria-live="polite"><?php echo (int) $resident_count; ?> shown</span>
 		</div>
 	</header>
 	<?php if (empty($residents)): ?>
-		<p>No residents match your search. Residents appear after they <a href="<?php echo site_url('signup'); ?>">sign up</a> on the public site.</p>
+		<?php if ($search !== '' || ! empty($status_filter) || ! empty($barangay_filter)): ?>
+			<p class="admin-residents-empty">No residents match these filters. <a href="<?php echo site_url('admin/residents'); ?>">Clear filters</a> to see all registered residents.</p>
+		<?php else: ?>
+			<p class="admin-residents-empty">No resident accounts are registered yet. Community members can <a href="<?php echo site_url('signup'); ?>">sign up</a> on the public site.</p>
+		<?php endif; ?>
 	<?php else: ?>
-	<div class="admin-table-scroll admin-residents-directory-scroll" role="region" aria-label="Registered residents. Scroll to see more residents." tabindex="0">
-		<table class="dash-table">
-			<thead>
-				<tr>
-					<th>Name</th>
-					<th>Barangay</th>
-					<th>Mobile</th>
-					<th>Username</th>
-					<th>Registered</th>
-					<th>Last sign-in</th>
-					<th>Sign-ins</th>
-					<th>Notifications</th>
-					<th>Actions</th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ($residents as $u):
-					$resident_barangay = isset($u['barangay']) ? trim((string) $u['barangay']) : '';
-					$resident_barangay_label = $resident_barangay === ''
-						? 'Not specified'
-						: (isset($barangays[$resident_barangay]) ? $barangays[$resident_barangay] : $resident_barangay);
-				?>
-					<tr>
-						<td><?php echo html_escape($u['name']); ?></td>
-						<td><?php echo html_escape($resident_barangay_label); ?></td>
-						<td><?php echo ! empty($u['phone']) ? html_escape($u['phone']) : '—'; ?></td>
-						<td><?php echo html_escape($u['username']); ?></td>
-						<td data-sort-value="<?php echo html_escape(isset($u['created_at']) ? $u['created_at'] : ''); ?>"><?php echo html_escape(isset($u['created_at']) ? $u['created_at'] : '—'); ?></td>
-						<td data-sort-value="<?php echo html_escape($u['last_login_at_display'] === '—' ? '' : $u['last_login_at_display']); ?>"><?php echo html_escape($u['last_login_at_display']); ?></td>
-						<td data-sort-value="<?php echo (int) $u['login_count']; ?>"><?php echo (int) $u['login_count']; ?></td>
-						<td><span class="admin-pill admin-pill--<?php echo ! empty($u['phone']) ? 'online' : 'warning'; ?>"><?php echo html_escape($u['notify_status']); ?></span></td>
-						<td>
-							<form method="post" action="<?php echo site_url('admin/residents' . ($search !== '' || ! empty($status_filter) || ! empty($barangay_filter) ? '?' . http_build_query(array_filter(array('q' => $search, 'status' => isset($status_filter) ? $status_filter : '', 'barangay' => isset($barangay_filter) ? $barangay_filter : ''))) : '')); ?>" onsubmit="return confirm('Permanently delete this resident account and its sign-in history from the local database? Cloud deletion will be queued for the next sync.');">
-								<input type="hidden" name="action" value="delete">
-								<input type="hidden" name="id" value="<?php echo (int) $u['id']; ?>">
-								<input type="hidden" name="resident_delete_token" value="<?php echo html_escape($resident_delete_token); ?>">
-								<button class="btn btn--ghost btn--compact admin-resident-delete" type="submit">Delete</button>
-							</form>
-						</td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
+	<div class="admin-resident-files" data-sort-grid role="list" aria-label="Registered resident profiles">
+		<?php foreach ($residents as $u):
+			$resident_barangay = isset($u['barangay']) ? trim((string) $u['barangay']) : '';
+			$resident_barangay_label = $resident_barangay === ''
+				? 'Not specified'
+				: (isset($barangays[$resident_barangay]) ? $barangays[$resident_barangay] : $resident_barangay);
+			$resident_phone = ! empty($u['phone']) ? (string) $u['phone'] : '—';
+			$resident_registered = isset($u['created_at']) ? (string) $u['created_at'] : '';
+			$resident_last_login = $u['last_login_at_display'] === '—' ? '' : (string) $u['last_login_at_display'];
+			$resident_name_parts = preg_split('/\s+/', trim((string) $u['name']), -1, PREG_SPLIT_NO_EMPTY);
+			$resident_initials = '';
+			foreach (array_slice($resident_name_parts, 0, 2) as $resident_name_part)
+			{
+				$resident_initials .= function_exists('mb_substr') ? mb_substr($resident_name_part, 0, 1, 'UTF-8') : substr($resident_name_part, 0, 1);
+			}
+		?>
+			<article
+				class="admin-resident-file"
+				role="listitem"
+				data-sort-4="<?php echo html_escape($resident_registered); ?>"
+				data-sort-5="<?php echo html_escape($resident_last_login); ?>"
+				data-sort-6="<?php echo (int) $u['login_count']; ?>"
+			>
+				<button
+					class="admin-resident-open"
+					type="button"
+					data-resident-detail
+					data-resident-name="<?php echo html_escape($u['name']); ?>"
+					data-resident-username="<?php echo html_escape($u['username']); ?>"
+					data-resident-barangay="<?php echo html_escape($resident_barangay_label); ?>"
+					data-resident-phone="<?php echo html_escape($resident_phone); ?>"
+					data-resident-registered="<?php echo html_escape($resident_registered !== '' ? $resident_registered : '—'); ?>"
+					data-resident-last-login="<?php echo html_escape($u['last_login_at_display']); ?>"
+					data-resident-login-count="<?php echo (int) $u['login_count']; ?>"
+					data-resident-notify="<?php echo html_escape($u['notify_status']); ?>"
+					aria-haspopup="dialog"
+					aria-controls="residentDetailsDialog"
+				>
+					<span class="admin-resident-file__avatar" aria-hidden="true"><?php echo html_escape($resident_initials !== '' ? $resident_initials : 'R'); ?></span>
+					<span class="admin-resident-open__name"><?php echo html_escape($u['name']); ?></span>
+					<span class="admin-resident-file__username">@<?php echo html_escape($u['username']); ?></span>
+					<span class="admin-resident-file__barangay"><?php echo html_escape($resident_barangay_label); ?></span>
+					<span class="admin-resident-file__footer">
+						<span class="admin-resident-file__status<?php echo ! empty($u['phone']) ? ' is-ready' : ''; ?>"><span aria-hidden="true"></span><?php echo html_escape($u['notify_status']); ?></span>
+						<span class="admin-resident-open__hint">View profile</span>
+					</span>
+				</button>
+				<form class="admin-resident-file__delete" method="post" action="<?php echo site_url('admin/residents' . $resident_query); ?>" onsubmit="return confirm('Permanently delete this resident account and its sign-in history from the local database? Cloud deletion will be queued for the next sync.');">
+					<?php echo csrf_field(); ?>
+					<input type="hidden" name="action" value="delete">
+					<input type="hidden" name="id" value="<?php echo (int) $u['id']; ?>">
+					<input type="hidden" name="resident_delete_token" value="<?php echo html_escape($resident_delete_token); ?>">
+					<button class="admin-resident-file__delete-button" type="submit" aria-label="Delete <?php echo html_escape($u['name']); ?>" title="Delete resident">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" />
+						</svg>
+					</button>
+				</form>
+			</article>
+		<?php endforeach; ?>
 	</div>
 	<?php endif; ?>
 </section>
@@ -137,30 +187,68 @@
 			</select>
 		</div>
 	</header>
-	<div class="admin-table-scroll admin-residents-activity-scroll" role="region" aria-label="Recent sign-in activity. Scroll to see more sign-ins." tabindex="0">
-		<table class="dash-table">
-			<thead>
-				<tr>
-					<th>When</th>
-					<th>Name</th>
-					<th>Username</th>
-					<th>Mobile</th>
-					<th>IP</th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ($recent_logins as $log): ?>
-					<tr>
-						<td data-sort-value="<?php echo html_escape(isset($log['logged_in_at']) ? $log['logged_in_at'] : ''); ?>"><?php echo html_escape(isset($log['logged_in_at']) ? $log['logged_in_at'] : '—'); ?></td>
-						<td><?php echo html_escape(isset($log['name']) ? $log['name'] : '—'); ?></td>
-						<td><?php echo html_escape(isset($log['username']) ? $log['username'] : '—'); ?></td>
-						<td><?php echo ! empty($log['phone']) ? html_escape($log['phone']) : '—'; ?></td>
-						<td><?php echo html_escape(isset($log['ip_address']) ? $log['ip_address'] : '—'); ?></td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
+	<div class="admin-residents-activity-lines" role="region" aria-label="Recent sign-in activity">
+		<div class="admin-residents-activity-labels" aria-hidden="true">
+			<span>Signed in</span>
+			<span>Resident</span>
+			<span>Mobile</span>
+			<span>IP address</span>
+		</div>
+		<div class="admin-residents-activity-list" data-sort-grid role="list" aria-label="Sign-in records; scroll to see more" tabindex="0">
+			<?php foreach ($recent_logins as $log):
+				$login_time = isset($log['logged_in_at']) ? (string) $log['logged_in_at'] : '';
+			?>
+				<article class="admin-residents-activity-row" role="listitem" data-sort-0="<?php echo html_escape($login_time); ?>">
+					<time class="admin-residents-activity-time" data-label="Signed in" datetime="<?php echo html_escape($login_time); ?>"><?php echo html_escape($login_time !== '' ? $login_time : '—'); ?></time>
+					<div class="admin-residents-activity-resident" data-label="Resident">
+						<strong><?php echo html_escape(isset($log['name']) ? $log['name'] : '—'); ?></strong>
+						<span><?php echo ! empty($log['username']) ? '@' . html_escape($log['username']) : ''; ?></span>
+					</div>
+					<span class="admin-residents-activity-mobile" data-label="Mobile"><?php echo ! empty($log['phone']) ? html_escape($log['phone']) : '—'; ?></span>
+					<code class="admin-residents-activity-ip" data-label="IP address"><?php echo html_escape(isset($log['ip_address']) ? $log['ip_address'] : '—'); ?></code>
+				</article>
+			<?php endforeach; ?>
+		</div>
 	</div>
 </section>
+<?php endif; ?>
+<?php if (! empty($residents)): ?>
+<dialog class="admin-resident-dialog" id="residentDetailsDialog" tabindex="-1" aria-labelledby="residentDetailsTitle" aria-describedby="residentDetailsDescription">
+	<header class="admin-resident-dialog__head">
+		<div>
+			<p class="admin-resident-dialog__eyebrow">RESIDENT ACCOUNT</p>
+			<h2 id="residentDetailsTitle">Resident details</h2>
+			<p id="residentDetailsDescription">Profile information and recent account activity</p>
+		</div>
+	</header>
+	<div class="admin-resident-dialog__content">
+		<div class="admin-resident-dialog__identity">
+			<span class="admin-resident-dialog__avatar" id="residentDetailsInitials" aria-hidden="true">R</span>
+			<div class="admin-resident-dialog__identity-copy">
+				<strong id="residentDetailsUsername">Resident account</strong>
+				<span>Registered community member</span>
+			</div>
+			<div class="admin-resident-dialog__readiness">
+				<span>SMS readiness</span>
+				<span class="admin-pill admin-pill--warning" id="residentDetailsNotify">No phone</span>
+			</div>
+		</div>
+		<p class="admin-resident-dialog__section-label">Account information</p>
+		<dl class="admin-resident-dialog__details">
+			<div class="admin-resident-dialog__detail"><dt>Barangay</dt><dd id="residentDetailsBarangay">—</dd></div>
+			<div class="admin-resident-dialog__detail"><dt>Mobile number</dt><dd id="residentDetailsPhone">—</dd></div>
+			<div class="admin-resident-dialog__detail"><dt>Registered</dt><dd id="residentDetailsRegistered">—</dd></div>
+			<div class="admin-resident-dialog__detail"><dt>Last sign-in</dt><dd id="residentDetailsLastLogin">—</dd></div>
+			<div class="admin-resident-dialog__detail admin-resident-dialog__detail--metric">
+				<div><dt>Total sign-ins</dt><dd id="residentDetailsLoginCount">0</dd></div>
+				<span>Recorded account sign-ins</span>
+			</div>
+		</dl>
+	</div>
+	<footer class="admin-resident-dialog__footer">
+		<p>Details reflect information saved to this account.</p>
+		<button class="btn btn--ghost" type="button" data-resident-dialog-close>Close</button>
+	</footer>
+</dialog>
 <?php endif; ?>
 </div>

@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS `users` (
 	`username` VARCHAR(64) NOT NULL,
 	`name` VARCHAR(120) NOT NULL,
 	`phone` VARCHAR(20) NULL,
+	`email` VARCHAR(254) NULL,
+	`email_verified_at` DATETIME NULL,
 	`barangay` VARCHAR(80) NULL,
 	`role` ENUM('admin','user') NOT NULL,
 	`password_hash` VARCHAR(255) NOT NULL,
@@ -22,7 +24,8 @@ CREATE TABLE IF NOT EXISTS `users` (
 	PRIMARY KEY (`id`),
 	UNIQUE KEY `uk_users_username` (`username`),
 	UNIQUE KEY `uk_users_uid` (`record_uid`),
-	UNIQUE KEY `uk_users_phone` (`phone`)
+	UNIQUE KEY `uk_users_phone` (`phone`),
+	UNIQUE KEY `uk_users_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `water_readings` (

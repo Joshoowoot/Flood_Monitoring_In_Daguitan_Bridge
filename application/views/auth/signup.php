@@ -3,20 +3,26 @@ $phone = isset($phone) ? $phone : '';
 $name = isset($name) ? $name : '';
 $username = isset($username) ? $username : '';
 $error = isset($error) ? $error : '';
-$asset_v = '20261012-auth-eye-toggle4';
+$asset_v = '20261127-csrf-auth-v1';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="description" content="Create a resident account for the Daguitan Flood Monitor.">
 	<title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/auth.css?v=<?php echo $asset_v; ?>">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/auth.css?v=<?php echo $asset_v; ?>-type2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 </head>
 <body class="auth-body auth-body--resident auth-body--signup">
 	<div class="auth-bg" aria-hidden="true"></div>
@@ -116,6 +122,7 @@ $asset_v = '20261012-auth-eye-toggle4';
 				<?php endif; ?>
 
 				<form method="post" action="<?php echo site_url('signup'); ?>" class="auth-form" novalidate>
+					<?php echo csrf_field(); ?>
 					<fieldset class="auth-form-section">
 						<legend class="auth-form-section__title">Personal details</legend>
 
@@ -214,5 +221,6 @@ $asset_v = '20261012-auth-eye-toggle4';
 		</section>
 	</main>
 	<script src="<?php echo html_escape($asset_url); ?>js/auth.js?v=<?php echo $asset_v; ?>"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

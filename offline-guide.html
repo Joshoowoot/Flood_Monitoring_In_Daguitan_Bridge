@@ -7,28 +7,29 @@
 	<meta name="description" content="Offline flood emergency and evacuation safety guide for residents of Dulag, Leyte.">
 	<title>Offline Emergency Guide · Daguitan Flood Monitor</title>
 	<style>
-		:root { color-scheme: light; font-family: Inter, Arial, sans-serif; color: #252525; background: #f7f5f4; }
+		:root { color-scheme: light; --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; --font-display: Manrope, Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; --text-xs: .75rem; --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.125rem; font-family: var(--font-sans); color: #252525; background: #f7f5f4; }
 		* { box-sizing: border-box; }
-		body { margin: 0; line-height: 1.55; }
+		body { margin: 0; font-size: var(--text-base); line-height: 1.55; }
 		header { padding: 1.25rem max(1rem, calc((100% - 880px) / 2)); background: #821020; color: #fff; }
-		header p { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+		header p { margin: 0; font-size: var(--text-xs); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 		main { width: min(880px, calc(100% - 2rem)); margin: 1.5rem auto; }
-		.notice { margin-bottom: 1rem; padding: .85rem 1rem; border: 1px solid #e4c9a0; border-radius: 10px; background: #fff8e9; color: #554222; font-size: .9rem; }
+		.notice { margin-bottom: 1rem; padding: .85rem 1rem; border: 1px solid #e4c9a0; border-radius: 10px; background: #fff8e9; color: #554222; font-size: var(--text-sm); }
 		.contact { margin: 1rem 0; padding: 1rem; border: 1px solid #e8e3e1; border-radius: 12px; background: #fff; }
-		.contact p { margin: .25rem 0 0; color: #454545; font-size: .9rem; }
+		.contact p { margin: .25rem 0 0; color: #454545; font-size: var(--text-sm); }
 		.contact a { color: #821020; font-weight: 700; text-underline-offset: .15em; }
-		h1 { margin: .2rem 0 .35rem; font-size: clamp(1.8rem, 5vw, 2.5rem); line-height: 1.15; letter-spacing: -.04em; }
+		h1, h2 { font-family: var(--font-display); }
+		h1 { margin: .2rem 0 .35rem; font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.2; letter-spacing: -.02em; }
 		.intro { margin: 0 0 1.2rem; color: #585858; }
 		.guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 		article { padding: 1rem; border: 1px solid #e8e3e1; border-radius: 12px; background: #fff; }
-		h2 { margin: 0 0 .45rem; font-size: 1rem; }
-		ul, ol { margin: 0; padding-left: 1.2rem; color: #454545; font-size: .9rem; }
+		h2 { margin: 0 0 .45rem; font-size: var(--text-lg); line-height: 1.25; }
+		ul, ol { margin: 0; padding-left: 1.2rem; color: #454545; font-size: var(--text-sm); }
 		li + li { margin-top: .35rem; }
-		footer { margin-top: 1rem; padding: .9rem 1rem; border-left: 4px solid #9b1224; border-radius: 8px; background: #fff; color: #454545; font-size: .88rem; }
+		footer { margin-top: 1rem; padding: .9rem 1rem; border-left: 4px solid #9b1224; border-radius: 8px; background: #fff; color: #454545; font-size: var(--text-sm); }
 		.actions { margin: 1rem 0; }
-		button { min-height: 42px; padding: .6rem .9rem; border: 0; border-radius: 8px; background: #9b1224; color: #fff; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+		button { min-height: 42px; padding: .6rem .9rem; border: 0; border-radius: 8px; background: #9b1224; color: #fff; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 		button:focus-visible { outline: 3px solid #d68790; outline-offset: 3px; }
-		@media (max-width: 600px) { .guide { grid-template-columns: minmax(0, 1fr); } main { margin-top: 1rem; } }
+		@media (max-width: 639px) { .guide { grid-template-columns: minmax(0, 1fr); } main { margin-top: 1rem; } }
 		@media print { :root { background: #fff; } header { padding-left: 0; padding-right: 0; background: #fff; color: #252525; } main { width: 100%; margin: .5rem auto; } .actions { display: none; } .guide { grid-template-columns: repeat(2, minmax(0, 1fr)); } article, footer { break-inside: avoid; box-shadow: none; } }
 	</style>
 </head>

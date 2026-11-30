@@ -8,42 +8,158 @@
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  const backToTop = document.getElementById("backToTop");
-  if (backToTop) {
-    const updateBackToTop = () => {
-      backToTop.hidden = window.scrollY < 400;
-    };
-    const scrollToTop = () => {
-      window.scrollTo({
-        top: 0,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-      });
-    };
-    window.addEventListener("scroll", updateBackToTop, { passive: true });
-    backToTop.addEventListener("click", scrollToTop);
-    updateBackToTop();
-  }
+  const alertDialog = document.getElementById("residentAlertDialog");
+  const alertTitle = document.getElementById("residentAlertDialogTitle");
+  const alertBody = document.getElementById("residentAlertDialogBody");
+  const alertLevel = document.getElementById("residentAlertDialogLevel");
+  const alertLevelBadge = document.getElementById("residentAlertDialogLevelBadge");
+  const alertTarget = document.getElementById("residentAlertDialogTarget");
+  const alertImages = document.getElementById("residentAlertDialogImages");
+  let alertTrigger = null;
 
-  const facebookFrame = document.querySelector('.fb-page-shell__embed iframe[data-responsive-width="true"]');
-  if (facebookFrame) {
-    let appliedWidth = 0;
-    let resizeFrame = 0;
-    const resizeFacebookFrame = () => {
-      const availableWidth = Math.floor(facebookFrame.parentElement.clientWidth);
-      const width = Math.max(180, Math.min(500, availableWidth));
-      if (!availableWidth || width === appliedWidth) return;
-      appliedWidth = width;
-      facebookFrame.width = String(width);
-      const source = new URL(facebookFrame.src);
-      source.searchParams.set("width", String(width));
-      facebookFrame.src = source.href;
+  const createAlertIcon = (name, className) => {
+    const paths = {
+      alert: ["M12 3 2.8 20h18.4L12 3Z", "M12 9v5m0 3h.01"],
+      check: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "m8 12 2.5 2.5L16 9"],
+      info: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 11v5m0-8h.01"],
+      shield: ["M12 3 19 6v5c0 4.7-2.9 8-7 10-4.1-2-7-5.3-7-10V6l7-3Z", "m9 12 2 2 4-4"],
+      document: ["M6 3.5h8l4 4V21H6z", "M14 4v4h4M9 13h6m-6 4h6"],
     };
-    resizeFacebookFrame();
-    window.addEventListener("resize", () => {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(resizeFacebookFrame);
-    }, { passive: true });
-  }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    if (className) svg.classList.add(className);
+
+    (paths[name] || paths.info).forEach((pathData) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", pathData);
+      svg.append(path);
+    });
+    return svg;
+  };
+
+  const closeAlertDialog = () => {
+    if (alertDialog?.open) alertDialog.close();
+  };
+
+  const renderAlertBody = (body) => {
+    const fragment = document.createDocumentFragment();
+    const lines = String(body || "").replace(/\r\n?/g, "\n").split("\n");
+    let paragraphLines = [];
+    let list = null;
+    let section = "";
+
+    const appendParagraph = () => {
+      const text = paragraphLines.join(" ").trim();
+      paragraphLines = [];
+      if (!text) return;
+
+      const paragraph = document.createElement("p");
+      if (/^ATTENTION\b/i.test(text)) {
+        paragraph.className = "resident-alert-dialog__lead";
+        paragraph.append(createAlertIcon("alert", "resident-alert-dialog__body-icon"));
+      } else if (/^MAG-ANDAM\b/i.test(text)) {
+        paragraph.className = "resident-alert-dialog__closing";
+      } else if (section.includes("important reminder")) {
+        paragraph.className = "resident-alert-dialog__note";
+        paragraph.append(createAlertIcon("info", "resident-alert-dialog__body-icon"));
+      }
+      paragraph.append(document.createTextNode(text));
+      fragment.append(paragraph);
+    };
+
+    lines.forEach((rawLine) => {
+      const line = rawLine.trim();
+      if (!line) {
+        appendParagraph();
+        list = null;
+        return;
+      }
+
+      const bullet = line.match(/^(?:[•▪◦*-]|\d+[.)])\s+(.+)$/);
+      if (bullet) {
+        appendParagraph();
+        if (!list) {
+          list = document.createElement("ul");
+          list.className = "resident-alert-dialog__list";
+          fragment.append(list);
+        }
+        const item = document.createElement("li");
+        item.append(
+          createAlertIcon("check", "resident-alert-dialog__list-icon"),
+          document.createTextNode(bullet[1])
+        );
+        list.append(item);
+        return;
+      }
+      list = null;
+
+      const heading = line.replace(/:\s*$/, "").replace(/^[^A-Za-z0-9]*/, "").trim();
+      if (line.endsWith(":") && heading.length > 0 && heading.length <= 80 && heading === heading.toUpperCase()) {
+        appendParagraph();
+        section = heading.toLowerCase();
+        const sectionHeading = document.createElement("h3");
+        sectionHeading.className = "resident-alert-dialog__section-heading";
+        const iconName = section.includes("safety") ? "shield" : section.includes("reminder") ? "info" : "document";
+        sectionHeading.append(createAlertIcon(iconName, "resident-alert-dialog__section-icon"), document.createTextNode(
+          heading.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+        ));
+        fragment.append(sectionHeading);
+        return;
+      }
+
+      paragraphLines.push(line);
+    });
+
+    appendParagraph();
+    alertBody.replaceChildren(fragment);
+  };
+
+  const openAlert = (trigger) => {
+    if (!alertDialog || !alertTitle || !alertBody || !alertLevel || !alertTarget) return;
+    alertTrigger = trigger;
+    alertTitle.textContent = trigger.dataset.alertTitle || "Alert";
+    renderAlertBody(trigger.dataset.alertBody || "No additional details are available.");
+    alertLevel.textContent = trigger.dataset.alertLabel || "Information";
+    alertTarget.textContent = trigger.dataset.alertTarget || "Municipality-wide";
+    if (alertLevelBadge) alertLevelBadge.dataset.level = trigger.dataset.alertLevel || "info";
+    if (alertImages) {
+      alertImages.replaceChildren();
+      const template = trigger.querySelector(".resident-alert-images-template");
+      if (template?.tagName === "TEMPLATE") {
+        alertImages.append(...template.content.cloneNode(true).children);
+        alertImages.hidden = alertImages.children.length === 0;
+      } else {
+        alertImages.hidden = true;
+      }
+    }
+    if (typeof alertDialog.showModal === "function") alertDialog.showModal();
+    else alertDialog.setAttribute("open", "");
+  };
+
+  document.querySelectorAll("[data-alert-open]").forEach((trigger) => {
+    trigger.addEventListener("click", () => openAlert(trigger));
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openAlert(trigger);
+    });
+  });
+
+  document.querySelector("[data-alert-close]")?.addEventListener("click", closeAlertDialog);
+  alertDialog?.addEventListener("click", (event) => {
+    if (event.target === alertDialog) closeAlertDialog();
+  });
+  alertDialog?.addEventListener("close", () => {
+    alertTrigger?.focus();
+    alertTrigger = null;
+  });
 
   const menu = document.getElementById("mobileMenu");
   const menuBtn = document.getElementById("menuBtn");
@@ -59,8 +175,12 @@
 
   menuBtn?.addEventListener("click", () => setMenu(true));
   menuClose?.addEventListener("click", () => setMenu(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu && !menu.hidden) setMenu(false);
+  });
   menu?.addEventListener("click", (event) => {
     if (event.target === menu) setMenu(false);
+    if (event.target.closest("a")) setMenu(false);
   });
   menu?.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", () => setMenu(false));
@@ -129,7 +249,22 @@
   const fmtLevel = (n) => `${Number(n).toFixed(2)} m`;
   const fmtRate = (n) => `${n > 0 ? "+" : ""}${Number(n).toFixed(2)} cm/min`;
 
+  const closeAnnouncementDialog = (dialog) => {
+    if (dialog.open) dialog.close();
+    const card = dialog.closest(".announce-item");
+    const trigger = card?.querySelector(".announce-item__trigger");
+    card?.classList.remove("is-expanded");
+    trigger?.setAttribute("aria-expanded", "false");
+  };
+
   document.addEventListener("click", (event) => {
+    const closeButton = event.target.closest("[data-close-announcement]");
+    if (closeButton) {
+      const dialog = closeButton.closest("dialog");
+      if (dialog) closeAnnouncementDialog(dialog);
+      return;
+    }
+
     const toggle = event.target.closest("[data-toggle-announcement]");
     if (!toggle) return;
     const container = toggle.closest("#announceBody, .announce-item");
@@ -138,9 +273,12 @@
     toggle.setAttribute("aria-expanded", String(expanded));
     if (toggle.classList.contains("announce-item__trigger")) {
       const details = document.getElementById(toggle.getAttribute("aria-controls"));
-      const action = toggle.querySelector(".announce-item__action");
-      if (details) details.hidden = !expanded;
-      if (action) action.textContent = expanded ? "Close notice" : "Open notice";
+      if (details?.tagName === "DIALOG" && typeof details.showModal === "function") {
+        if (expanded && !details.open) details.showModal();
+        if (!expanded && details.open) details.close();
+      } else if (details) {
+        details.hidden = !expanded;
+      }
       return;
     }
     toggle.textContent = expanded
@@ -148,6 +286,13 @@
       : toggle.classList.contains("announce-item__toggle")
         ? "Read full announcement"
         : "Read full advisory";
+  });
+
+  document.querySelectorAll(".announce-item__details").forEach((dialog) => {
+    if (dialog.tagName !== "DIALOG") return;
+    dialog.addEventListener("close", () => {
+      closeAnnouncementDialog(dialog);
+    });
   });
 
   document.querySelectorAll("[data-toggle-announcement]").forEach((toggle) => {
@@ -272,15 +417,15 @@
       ]
     },
     yellow: {
-      intro: "The river has reached the caution range. Risk may increase in low-lying places, especially if the water keeps rising or heavy rain continues.",
+      intro: "The water is within the caution range. Flooding is not certain, but risk can increase in low-lying areas if levels continue rising or heavy rain persists.",
       effects: [
-        "Water may collect near riverbanks and on low-lying roads.",
-        "Travel may become slippery or difficult in affected areas."
+        "Water may collect along riverbanks or on low-lying roads.",
+        "Roads near affected areas may become slippery or harder to travel."
       ],
       actions: [
-        "Prepare essential items and follow official updates.",
+        "Keep essential items ready and monitor MDRRMO and barangay advisories.",
         "Check on children, older adults, and neighbors who may need help.",
-        "Stay away from the river and never cross floodwater."
+        "Stay away from the river; never walk or drive through floodwater."
       ]
     },
     red: {
@@ -399,36 +544,44 @@
   const renderStatusReliability = (monitor, requestFailed = false) => {
     const current = monitor?.sensor_status === "online" && connectionState === "connected" && !requestFailed;
     const badge = document.getElementById("heroStatusBadge");
-    const label = current ? String(monitor.warning_label || "").toUpperCase() : "STATUS UNAVAILABLE";
+    const label = current ? String(monitor.warning_label || "").toUpperCase() : "NO LIVE DATA";
     if (badge) {
       badge.className = `status-badge status-badge--${current ? monitor.warning_level : "unavailable"}`;
       badge.dataset.warningDetails = monitor?.warning_level || "";
       badge.disabled = !current;
-      badge.title = current ? "View impacts and safety guidance for this level" : "A current reading is unavailable";
+      badge.title = current ? "View impacts and safety guidance for this level" : "Live sensor data is unavailable";
     }
+    const badgeHint = document.querySelector(".portal-status-badge__hint");
+    if (badgeHint) badgeHint.hidden = !current;
+    document.querySelector(".status-panel")?.classList.toggle("is-offline", !current);
     const gauge = document.getElementById("heroGauge");
-    if (gauge) gauge.className = `gauge gauge--${current ? monitor.warning_level : "unavailable"}`;
+    if (gauge) {
+      gauge.className = `gauge gauge--${current ? monitor.warning_level : "unavailable"}`;
+      gauge.hidden = !current;
+    }
     setText("heroStatusLabel", label);
     setText("heroStatusSr", current
       ? `Warning level: ${monitor.warning_label}`
-      : "Current warning level unavailable because live station data cannot be confirmed.");
+      : "Live warning status cannot be confirmed because current sensor data is unavailable.");
+    setText("heroGuidanceLabel", current ? "Current warning guidance" : "Status notice");
     setText("heroGuidance", current
       ? (data.actions?.[monitor.warning_level] || data.actions?.green || [])[0] || "Follow official MDRRMO and barangay guidance."
-      : "The last reading may be out of date. Do not use it to decide whether it is safe; follow current MDRRMO and barangay instructions.");
+      : "A live flood warning cannot be confirmed right now. The measurements below are from the last saved sensor update and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.");
     const hasReading = monitor?.source !== "none";
-    const readingLabel = hasReading && !current ? "Last Water Level" : "Water Level";
+    const readingLabel = hasReading && !current ? "Recorded level" : "Water level";
     setText("heroWaterLabel", readingLabel);
     setText("cardWaterLabel", readingLabel);
-    setText("heroTrendLabel", hasReading && !current ? "Last Trend" : "Trend");
-    setText("cardTrendLabel", hasReading && !current ? "Last Water Trend" : "Water Trend");
-    setText("cardRateLabel", hasReading && !current ? "Last Rate of Rise" : "Rate of Rise");
+    setText("heroTrendLabel", hasReading && !current ? "Last trend" : "Water trend");
+    setText("cardTrendLabel", hasReading && !current ? "Last trend" : "Water trend");
+    setText("cardRateLabel", hasReading && !current ? "Last rise rate" : "Rise rate");
+    setText("heroUpdatedLabel", current ? "Updated at" : hasReading ? "Last recorded" : "Last update");
     setText("phoneStatus", label);
     const thresholdNote = document.getElementById("portalThresholdNote");
     if (thresholdNote) {
       const yellow = Number(monitor?.threshold_yellow_m ?? data.thresholds?.yellow);
       const red = Number(monitor?.threshold_red_m ?? data.thresholds?.red);
       if (Number.isFinite(yellow) && Number.isFinite(red)) {
-        thresholdNote.textContent = `Advisory threshold: ${yellow.toFixed(2)} m · Critical threshold: ${red.toFixed(2)} m. These readings do not replace official evacuation orders.`;
+        thresholdNote.textContent = `Reference thresholds: Advisory ${yellow.toFixed(2)} m · Critical ${red.toFixed(2)} m. Follow official evacuation guidance.`;
       }
     }
   };
@@ -440,15 +593,15 @@
     const sensorOffline = monitor?.sensor_status === "offline" || monitor?.sensor_status === "waiting";
     connection.classList.toggle("is-offline", connectionState === "offline" || sensorOffline || requestFailed);
     if (connectionState === "offline") {
-      connectionText.textContent = "You’re offline · showing the last saved reading";
+      connectionText.textContent = "Connection unavailable · last saved reading shown";
     } else if (requestFailed) {
-      connectionText.textContent = "Live update delayed · showing the last saved reading";
+      connectionText.textContent = "Sensor update unavailable · last saved reading shown";
     } else if (monitor?.sensor_status === "offline") {
-      connectionText.textContent = "Monitoring station offline · showing the last saved reading";
+      connectionText.textContent = "Station offline · last saved reading shown";
     } else if (monitor?.sensor_status === "waiting") {
-      connectionText.textContent = "Monitoring station is waiting for its first reading";
+      connectionText.textContent = "Waiting for the station's first reading";
     } else {
-      connectionText.textContent = "Live station · updates every few seconds";
+      connectionText.textContent = "Live station data · refreshes every few seconds";
     }
   };
 
@@ -484,7 +637,11 @@
     setText("cardEtt", m.ett_label || "—");
 
     document.querySelectorAll(".warning-track__item").forEach((item) => {
-      item.classList.toggle("is-active", item.dataset.level === m.warning_level);
+      const isCurrent = item.dataset.level === m.warning_level;
+      item.classList.toggle("is-active", isCurrent);
+      const button = item.querySelector(".warning-track__button");
+      if (isCurrent) button?.setAttribute("aria-current", "true");
+      else button?.removeAttribute("aria-current");
     });
 
     setText("phoneMeta", hasReading ? `${Number(m.water_level_m).toFixed(2)} m · ${m.trend_label}` : "No sensor reading");
@@ -492,10 +649,6 @@
     setText("phoneTrend", hasReading ? `${arrow} ${m.trend_label}` : "—");
     setText("phoneRate", hasReading ? `${ratePrefix}${Number(m.rate_cm_min).toFixed(2)}` : "—");
     setText("phoneEtt", m.ett_label || "—");
-
-    if (payload.weather && window.DaguitanWeather) {
-      window.DaguitanWeather.apply(payload.weather);
-    }
 
     if (a) {
       setText("announcePill", a.active ? "Active" : "Quiet");
@@ -558,10 +711,29 @@
   };
 
   const statusUrl = data.statusUrl;
-  const pollMs = Number(data.pollMs) || 5000;
+  const weatherUrl = data.weatherUrl;
+  const pollMs = Number(data.pollMs) || 2000;
+  let statusRequestInFlight = false;
+  let weatherRequestInFlight = false;
+  let weatherPollPending = false;
+  let locationRequestInFlight = false;
+  let weatherCoordinates = null;
+  const weatherLocationButton = document.getElementById("wxUseMyLocation");
+  const weatherLocationButtonLabel = document.getElementById("wxLocationButtonLabel");
+  const weatherLocationStatus = document.getElementById("wxLocationStatus");
+
+  const setWeatherLocationButtonLabel = (label) => {
+    if (weatherLocationButtonLabel) weatherLocationButtonLabel.textContent = label;
+    else if (weatherLocationButton) weatherLocationButton.textContent = label;
+  };
+
+  const setWeatherLocationStatus = (message) => {
+    if (weatherLocationStatus) weatherLocationStatus.textContent = message;
+  };
 
   const pollStatus = async () => {
-    if (!statusUrl) return;
+    if (!statusUrl || statusRequestInFlight) return;
+    statusRequestInFlight = true;
     try {
       const res = await fetch(statusUrl, { cache: "no-store" });
       if (!res.ok) {
@@ -578,8 +750,129 @@
     } catch (error) {
       renderConnection(lastMonitor, true);
       console.warn("Flood monitor status could not be refreshed.", error);
+    } finally {
+      statusRequestInFlight = false;
     }
   };
+
+  const pollWeather = async () => {
+    if (!weatherUrl || !window.DaguitanWeather) return;
+    if (weatherRequestInFlight) {
+      weatherPollPending = true;
+      return;
+    }
+    weatherRequestInFlight = true;
+    try {
+      const request = weatherCoordinates
+        ? (() => {
+            const body = new URLSearchParams({
+              latitude: String(weatherCoordinates.latitude),
+              longitude: String(weatherCoordinates.longitude),
+            });
+            const csrfName = document.querySelector('meta[name="csrf-token-name"]');
+            const csrfToken = document.querySelector('meta[name="csrf-token"]');
+            if (csrfName && csrfToken) body.set(csrfName.content, csrfToken.content);
+            return {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body,
+            cache: "no-store",
+            };
+          })()
+        : { cache: "no-store" };
+      const res = await fetch(weatherUrl, request);
+      if (!res.ok) throw new Error(`Weather service returned HTTP ${res.status}`);
+      const payload = await res.json();
+      if (payload && payload.ok && payload.weather) {
+        window.DaguitanWeather.apply(payload.weather);
+        const title = document.getElementById("weatherTitle");
+        const sectionTitle = document.getElementById("weatherSectionTitle");
+        if (weatherCoordinates) {
+          if (title) title.textContent = "Weather near you";
+          if (sectionTitle) sectionTitle.textContent = "Weather near your location";
+          setWeatherLocationStatus("Nearby weather estimate.");
+        } else {
+          if (title) title.textContent = "Dulag weather";
+          if (sectionTitle) sectionTitle.textContent = "Weather in Dulag";
+          setWeatherLocationStatus("Showing Daguitan weather.");
+        }
+      }
+    } catch (error) {
+      console.warn("Weather data could not be refreshed.", error);
+      if (weatherCoordinates) {
+        const message = error.message.includes("429")
+          ? "Wait a minute before refreshing nearby weather."
+          : "Nearby weather unavailable; keeping the last reading.";
+        setWeatherLocationStatus(message);
+      }
+    } finally {
+      weatherRequestInFlight = false;
+      if (weatherPollPending) {
+        weatherPollPending = false;
+        pollWeather();
+      }
+    }
+  };
+
+  const requestDeviceWeather = () => {
+    if (!weatherLocationButton || locationRequestInFlight) return;
+    if (!navigator.geolocation) {
+      setWeatherLocationStatus("Location is unavailable in this browser.");
+      return;
+    }
+
+    locationRequestInFlight = true;
+    weatherLocationButton.disabled = true;
+    setWeatherLocationStatus("Waiting for device location…");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        weatherCoordinates = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+        setWeatherLocationButtonLabel("Show Daguitan weather");
+        weatherLocationButton.disabled = false;
+        locationRequestInFlight = false;
+        setWeatherLocationStatus("Finding nearby weather… Your location is sent to Open-Meteo for an estimate and is not saved by this app.");
+        pollWeather();
+      },
+      (error) => {
+        weatherLocationButton.disabled = false;
+        locationRequestInFlight = false;
+        const message = error.code === 1
+          ? "Location permission was denied."
+          : "Could not get location. Check device settings and try again.";
+        setWeatherLocationStatus(message);
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+  };
+
+  if (weatherLocationButton) {
+    weatherLocationButton.addEventListener("click", () => {
+      if (weatherCoordinates) {
+        weatherCoordinates = null;
+        setWeatherLocationButtonLabel("Use my location");
+        setWeatherLocationStatus("Showing Daguitan weather.");
+        const title = document.getElementById("weatherTitle");
+        const sectionTitle = document.getElementById("weatherSectionTitle");
+        if (title) title.textContent = "Dulag weather";
+        if (sectionTitle) sectionTitle.textContent = "Weather in Dulag";
+        pollWeather();
+        return;
+      }
+
+      requestDeviceWeather();
+    });
+
+    if (navigator.permissions && typeof navigator.permissions.query === "function") {
+      navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+        if (permission.state === "granted") requestDeviceWeather();
+      }).catch((error) => {
+        console.warn("Location permission status could not be checked.", error);
+      });
+    }
+  }
 
   window.addEventListener("offline", () => {
     connectionState = "offline";
@@ -593,6 +886,10 @@
   if (statusUrl) {
     setInterval(pollStatus, pollMs);
     pollStatus();
+  }
+  if (weatherUrl && window.DaguitanWeather) {
+    pollWeather();
+    setInterval(pollWeather, 300000);
   }
   renderConnection(lastMonitor);
 

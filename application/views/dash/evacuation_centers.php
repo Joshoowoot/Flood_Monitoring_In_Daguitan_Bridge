@@ -1,22 +1,48 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $centers = (isset($centers) && is_array($centers)) ? $centers : array();
+$barangays = (isset($barangays) && is_array($barangays)) ? $barangays : array();
+$resident_barangay = isset($resident_barangay) && is_string($resident_barangay) ? trim($resident_barangay) : '';
+foreach ($centers as $center)
+{
+	$center_barangay = isset($center['barangay']) ? trim((string) $center['barangay']) : '';
+	if ($center_barangay !== '' && ! array_key_exists($center_barangay, $barangays))
+	{
+		$barangays[$center_barangay] = $center_barangay;
+	}
+}
+if ($resident_barangay !== '' && ! array_key_exists($resident_barangay, $barangays))
+{
+	$barangays[$resident_barangay] = $resident_barangay;
+}
+$evacuation_hazard_icon_paths = array(
+	'flood' => '<path d="M3 8.5c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/><path d="M3 14c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/>',
+	'landslide' => '<path d="m3 19 6.5-12L14 15l2.4-4L21 19H3Z"/><path d="m8 12 1.5 1.5 1.4-1.5"/>',
+	'storm_surge' => '<path d="M5.2 12.5a4.2 4.2 0 0 1 .8-8.3 5.2 5.2 0 0 1 9.8 1.6 3.4 3.4 0 1 1 .8 6.7H5.2Z"/><path d="M4 17c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0"/>',
+	'fire' => '<path d="M12 21a6 6 0 0 0 6-6c0-3.1-2.2-5.3-5-8-.2 2-1.1 3.1-2.3 3.8C10.8 8 9.7 5.7 8.2 3 8.4 7 6 9.3 6 13.2A6.2 6.2 0 0 0 12 21Z"/><path d="M12 21a3 3 0 0 0 3-3c0-1.3-.9-2.4-2.3-3.8-.2 1.4-1 1.8-1.7 2.2.1-.9-.4-1.8-1.1-2.7-.1 2.5-.9 3-.9 4.3A3 3 0 0 0 12 21Z"/>',
+);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="description" content="Resident evacuation centers for Dulag, Leyte.">
 	<title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261014-hazard-popup1">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261129-center-list-scroll-all-devices-v17">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
 </head>
 <body class="portal-page resident-portal evacuation-page">
-	<a class="skip-link" href="#main">Skip to content</a>
 
 	<div class="gov-bar">
 		<div class="gov-bar__inner">
@@ -27,19 +53,9 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 
 	<header class="topbar" id="topbar">
 		<div class="topbar__inner">
-			<a class="brand" href="<?php echo html_escape($portal_url); ?>" aria-label="Back to Daguitan resident portal">
-				<span class="brand__mark" aria-hidden="true">
-					<img class="brand__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40">
-				</span>
-				<span class="brand__text">
-					<span class="brand__name brand__name--desktop">DAGUITAN FLOOD MONITOR</span>
-					<span class="brand__name brand__name--mobile">Daguitan Monitor</span>
-				</span>
-			</a>
+			<?php $this->load->view('partials/resident_mobile_identity'); ?>
 			<div class="topbar__actions">
 				<?php $this->load->view('partials/notifications_bell'); ?>
-				<span class="btn btn--ghost btn--compact portal-user"><?php echo html_escape($auth_name); ?></span>
-				<a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
 				<button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false">
 					<span></span><span></span><span></span>
 				</button>
@@ -50,10 +66,9 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 	<main id="main" class="resident-layout">
 		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation">
 			<div class="resident-sidebar__profile">
-				<button class="resident-sidebar__avatar-button" type="button" id="profileImageButton" aria-label="Choose profile image" title="Choose profile image">
-					<img class="resident-sidebar__avatar resident-sidebar__avatar--logo" id="profileImage" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="">
-				</button>
-				<input class="resident-sidebar__file" type="file" id="profileImageInput" accept="image/*" hidden>
+				<a class="resident-sidebar__avatar-button" href="<?php echo html_escape(site_url('portal/profile#profilePictureCard')); ?>" aria-label="Change profile picture" title="Change profile picture">
+					<img class="resident-sidebar__avatar" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt="">
+				</a>
 				<div>
 					<strong><?php echo html_escape($auth_name); ?></strong>
 					<span>Resident account</span>
@@ -69,10 +84,6 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 				<a href="<?php echo html_escape(site_url('portal/help')); ?>">Help / How to Use</a>
 			</nav>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-			<div class="resident-sidebar__government">
-				<span>Republic of the Philippines</span>
-				<strong>Municipality of Dulag, Leyte</strong>
-			</div>
 		</aside>
 		<div class="resident-layout__content">
 		<section class="hero evacuation-page__hero">
@@ -100,17 +111,50 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 		<section class="section section--tight evacuation-page__map-section" id="locationMap" aria-labelledby="evacuationMapTitle">
 			<div class="glass-card evacuation-map">
 				<div class="evacuation-map__head">
-					<h2 id="evacuationMapTitle">Hazards &amp; evacuation centers</h2>
-					<p>Use the map to see official evacuation centers and reported hazards across Dulag. Choose Street map, Satellite, or Terrain from the map selector.</p>
+					<div class="evacuation-map__title">
+						<span class="evacuation-map__title-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z"/><path d="M9 4v13.5M15 6.5V20M5.5 9.5h1M17 10h1"/></svg>
+						</span>
+						<span>
+							<span class="evacuation-map__eyebrow">Area overview · Dulag, Leyte</span>
+							<h2 id="evacuationMapTitle">Hazards &amp; evacuation centers</h2>
+						</span>
+					</div>
+					<p>Explore reported hazards and listed evacuation centers across Dulag. Choose a map marker for its location details.</p>
 				</div>
-				<div class="hazard-legend" aria-label="Hazard map color legend">
-					<?php foreach ((isset($hazard_types) && is_array($hazard_types)) ? $hazard_types : array() as $type): ?>
-					<span><i style="--hazard-color: <?php echo html_escape($type['color']); ?>"></i><?php echo html_escape($type['label']); ?></span>
-					<?php endforeach; ?>
-					<span class="hazard-legend__evacuation"><i></i>Evacuation center</span>
+				<div class="resident-map-key evacuation-map__key">
+					<div class="resident-map-key__heading">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
+						<span><strong>Map key</strong><small>Colors identify hazard types and important locations.</small></span>
+					</div>
+					<div class="hazard-legend" aria-label="Hazard map color legend">
+						<?php foreach ((isset($hazard_types) && is_array($hazard_types)) ? $hazard_types : array() as $type_key => $type): ?>
+						<span class="resident-map-key__item">
+							<span class="resident-map-key__icon" style="--hazard-color: <?php echo html_escape($type['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($evacuation_hazard_icon_paths[$type_key]) ? $evacuation_hazard_icon_paths[$type_key] : $evacuation_hazard_icon_paths['flood']; ?></svg></span>
+							<span><?php echo html_escape($type['label']); ?></span>
+						</span>
+						<?php endforeach; ?>
+						<span class="resident-map-key__item">
+							<span class="resident-map-key__icon resident-map-key__icon--evacuation" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><path d="M12 6v6m-3-3h6"/></svg></span>
+							<span>Evacuation center</span>
+						</span>
+						<span class="resident-map-key__item">
+							<span class="resident-map-key__icon resident-map-key__icon--boundary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2V6Z"/><path d="M9 4v14m6-12v14"/></svg></span>
+							<span>Dulag boundary</span>
+						</span>
+					</div>
+					<p class="evacuation-map__key-hint">Select a marker to see its barangay and details.</p>
+				</div>
+				<div class="resident-map-toolbar">
+					<div class="resident-map-toolbar__label">
+						<span class="resident-map-toolbar__icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+						</span>
+						<span><strong>Map style</strong><small>Choose the map view that works best for you.</small></span>
+					</div>
+					<div class="map-style-switcher" id="evacuationMapStylePicker"></div>
 				</div>
 				<p class="evacuation-map__status" id="evacuationMapStatus" role="status" aria-live="polite">Map is optional. Search and choose a location from the list below if map tiles are slow or unavailable.</p>
-				<div class="map-style-switcher" id="evacuationMapStylePicker"></div>
 				<div id="evacuationMap" class="evacuation-map__canvas" role="region" tabindex="0" aria-label="Map of hazards and evacuation centers"></div>
 			</div>
 		</section>
@@ -123,70 +167,150 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 				</div>
 				<p>Availability and capacity are not updated live. Confirm with the listed contact and follow your barangay’s assigned center.</p>
 			</div>
-			<label class="evacuation-search" for="centerSearch"><span>Search locations</span>
-				<input id="centerSearch" type="search" inputmode="search" autocomplete="off" placeholder="Search by center, barangay, or address">
-			</label>
+			<div class="evacuation-directory-filters">
+				<label class="evacuation-search" for="centerSearch"><span>Search locations</span>
+					<input id="centerSearch" type="search" inputmode="search" autocomplete="off" placeholder="Search by center, barangay, or address">
+				</label>
+				<label class="evacuation-barangay-filter" for="centerBarangayFilter"><span>Filter by center location</span>
+					<select id="centerBarangayFilter" aria-describedby="centerBarangayFilterNote">
+						<option value="">All center locations</option>
+						<?php foreach ($barangays as $value => $label): ?>
+						<option value="<?php echo html_escape((string) $value); ?>"<?php echo $resident_barangay === (string) $value ? ' selected' : ''; ?>><?php echo html_escape($label); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
+			</div>
+			<p class="evacuation-barangay-filter__note" id="centerBarangayFilterNote">Selecting a barangay filters centers located there; it does not confirm your assigned evacuation center. Follow your barangay officials.</p>
 			<div class="evacuation-distance-tools">
 				<button class="btn btn--ghost btn--compact" id="showCenterDistances" type="button">Show distances from my location</button>
 				<p id="centerDistanceStatus" role="status" aria-live="polite">Location is requested only if you choose the button. Distances are approximate and straight-line, not travel routes.</p>
 			</div>
 			<p class="evacuation-search__status" id="centerSearchStatus" role="status" aria-live="polite"><?php echo count($centers); ?> <?php echo count($centers) === 1 ? 'location' : 'locations'; ?> listed</p>
-			<div class="evacuation-grid" id="evacuationCenterList">
-				<?php foreach ($centers as $index => $center): ?>
-				<article class="glass-card evacuation-card<?php echo $index === 0 ? ' evacuation-card--featured' : ''; ?>" data-center-lat="<?php echo html_escape((string) (float) $center['latitude']); ?>" data-center-lng="<?php echo html_escape((string) (float) $center['longitude']); ?>" data-center-search="<?php echo html_escape($center['name'] . ' ' . $center['barangay'] . ' ' . $center['address']); ?>">
-					<div class="evacuation-card__heading">
-						<div>
-							<p class="card-kicker evacuation-card__rank"<?php echo $index === 0 ? '' : ' hidden'; ?>><?php echo $index === 0 ? 'Featured listed center' : ''; ?></p>
-							<h3><?php echo html_escape($center['name']); ?></h3>
-							<p class="evacuation-card__barangay">Barangay <?php echo html_escape($center['barangay']); ?></p>
-						</div>
-						<span class="evacuation-card__marker" aria-hidden="true"><?php echo sprintf('%02d', $index + 1); ?></span>
+			<div class="evacuation-center-list-wrap">
+				<button class="evacuation-center-scroll-button" id="evacuationCenterScrollButton" type="button" aria-controls="evacuationCenterScroll" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m6 9 6 6 6-6"/></svg>
+					<span>Scroll down for more centers</span>
+				</button>
+				<div class="evacuation-center-list-scroll" id="evacuationCenterScroll" role="region" aria-label="Scrollable evacuation center list" tabindex="0">
+					<div class="evacuation-grid" id="evacuationCenterList">
+						<?php foreach ($centers as $index => $center): ?>
+						<article class="glass-card evacuation-card<?php echo $index === 0 ? ' evacuation-card--featured' : ''; ?>" data-center-lat="<?php echo html_escape((string) (float) $center['latitude']); ?>" data-center-lng="<?php echo html_escape((string) (float) $center['longitude']); ?>" data-center-barangay="<?php echo html_escape($center['barangay']); ?>" data-center-search="<?php echo html_escape($center['name'] . ' ' . $center['barangay'] . ' ' . $center['address']); ?>">
+							<div class="evacuation-card__heading">
+								<div>
+									<p class="card-kicker evacuation-card__rank"<?php echo $index === 0 ? '' : ' hidden'; ?>><?php echo $index === 0 ? 'Featured listed center' : ''; ?></p>
+									<h3><?php echo html_escape($center['name']); ?></h3>
+									<p class="evacuation-card__barangay">Barangay <?php echo html_escape($center['barangay']); ?></p>
+								</div>
+								<span class="evacuation-card__marker" aria-hidden="true"><?php echo sprintf('%02d', $index + 1); ?></span>
+							</div>
+							<dl class="evacuation-card__details">
+								<div><dt>Address</dt><dd><?php echo html_escape($center['address']); ?></dd></div>
+								<div class="evacuation-card__distance" hidden><dt>Approx. straight-line distance</dt><dd></dd></div>
+								<div><dt>Capacity</dt><dd><?php echo html_escape($center['capacity']); ?></dd></div>
+							</dl>
+							<div class="evacuation-card__actions">
+								<a class="btn btn--primary btn--compact" href="<?php echo html_escape($center['maps']); ?>" target="_blank" rel="noopener" data-current-location-directions>
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+									<span>Get directions</span>
+								</a>
+								<?php if ( ! empty($center['phone_link'])): ?><a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center['phone_link']); ?>">
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M7 3h3l2 5-2.2 1.5a15 15 0 0 0 4.7 4.7L16 12l5 2v3c0 1.1-.9 2-2 2C10.7 19 5 13.3 5 6c0-1.7.9-3 2-3Z"/></svg>
+									<span>Call contact</span>
+								</a><?php endif; ?>
+								<button class="btn btn--ghost btn--compact" type="button" data-center-details-open aria-haspopup="dialog" aria-controls="evacuationCenterDetails<?php echo (int) $center['id']; ?>">
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+									<span>View details</span>
+								</button>
+							</div>
+							<p class="evacuation-card__directions-status" hidden role="status" aria-live="polite"></p>
+							<dialog class="evacuation-center-dialog" id="evacuationCenterDetails<?php echo (int) $center['id']; ?>" aria-labelledby="evacuationCenterDetailsTitle<?php echo (int) $center['id']; ?>">
+								<header class="evacuation-center-dialog__head">
+									<div>
+										<p class="card-kicker">Evacuation center details</p>
+										<h3 id="evacuationCenterDetailsTitle<?php echo (int) $center['id']; ?>"><?php echo html_escape($center['name']); ?></h3>
+										<p>Barangay <?php echo html_escape($center['barangay']); ?></p>
+									</div>
+									<button class="evacuation-center-dialog__close" type="button" data-center-details-close aria-label="Close center details">&times;</button>
+								</header>
+								<div class="evacuation-center-dialog__body">
+									<?php if ( ! empty($center['image_url'])): ?>
+									<img class="evacuation-center-dialog__photo" src="<?php echo html_escape($center['image_url']); ?>" alt="Photo of <?php echo html_escape($center['name']); ?>" loading="lazy">
+									<?php else: ?>
+									<div class="evacuation-center-dialog__photo-placeholder">No facility photo has been provided for this center.</div>
+									<?php endif; ?>
+									<dl class="evacuation-center-dialog__details">
+										<div><dt>Address or landmark</dt><dd><?php echo html_escape($center['address']); ?></dd></div>
+										<div><dt>Capacity information</dt><dd><?php echo html_escape($center['capacity']); ?></dd></div>
+										<?php if ( ! empty($center['phone'])): ?><div><dt>Listed contact</dt><dd><?php echo html_escape($center['phone']); ?></dd></div><?php endif; ?>
+										<div><dt>Availability</dt><dd>Not updated live. Call the listed contact and follow your barangay’s instructions.</dd></div>
+									</dl>
+								</div>
+								<footer class="evacuation-center-dialog__actions">
+									<a class="btn btn--primary btn--compact" href="<?php echo html_escape($center['maps']); ?>" target="_blank" rel="noopener">Open directions</a>
+									<?php if ( ! empty($center['phone_link'])): ?><a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center['phone_link']); ?>">Call listed contact</a><?php endif; ?>
+								</footer>
+							</dialog>
+						</article>
+						<?php endforeach; ?>
 					</div>
-					<dl class="evacuation-card__details">
-						<div><dt>Address</dt><dd><?php echo html_escape($center['address']); ?></dd></div>
-						<div class="evacuation-card__distance" hidden><dt>Approx. straight-line distance</dt><dd></dd></div>
-						<div><dt>Capacity</dt><dd><?php echo html_escape($center['capacity']); ?></dd></div>
-					</dl>
-					<div class="evacuation-card__actions">
-						<a class="btn btn--primary btn--compact" href="<?php echo html_escape($center['maps']); ?>" target="_blank" rel="noopener" data-current-location-directions>Directions</a>
-						<?php if ( ! empty($center['phone_link'])): ?><a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center['phone_link']); ?>">Call listed contact</a><?php endif; ?>
-					</div>
-					<p class="evacuation-card__directions-status" hidden role="status" aria-live="polite"></p>
-				</article>
-			<?php endforeach; ?>
+				</div>
 			</div>
-			<p class="evacuation-empty" id="evacuationSearchEmpty" hidden>No evacuation centers match that search. Try another center name, barangay, or address.</p>
+			<p class="evacuation-empty" id="evacuationSearchEmpty" hidden>No evacuation centers match these filters. Choose another barangay or search term.</p>
 		</section>
 		</div>
 	</main>
-	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
-	<footer class="footer portal-footer">
-		<div class="portal-footer__inner">
-			<div class="footer__grid">
-				<div>
-					<p class="footer__brand"><img class="footer__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="36" height="36"><span>DAGUITAN FLOOD MONITOR</span></p>
-					<p>Resident evacuation information for Dulag, Leyte.</p>
-				</div>
-				<nav aria-label="Footer">
-					<a href="<?php echo html_escape($portal_url); ?>">Resident portal</a>
-					<a href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-				</nav>
-			</div>
-			<p class="footer__note">In an emergency, follow MDRRMO and barangay instructions.</p>
+	<div class="location-guidance-toast" id="locationGuidanceToast" role="status" aria-live="polite" hidden>
+		<svg class="location-guidance-toast__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+		<div class="location-guidance-toast__copy">
+			<strong>Share your location for directions</strong>
+			<p id="locationGuidanceToastMessage">Your destination is set. Turn on Location Services on your phone and allow this site to use your location to add your current position as the starting point.</p>
 		</div>
-	</footer>
+		<button class="location-guidance-toast__close" type="button" aria-label="Dismiss location message">&times;</button>
+	</div>
+	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
+	<nav class="bottom-nav" aria-label="Evacuation center quick navigation">
+		<a href="<?php echo html_escape($portal_url); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m3 10 9-7 9 7"/><path d="M5.5 9v11h13V9M9.5 20v-6h5v6"/></svg>
+			<span>Dashboard</span>
+		</a>
+		<a href="<?php echo site_url('portal/reports'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/></svg>
+			<span>Reports</span>
+		</a>
+		<a href="<?php echo site_url('portal/evacuation-centers'); ?>" class="is-active" aria-current="page">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+			<span>Centers</span>
+		</a>
+		<a href="<?php echo site_url('portal/profile'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+			<span>Profile</span>
+		</a>
+	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261007-mobile-plus"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-profile.js?v=1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261012-evacuation-nav-removed1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261129-center-list-scroll-v3"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=20261012-map-layout2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=20261128-map-style-icons-v1"></script>
 	<script>
 		(function () {
-			var centers = <?php echo json_encode($centers, JSON_UNESCAPED_SLASHES); ?>;
+			var centers = <?php echo json_encode($centers, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var hazards = <?php echo json_encode(isset($hazards) ? $hazards : array(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+		var hazardIconPaths = <?php echo json_encode($evacuation_hazard_icon_paths, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var hazardImageBase = <?php echo json_encode(site_url('hazard-image/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+			var locationGuidanceToast = document.getElementById('locationGuidanceToast');
+			var locationGuidanceToastMessage = document.getElementById('locationGuidanceToastMessage');
+			var locationGuidanceClose = document.querySelector('.location-guidance-toast__close');
+			var showLocationGuidance = function (message) {
+				if (!locationGuidanceToast || !locationGuidanceToastMessage) return;
+				locationGuidanceToastMessage.textContent = message;
+				locationGuidanceToast.hidden = false;
+			};
+			if (locationGuidanceClose && locationGuidanceToast) {
+				locationGuidanceClose.addEventListener('click', function () {
+					locationGuidanceToast.hidden = true;
+				});
+			}
 			var directionLinks = document.querySelectorAll('[data-current-location-directions]');
 			Array.prototype.forEach.call(directionLinks, function (link) {
 				var card = link.closest('.evacuation-card');
@@ -199,19 +323,22 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 
 				link.addEventListener('click', function (event) {
 					event.preventDefault();
-					setStatus('Requesting your location to create directions...');
+					showLocationGuidance('Your destination is set. Turn on Location Services on your phone and allow this site to use your location to add your current position as the starting point.');
+					setStatus('Waiting for location access. Allow the request on your phone or browser to start directions from your current position.');
 					var directionsTab = window.open('about:blank', '_blank');
 					if (!directionsTab) {
-						setStatus('A new tab could not be opened. Opening directions to the center.');
+						setStatus('A new tab could not be opened. Directions are opening in this tab.');
+						showLocationGuidance('Your browser blocked a new tab. Allow pop-ups for this site if you want directions to open separately.');
 						window.location.assign(link.href);
 						return;
 					}
 					directionsTab.opener = null;
 					directionsTab.document.title = 'Getting your location';
-					directionsTab.document.body.textContent = 'Allow location access to get directions from your current position.';
+					directionsTab.document.body.textContent = 'Allow location access in your browser to start directions from your current position.';
 
 					if (!navigator.geolocation) {
-						setStatus('Location access is unavailable. Opening directions to the center.');
+						setStatus('Location access is unavailable. Directions opened with the destination only.');
+						showLocationGuidance('Location is unavailable in this browser. Check your phone’s Location Services and browser permissions; you can still use the destination in Google Maps.');
 						directionsTab.location.replace(link.href);
 						return;
 					}
@@ -221,11 +348,24 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 						directionsUrl.searchParams.set('origin', position.coords.latitude + ',' + position.coords.longitude);
 						directionsUrl.searchParams.set('dir_action', 'navigate');
 						setStatus('Directions are starting from your current location.');
+						showLocationGuidance('Location found. Opening Google Maps directions from your current position.');
 						directionsTab.location.replace(directionsUrl.toString());
 					}, function () {
-						setStatus('Location permission was not granted. Opening directions without a confirmed starting point.');
+						setStatus('We couldn’t access your location. Directions opened with the destination only.');
+						showLocationGuidance('We couldn’t access your location. Turn on Location Services and allow location for this site in your browser settings, then tap Get directions again.');
 						directionsTab.location.replace(link.href);
 					}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+				});
+			});
+
+			Array.prototype.forEach.call(document.querySelectorAll('[data-center-details-open]'), function (button) {
+				var dialog = document.getElementById(button.getAttribute('aria-controls'));
+				if (!dialog || typeof dialog.showModal !== 'function') return;
+				button.addEventListener('click', function () { dialog.showModal(); });
+				var closeButton = dialog.querySelector('[data-center-details-close]');
+				if (closeButton) closeButton.addEventListener('click', function () { dialog.close(); });
+				dialog.addEventListener('click', function (event) {
+					if (event.target === dialog) dialog.close();
 				});
 			});
 
@@ -301,6 +441,7 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 
 			var mapElement = document.getElementById('evacuationMap');
 			if (!mapElement || !window.L) return;
+			var boundaryUrl = <?php echo json_encode($asset_url . 'data/dulag-municipality-boundary.geojson', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var map = L.map(mapElement).setView([10.9525, 125.0322], 13);
 			var mapLayers = window.DaguitanMapLayers.add(map, document.getElementById('evacuationMapStylePicker'));
 			mapLayers.forEach(function (layer) {
@@ -310,14 +451,72 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 				});
 			});
 			var bounds = [];
+			var centerMarkers = [];
+			var evacuationCenterIcon = L.divIcon({
+				className: 'evacuation-map-marker-host',
+				html: '<span class="evacuation-map-marker evacuation-map-marker--center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10m-5-5h10"/></svg></span>',
+				iconSize: [36, 42],
+				iconAnchor: [18, 42],
+				popupAnchor: [0, -37]
+			});
 			centers.forEach(function (center) {
 				var point = [Number(center.latitude), Number(center.longitude)];
 				bounds.push(point);
-				L.marker(point).addTo(map).bindPopup('<strong>' + center.name + '</strong><br>Barangay ' + center.barangay + '<br>' + center.address);
+				var popup = document.createElement('div');
+				popup.className = 'evacuation-center-popup';
+				if (typeof center.image_url === 'string' && center.image_url !== '') {
+					var photo = document.createElement('img');
+					photo.className = 'evacuation-center-popup__image';
+					photo.src = center.image_url;
+					photo.alt = 'Photo of ' + center.name;
+					photo.loading = 'lazy';
+					popup.appendChild(photo);
+				}
+				var name = document.createElement('strong');
+				name.textContent = center.name;
+				var details = document.createElement('span');
+				details.textContent = 'Barangay ' + center.barangay + ' · ' + center.address;
+				popup.appendChild(name);
+				popup.appendChild(details);
+				var centerMarker = L.marker(point, {
+					icon: evacuationCenterIcon,
+					title: center.name + ' · Barangay ' + center.barangay,
+					riseOnHover: true,
+					zIndexOffset: 200
+				}).addTo(map).bindPopup(popup);
+				centerMarkers.push({
+					layer: centerMarker,
+					barangay: String(center.barangay || '').trim().toLocaleLowerCase()
+				});
 			});
+			var mapBarangayFilter = document.getElementById('centerBarangayFilter');
+			if (mapBarangayFilter) {
+				var updateCenterMarkers = function () {
+					var selectedBarangay = mapBarangayFilter.value.trim().toLocaleLowerCase();
+					centerMarkers.forEach(function (item) {
+						var shouldShow = !selectedBarangay || item.barangay === selectedBarangay;
+						if (shouldShow && !map.hasLayer(item.layer)) item.layer.addTo(map);
+						if (!shouldShow && map.hasLayer(item.layer)) map.removeLayer(item.layer);
+					});
+				};
+				mapBarangayFilter.addEventListener('change', updateCenterMarkers);
+				updateCenterMarkers();
+			}
 			hazards.forEach(function (hazard) {
 				var point = [Number(hazard.latitude), Number(hazard.longitude)];
 				bounds.push(point);
+				var hazardLabel = String(hazard.type_label || 'Reported hazard');
+				var hazardIconPath = Object.prototype.hasOwnProperty.call(hazardIconPaths, hazard.type)
+					? hazardIconPaths[hazard.type]
+					: hazardIconPaths.flood;
+				var markerColor = typeof hazard.color === 'string' && /^#[0-9a-f]{6}$/i.test(hazard.color) ? hazard.color : '#b42335';
+				var hazardIcon = L.divIcon({
+					className: 'evacuation-map-marker-host',
+					html: '<span class="evacuation-map-marker evacuation-map-marker--hazard" style="--marker-color:' + markerColor + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + hazardIconPath + '</svg></span>',
+					iconSize: [32, 38],
+					iconAnchor: [16, 38],
+					popupAnchor: [0, -34]
+				});
 				var popup = document.createElement('div');
 				popup.className = 'hazard-pin-popup';
 				if (typeof hazard.image === 'string' && /^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/.test(hazard.image)) {
@@ -330,14 +529,47 @@ $centers = (isset($centers) && is_array($centers)) ? $centers : array();
 				}
 				var name = document.createElement('strong');
 				name.textContent = hazard.name;
-				var detail = document.createElement('div');
-				detail.textContent = hazard.type_label + ' · Barangay ' + hazard.barangay + (hazard.description ? ' · ' + hazard.description : '');
+				var category = document.createElement('span');
+				category.className = 'hazard-pin-popup__type';
+				category.style.setProperty('--hazard-color', markerColor);
+				category.textContent = hazardLabel;
+				var location = document.createElement('span');
+				location.textContent = 'Barangay ' + hazard.barangay;
 				popup.appendChild(name);
-				popup.appendChild(detail);
-				L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: hazard.color, fillOpacity: 0.95 }).addTo(map).bindPopup(popup);
+				popup.appendChild(category);
+				popup.appendChild(location);
+				if (hazard.description) {
+					var description = document.createElement('span');
+					description.className = 'hazard-pin-popup__description';
+					description.textContent = hazard.description;
+					popup.appendChild(description);
+				}
+				L.marker(point, {
+					icon: hazardIcon,
+					title: hazard.name + ' · ' + hazardLabel + ' · Barangay ' + hazard.barangay,
+					riseOnHover: true
+				}).addTo(map).bindPopup(popup);
 			});
 			if (bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28] });
+			fetch(boundaryUrl).then(function (response) {
+				if (!response.ok) throw new Error('Dulag boundary request failed with status ' + response.status);
+				return response.json();
+			}).then(function (boundaryData) {
+				L.geoJSON(boundaryData, {
+					style: { color: '#fff', weight: 7, opacity: 0.9, fillOpacity: 0, interactive: false }
+				}).addTo(map);
+				var boundary = L.geoJSON(boundaryData, {
+					attribution: 'Boundary: <a href="https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3" target="_blank" rel="noopener noreferrer">NAMRIA / PSA / OCHA via geoBoundaries</a> (<a href="https://creativecommons.org/licenses/by/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY 3.0 IGO</a>)',
+					style: { color: '#9b1224', weight: 3, opacity: 0.98, fillColor: '#d83148', fillOpacity: 0.025, interactive: false }
+				}).addTo(map);
+				var boundaryBounds = boundary.getBounds();
+				bounds.forEach(function (point) { boundaryBounds.extend(point); });
+				if (boundaryBounds.isValid()) map.fitBounds(boundaryBounds, { padding: [28, 28], maxZoom: 11 });
+			}).catch(function (error) {
+				console.error('Unable to load the Dulag municipal boundary.', error);
+			});
 		})();
 	</script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ $warning_key = $m['warning_level'];
 $gauge_pct = isset($m['gauge_pct']) ? (int) $m['gauge_pct'] : 8;
 $ett_label = isset($m['ett_label']) ? $m['ett_label'] : '—';
 $rate_prefix = ($m['rate_cm_min'] > 0) ? '+' : '';
+$reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
 $wx_theme = isset($w['theme']) ? (string) $w['theme'] : 'cloudy';
 if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 {
@@ -18,6 +19,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,13 +29,18 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="manifest" href="<?php echo html_escape($base_url); ?>manifest.webmanifest">
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
 	<link rel="apple-touch-icon" href="<?php echo html_escape($asset_url); ?>icons/pwa-icon-192.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-panel3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-warning-dialog-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
 </head>
-<body class="landing-page">
-	<a class="skip-link" href="#main">Skip to content</a>
+<body class="landing-page landing-home">
 
 	<div class="gov-bar">
 		<div class="gov-bar__inner">
@@ -42,7 +49,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 		</div>
 	</div>
 
-	<div class="wx-scene" id="wxScene" data-theme="<?php echo html_escape($wx_theme); ?>" aria-hidden="true">
+	<div class="wx-scene" id="wxScene" data-theme="<?php echo html_escape($wx_theme); ?>" data-weather-state="loading" data-wind="calm" aria-hidden="true">
 		<div class="wx-sky"></div>
 		<div class="wx-sun">
 			<div class="wx-sun__glow"></div>
@@ -54,10 +61,13 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			<div class="wx-cloud wx-cloud--3"></div>
 			<div class="wx-cloud wx-cloud--4"></div>
 			<div class="wx-cloud wx-cloud--5"></div>
+			<div class="wx-cloud wx-cloud--6"></div>
+			<div class="wx-cloud wx-cloud--7"></div>
+			<div class="wx-cloud wx-cloud--8"></div>
 		</div>
 		<div class="wx-rain wx-rain--back" id="wxRainBack"></div>
 		<div class="wx-rain wx-rain--front" id="wxRainFront"></div>
-		<div class="wx-lightning" id="wxLightning"></div>
+		<div class="wx-lightning"></div>
 		<div class="wx-fog"></div>
 		<div class="wx-ground"></div>
 		<svg class="wx-river" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
@@ -143,14 +153,15 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 				</div>
 			</div>
 
-			<article class="status-panel reveal" aria-labelledby="statusTitle">
+			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" aria-labelledby="statusTitle">
 				<div class="status-panel__wave" aria-hidden="true"></div>
 				<p class="status-panel__kicker" id="statusTitle">Current Flood Status</p>
-				<p class="status-badge status-badge--<?php echo html_escape($warning_key); ?>" id="heroStatusBadge">
+				<p class="status-badge status-badge--<?php echo $reading_is_current ? html_escape($warning_key) : 'unavailable'; ?>" id="heroStatusBadge">
 					<span class="status-dot" aria-hidden="true"></span>
-					<span id="heroStatusLabel"><?php echo strtoupper(html_escape($m['warning_label'])); ?></span>
-					<span class="sr-only" id="heroStatusSr">Warning level: <?php echo html_escape($m['warning_label']); ?></span>
+					<span id="heroStatusLabel"><?php echo $reading_is_current ? strtoupper(html_escape($m['warning_label'])) : 'NO LIVE DATA'; ?></span>
+					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Warning level: ' . html_escape($m['warning_label']) : 'Live warning status cannot be confirmed because current sensor data is unavailable.'; ?></span>
 				</p>
+				<p class="status-panel__notice" id="heroGuidance"><?php echo $reading_is_current ? 'Current sensor data is available. Follow the displayed level and official MDRRMO guidance.' : 'Live status cannot be confirmed. The level below is the last saved reading and may not reflect current bridge conditions.'; ?></p>
 				<div class="status-panel__grid">
 					<div>
 						<span class="meta">Water Level</span>
@@ -203,45 +214,60 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 		</section>
 
 		<section class="section section--tight" id="alerts">
-			<article class="glass-card warn-board reveal">
+			<article class="glass-card warn-board reveal" aria-labelledby="warningLevelsTitle">
 				<div class="warn-board__head">
-					<p class="card-kicker">Specifications</p>
-					<p class="card-kicker">Status</p>
+					<div class="warn-board__intro">
+						<span class="warn-board__intro-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2.1h16a1.4 1.4 0 0 0 1.2-2.1L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg>
+						</span>
+						<div class="warn-board__intro-copy">
+							<p class="card-kicker">Flood safety guide</p>
+							<h2 id="warningLevelsTitle">Know the warning levels</h2>
+							<p>Select a color to see its water-level range, possible impacts, and recommended actions.</p>
+						</div>
+					</div>
+					<span class="warn-board__hint">
+						<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z"/><path d="M10 9v4m0-7h.01"/></svg>
+						Choose a level for guidance
+					</span>
 				</div>
 				<div class="warn-board__list" role="list" aria-label="Flood warning levels">
 					<div class="warning-track__item<?php echo $warning_key === 'green' ? ' is-active' : ''; ?>" role="listitem" data-level="green">
-						<button class="warning-track__button" type="button" data-warning-details="green" aria-expanded="false" aria-controls="warningDetails">
+						<button class="warning-track__button" type="button" data-warning-details="green" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'green' ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
 								<span class="warning-chip warning-chip--green"><span aria-hidden="true">●</span> GREEN</span>
 								<strong>Safe</strong>
+								<span class="warn-board__current">Current level</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Below advisory threshold.</span>
-								<span class="warn-board__action">View guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Below advisory level. Keep monitoring local conditions.</span>
+								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
 					<div class="warning-track__item<?php echo $warning_key === 'yellow' ? ' is-active' : ''; ?>" role="listitem" data-level="yellow">
-						<button class="warning-track__button" type="button" data-warning-details="yellow" aria-expanded="false" aria-controls="warningDetails">
+						<button class="warning-track__button" type="button" data-warning-details="yellow" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'yellow' ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
 								<span class="warning-chip warning-chip--yellow"><span aria-hidden="true">●</span> YELLOW</span>
 								<strong>Monitor</strong>
+								<span class="warn-board__current">Current level</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Approaching caution. Stay alert.</span>
-								<span class="warn-board__action">View guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Water is in the caution range. Stay alert and follow local advisories.</span>
+								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
 					<div class="warning-track__item warning-track__item--critical<?php echo $warning_key === 'red' ? ' is-active' : ''; ?>" role="listitem" data-level="red">
-						<button class="warning-track__button" type="button" data-warning-details="red" aria-expanded="false" aria-controls="warningDetails">
+						<button class="warning-track__button" type="button" data-warning-details="red" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'red' ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
 								<span class="warning-chip warning-chip--red"><span aria-hidden="true">●</span> RED</span>
 								<strong>Critical</strong>
+								<span class="warn-board__current">Current level</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Critical threshold reached.</span>
-								<span class="warn-board__action">View guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Critical level reached. Move away from the river and follow MDRRMO instructions.</span>
+								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
@@ -251,13 +277,17 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 
 			<?php
 			$forecast = (isset($w['forecast']) && is_array($w['forecast'])) ? $w['forecast'] : array();
+			$hourly_forecast = (isset($w['hourly_forecast']) && is_array($w['hourly_forecast'])) ? $w['hourly_forecast'] : array();
 			$wx_wind = (int) $w['wind_kmh'] . ' km/h';
+			$wx_humidity_meter = max(0, min(100, (int) $w['humidity']));
+			$wx_rain_chance_meter = max(0, min(100, (int) (isset($w['rain_chance']) ? $w['rain_chance'] : 0)));
+			$wx_cloud_meter = max(0, min(100, (int) (isset($w['cloud_pct']) ? $w['cloud_pct'] : 0)));
 			if ( ! empty($w['wind_dir']))
 			{
 				$wx_wind .= ' ' . $w['wind_dir'];
 			}
 			?>
-			<article class="wx-now glass-card reveal split-gap" aria-labelledby="weatherTitle">
+			<article class="wx-now<?php echo empty($hourly_forecast) ? '' : ' wx-now--split'; ?> glass-card reveal split-gap" aria-labelledby="weatherTitle">
 				<div class="wx-now__now">
 					<div class="weather-card__icon" id="wxCardIcon" aria-hidden="true" data-theme="<?php echo html_escape($wx_theme); ?>"></div>
 					<div class="wx-now__tempwrap">
@@ -273,23 +303,59 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 						</p>
 					</div>
 				</div>
+				<div class="wx-hourly" id="wxHourly"<?php echo empty($hourly_forecast) ? ' hidden' : ''; ?>>
+					<div class="wx-hourly__heading">
+						<div>
+							<p class="wx-hourly__title">24-hour forecast</p>
+							<p class="wx-hourly__caption">Temperature and conditions by hour</p>
+						</div>
+						<span class="wx-hourly__unit">°C</span>
+					</div>
+					<div class="wx-hourly__scroll">
+						<div class="wx-hourly__timeline">
+							<svg class="wx-hourly__chart" id="wxHourlyChart" viewBox="0 0 800 158" preserveAspectRatio="none" role="img" aria-label="Hourly temperature forecast"></svg>
+							<div class="wx-hourly__track" id="wxHourlyTrack" role="list" aria-label="Hourly weather details"></div>
+						</div>
+					</div>
+				</div>
 				<ul class="wx-now__stats">
-					<li><span>Humidity</span><strong id="wxCardHumidity"><?php echo (int) $w['humidity']; ?>%</strong></li>
-					<li><span>Rain</span><strong id="wxCardRain"><?php echo number_format($w['rainfall_mm'], 1); ?> mm</strong></li>
-					<li><span>Wind</span><strong id="wxCardWind"><?php echo html_escape($wx_wind); ?></strong></li>
-					<li><span>Rain chance</span><strong id="wxCardChance"><?php echo (int) (isset($w['rain_chance']) ? $w['rain_chance'] : 0); ?>%</strong></li>
-					<li><span>Clouds</span><strong id="wxCardCloud"><?php echo (int) (isset($w['cloud_pct']) ? $w['cloud_pct'] : 0); ?>%</strong></li>
-					<li><span>Pressure</span><strong id="wxCardPressure"><?php echo (int) (isset($w['pressure_hpa']) ? $w['pressure_hpa'] : 1013); ?> hPa</strong></li>
+					<li class="wx-stat">
+						<div><span>Humidity</span><strong id="wxCardHumidity"><?php echo (int) $w['humidity']; ?>%</strong></div>
+						<span class="wx-stat__dial" id="wxHumidityDial" style="--meter: <?php echo $wx_humidity_meter; ?>%" aria-hidden="true"></span>
+					</li>
+					<li class="wx-stat">
+						<div><span>Rain</span><strong id="wxCardRain"><?php echo number_format($w['rainfall_mm'], 1); ?> mm</strong></div>
+						<span class="wx-stat__icon wx-stat__icon--drop" aria-hidden="true"></span>
+					</li>
+					<li class="wx-stat">
+						<div><span>Wind</span><strong id="wxCardWind"><?php echo html_escape($wx_wind); ?></strong></div>
+						<span class="wx-stat__compass" id="wxWindCompass" aria-hidden="true"><?php echo html_escape(isset($w['wind_dir']) ? $w['wind_dir'] : 'N'); ?></span>
+					</li>
+					<li class="wx-stat">
+						<div><span>Rain chance</span><strong id="wxCardChance"><?php echo $wx_rain_chance_meter; ?>%</strong></div>
+						<span class="wx-stat__dial" id="wxChanceDial" style="--meter: <?php echo $wx_rain_chance_meter; ?>%" aria-hidden="true"></span>
+					</li>
+					<li class="wx-stat">
+						<div><span>Clouds</span><strong id="wxCardCloud"><?php echo $wx_cloud_meter; ?>%</strong></div>
+						<span class="wx-stat__dial" id="wxCloudDial" style="--meter: <?php echo $wx_cloud_meter; ?>%" aria-hidden="true"></span>
+					</li>
+					<li class="wx-stat">
+						<div><span>Pressure</span><strong id="wxCardPressure"><?php echo (int) (isset($w['pressure_hpa']) ? $w['pressure_hpa'] : 1013); ?> hPa</strong></div>
+						<span class="wx-stat__icon wx-stat__icon--pressure" aria-hidden="true">hPa</span>
+					</li>
 				</ul>
 				<div class="wx-now__week" id="wxWeek"<?php echo empty($forecast) ? ' hidden' : ''; ?>>
 					<div class="wx-now__days">
 						<?php foreach ($forecast as $i => $day): ?>
 							<article class="wx-now__day<?php echo $i === 0 ? ' is-today' : ''; ?>" title="<?php echo html_escape($day['condition']); ?>">
 								<p class="wx-now__dlabel"><?php echo html_escape($day['label']); ?></p>
+								<svg class="wx-now__forecast-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 16a4.2 4.2 0 0 1 .8-8.3 5.2 5.2 0 0 1 9.8 1.6 3.4 3.4 0 1 1 .8 6.7H5.2Z"/></svg>
 								<p class="wx-now__dcond"><?php echo html_escape($day['condition']); ?></p>
-								<p class="wx-now__dhi"><?php echo (int) $day['temp_max']; ?>°</p>
-								<p class="wx-now__dlo"><?php echo (int) $day['temp_min']; ?>°</p>
-								<p class="wx-now__drain"><?php echo (int) $day['rain_chance']; ?>%</p>
+								<div class="wx-now__temperatures">
+									<p class="wx-now__dhi"><?php echo (int) $day['temp_max']; ?>°</p>
+									<p class="wx-now__dlo"><?php echo (int) $day['temp_min']; ?>°</p>
+								</div>
+								<p class="wx-now__drain"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z"/><path d="M9 15a3 3 0 0 0 3 3"/></svg><span><?php echo (int) $day['rain_chance']; ?>%</span></p>
 							</article>
 						<?php endforeach; ?>
 					</div>
@@ -343,7 +409,12 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 				<p class="eyebrow">Install · Stay ready</p>
 				<h2>Take flood monitoring with you</h2>
 				<p>Install the app for live levels and emergency notices. When the warning rises, be ready to act.</p>
-				<button class="btn btn--light" type="button" id="installBtn">Install App</button>
+				<ul class="install-features" aria-label="App features">
+					<li><span aria-hidden="true">●</span> Live flood levels</li>
+					<li><span aria-hidden="true">●</span> Emergency notices</li>
+					<li><span aria-hidden="true">●</span> Quick home-screen access</li>
+				</ul>
+				<button class="btn btn--light" type="button" id="installBtn">Install App <span aria-hidden="true">→</span></button>
 				<p class="hint" id="installHint" hidden>Use your browser menu and choose Add to Home Screen.</p>
 			</div>
 			<div class="phone" aria-hidden="true">
@@ -395,18 +466,20 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			'weather' => $w,
 			'announcement' => $a,
 			'statusUrl' => $status_url,
+			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 5000,
+			'pollMs' => 2000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=5"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-forecast-icons-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261016-alert-panel3"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261201-warning-dialog-copy-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

@@ -62,6 +62,13 @@ foreach ($reports as $report)
 			</div>
 		</form>
 	</section>
+	<div class="admin-community-reports__queue-head">
+		<div>
+			<p class="admin-kicker">Resident submissions</p>
+			<h2 id="communityReportQueueTitle">Report queue</h2>
+		</div>
+		<p>Open a report to review the full submission and follow-up options.</p>
+	</div>
 	<?php if (empty($reports)): ?>
 		<div class="admin-community-reports__empty">
 			<strong>No reports found</strong>
@@ -114,6 +121,7 @@ foreach ($reports as $report)
 								<?php if (!empty($report['has_photo'])): ?><a class="admin-community-report__photo" href="<?php echo html_escape($report_photo_base . '/' . (int) $report['id']); ?>" target="_blank" rel="noopener">View attached photo <span class="admin-community-report__photo-note">(opens in new tab)</span></a><?php endif; ?>
 							</div>
 							<form class="admin-community-report__review" method="post" action="<?php echo site_url('admin/community-reports'); ?>">
+								<?php echo csrf_field(); ?>
 								<input type="hidden" name="report_admin_token" value="<?php echo html_escape($report_token); ?>">
 								<input type="hidden" name="report_id" value="<?php echo (int) $report['id']; ?>">
 								<div class="admin-community-report__review-heading">

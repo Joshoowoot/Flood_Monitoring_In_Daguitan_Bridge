@@ -36,8 +36,8 @@ Keep the explanation in this order:
 1. **The need:** Water conditions can change, and people responsible for response need timely, shared information.
 2. **The measurement:** A non-contact ultrasonic sensor measures the distance to the water surface.
 3. **The validation:** The ESP32 converts distance to a prototype water-level value and checks unusual changes against consecutive readings.
-4. **The transmission:** The ESP32 sends an accepted reading and unique record ID to the PHP ingest endpoint over Wi-Fi.
-5. **The record:** The backend validates the request and saves it to the local MySQL `water_readings` table.
+4. **The transmission:** The ESP32 assigns each accepted reading a UUID, reuses it on retries, and sends the reading age to the PHP ingest endpoint over Wi-Fi.
+5. **The record:** The backend validates the request, stores its sample time, and uses the unique reading ID to make retries idempotent in the local MySQL `water_readings` table.
 6. **The interpretation:** The platform derives trend, rate, estimated time-to-threshold, and a color status from configured water-level thresholds.
 7. **The people:** MDRRMO staff review monitoring and history; residents use the portal for status, advisories, weather, and preparedness information.
 8. **The resilience design:** The local application can retain readings during cloud-connectivity problems; queued rows can be copied later when the cloud target is reachable.
@@ -174,7 +174,7 @@ ESP32 → PHP/API → Local MySQL (primary capture)
 Explain the failure cases accurately:
 
 - If internet/cloud connectivity is down but the ESP32 can still reach the local PC over LAN, local capture can continue and pending cloud copies can wait.
-- If the ESP32 cannot reach the local server, its firmware queue can retain up to 24 readings in device flash and retry; the current firmware drops the oldest unsent entry when the queue is full.
+- If the ESP32 cannot reach the local server, its firmware queue can hold up to 24 readings in volatile RAM and retry in order. When full, it preserves older queued readings, skips newer samples, and reports the overflow; a reboot or power loss clears the queue.
 - When the server is reachable again, queued device readings can be posted. Pending local database rows can be retried to the configured cloud database.
 - A cloud copy is a separate database destination. A second schema on the same local XAMPP installation is useful for development, but it is not an off-site cloud backup.
 
@@ -319,7 +319,7 @@ Do not disconnect the ESP32 from the local server and then claim the server rece
 
 ### “What happens if the internet goes down?”
 
-> The design separates local ingestion from cloud copying. If the ESP32 can still reach the local server over LAN, the local database can keep recording while cloud rows remain pending. If the local server is unreachable, the ESP32 firmware queue stores up to 24 unsent readings in flash and retries later. We demonstrate and report each case separately.
+> The design separates local ingestion from cloud copying. If the ESP32 can still reach the local server over LAN, the local database can keep recording while cloud rows remain pending. If the local server is unreachable, the ESP32 keeps up to 24 unsent readings in volatile RAM and retries them in order. When that queue fills, it preserves the oldest pending readings, skips newer samples, and reports the overflow over Serial. A power loss or reboot clears the RAM queue, so guaranteed offline retention requires non-volatile storage such as a properly sized SD-card queue.
 
 ### “Is the cloud backup working now?”
 
@@ -347,7 +347,7 @@ Do not disconnect the ESP32 from the local server and then claim the server rece
 
 ### “Which SMS provider do you use?”
 
-> The admin broadcast is integrated with iProg. The server must have its API token configured, and we will verify the provider response before demonstrating it. Gateway acceptance is not proof that every handset received the message.
+> The admin broadcast is integrated with the current iProg API. The server must have its API token configured; the SMS page's connection check verifies credentials and available credits without sending a text. Gateway acceptance is not proof that every handset received the message.
 
 ### “What are the next steps before deployment?”
 
@@ -366,7 +366,7 @@ Do not disconnect the ESP32 from the local server and then claim the server rece
 - [ ] ESP32 LAN address/ingest path is reachable.
 - [ ] API acknowledgement and matching local history entry are verified.
 - [ ] Admin and resident accounts both load the correct screens.
-- [ ] iProg's replacement API token is configured in Apache, and SMS was tested with an intended recipient.
+- [ ] A rotated iProg API token is configured in Apache, the connection check succeeds, and SMS is tested with an intended recipient.
 - [ ] Demo warning thresholds are identified as prototype values if not formally approved.
 - [ ] Cloud target is described accurately as local development or hosted, as applicable.
 - [ ] Offline simulation has been rehearsed and can be rolled back.

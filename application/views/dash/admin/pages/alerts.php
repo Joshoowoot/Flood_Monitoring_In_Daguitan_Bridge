@@ -1,17 +1,81 @@
-<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+$active_alerts = isset($alerts['active']) && is_array($alerts['active']) ? $alerts['active'] : array();
+$all_alerts = isset($alerts['all']) && is_array($alerts['all']) ? $alerts['all'] : array();
+$active_severity_counts = array('red' => 0, 'yellow' => 0, 'green' => 0);
+foreach ($active_alerts as $active_alert)
+{
+	$level_key = isset($active_alert['warning_level']) ? $active_alert['warning_level'] : '';
+	if (isset($active_severity_counts[$level_key]))
+	{
+		$active_severity_counts[$level_key]++;
+	}
+}
+
+$sensor_status = isset($monitor['sensor_status']) ? $monitor['sensor_status'] : 'unknown';
+$is_sensor_live = $sensor_status === 'online';
+$is_waiting_for_sensor = $sensor_status === 'waiting' || $sensor_status === 'unknown';
+$has_reading = ! $is_waiting_for_sensor && isset($monitor['water_level_m']) && is_numeric($monitor['water_level_m']);
+$reading_label = $is_sensor_live ? 'Current water level' : ($has_reading ? 'Last known water level' : 'Water level');
+$reading_value = $has_reading ? number_format((float) $monitor['water_level_m'], 2) . ' m' : 'Unavailable';
+$reading_time = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'No telemetry timestamp available';
+$warning_labels = array('green' => 'Green · Monitor', 'yellow' => 'Yellow Alert', 'red' => 'Red Alert');
+$warning_level = isset($monitor['warning_level']) && isset($warning_labels[$monitor['warning_level']]) ? $monitor['warning_level'] : NULL;
+$warning_label = $is_waiting_for_sensor ? 'Awaiting telemetry' : ($has_reading && $warning_level !== NULL ? $warning_labels[$warning_level] : 'Unavailable');
+$classification_label = $is_sensor_live ? 'Current classification' : ($has_reading ? 'Last reading classification' : 'Classification');
+$connection_labels = array('online' => 'Online', 'offline' => 'Offline', 'waiting' => 'Waiting for telemetry');
+$connection_label = isset($connection_labels[$sensor_status]) ? $connection_labels[$sensor_status] : 'Unavailable';
+$connection_detail = $is_sensor_live
+	? 'Recent telemetry received from Daguitan Bridge.'
+	: ($sensor_status === 'offline'
+		? 'Displayed water level is last known, not live.'
+		: ($is_waiting_for_sensor ? 'Waiting for the first sensor reading.' : 'Sensor state unavailable.'));
+$threshold_yellow = isset($thresholds['yellow']) ? (float) $thresholds['yellow'] : NULL;
+$threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
+?>
 <div class="admin-alerts-page">
 <section class="glass-card admin-alerts-toolbar">
 	<div class="admin-alerts-toolbar__copy">
 		<p class="admin-kicker">MDRRMO response actions</p>
 		<h2>Review and manage flood alerts</h2>
-		<p class="admin-muted">Review severity, water-level readings, and acknowledgement status in one place.</p>
+		<p class="admin-muted">Review threshold warnings and station events, then verify the latest station conditions before acknowledging.</p>
 	</div>
 	<div class="admin-alerts-toolbar__actions">
-	<form method="post" action="<?php echo site_url('admin/alert_acknowledge_all'); ?>" onsubmit="return confirm('Acknowledge all active alerts?');">
-		<button class="btn btn--primary" type="submit"<?php echo empty($alerts['active']) ? ' disabled' : ''; ?>>Acknowledge all active</button>
-	</form>
 	<a class="btn btn--ghost" href="<?php echo site_url('admin/live'); ?>">Live monitoring</a>
 	<a class="btn btn--ghost" href="<?php echo site_url('admin/history?warning=red'); ?>">Critical history</a>
+	</div>
+</section>
+
+<section class="glass-card admin-alerts-snapshot" aria-labelledby="adminAlertsSnapshotTitle">
+	<div class="admin-alerts-snapshot__head">
+		<div>
+			<p class="admin-kicker">Live context</p>
+			<h2 id="adminAlertsSnapshotTitle">Current station snapshot</h2>
+		</div>
+		<p class="admin-alerts-snapshot__note">The lists show up to the 100 latest events. "Active" means awaiting acknowledgement, not necessarily a current flood condition. Acknowledge-all applies to every active alert.</p>
+	</div>
+	<div class="admin-alerts-snapshot__grid">
+		<article class="admin-alerts-snapshot__card">
+			<span class="admin-alerts-snapshot__label"><?php echo html_escape($reading_label); ?></span>
+			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($reading_value); ?></strong>
+			<span class="admin-alerts-snapshot__detail"><?php echo html_escape($reading_time); ?></span>
+		</article>
+		<article class="admin-alerts-snapshot__card admin-alerts-snapshot__card--<?php echo html_escape($warning_level !== NULL ? $warning_level : 'waiting'); ?>">
+			<span class="admin-alerts-snapshot__label"><?php echo html_escape($classification_label); ?></span>
+			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($warning_label); ?></strong>
+			<span class="admin-alerts-snapshot__detail">
+				<?php if ($threshold_yellow !== NULL && $threshold_red !== NULL): ?>
+					Yellow from <?php echo number_format($threshold_yellow, 2); ?> m · Red from <?php echo number_format($threshold_red, 2); ?> m
+				<?php else: ?>
+					Threshold configuration unavailable
+				<?php endif; ?>
+			</span>
+		</article>
+		<article class="admin-alerts-snapshot__card admin-alerts-snapshot__card--<?php echo html_escape(in_array($sensor_status, array('online', 'offline', 'waiting'), TRUE) ? $sensor_status : 'unknown'); ?>">
+			<span class="admin-alerts-snapshot__label">Sensor connection</span>
+			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($connection_label); ?></strong>
+			<span class="admin-alerts-snapshot__detail"><?php echo html_escape($connection_detail); ?></span>
+		</article>
 	</div>
 </section>
 
@@ -21,21 +85,31 @@
 			<div class="admin-alerts-panel-title">
 				<p class="admin-kicker">Needs review</p>
 				<h2>Active alerts</h2>
+				<div class="admin-alerts-severity-counts" aria-label="Active alerts by severity">
+					<span class="admin-alerts-severity-counts__critical">Red alerts <strong><?php echo number_format($active_severity_counts['red']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__advisory">Yellow alerts <strong><?php echo number_format($active_severity_counts['yellow']); ?></strong></span>
+				</div>
 			</div>
-			<span class="admin-alert-count"><?php echo number_format(count($alerts['active'])); ?> <span>active</span></span>
-			<label class="admin-alert-sort">Sort
-				<select data-alert-sort="activeAlertsList">
-					<option value="newest">Newest</option>
-					<option value="oldest">Oldest</option>
-					<option value="severity">Severity</option>
-				</select>
-			</label>
+			<div class="admin-alerts-panel-head__actions">
+				<span class="admin-alert-count"><?php echo number_format(count($active_alerts)); ?> <span>active</span></span>
+				<label class="admin-alert-sort">Sort
+					<select data-alert-sort="activeAlertsList">
+						<option value="newest">Newest</option>
+						<option value="oldest">Oldest</option>
+						<option value="severity">Severity</option>
+					</select>
+				</label>
+				<form method="post" action="<?php echo site_url('admin/alert_acknowledge_all'); ?>" onsubmit="return confirm('Acknowledge all active alerts?');">
+					<?php echo csrf_field(); ?>
+					<button class="btn btn--primary btn--compact" type="submit"<?php echo empty($active_alerts) ? ' disabled' : ''; ?>>Acknowledge all active</button>
+				</form>
+			</div>
 		</div>
-		<?php if (empty($alerts['active'])): ?>
+		<?php if (empty($active_alerts)): ?>
 			<div class="admin-alerts-empty"><strong>All clear</strong><p>There are no active alerts that need review.</p></div>
 		<?php else: ?>
 			<ul class="admin-alert-list" id="activeAlertsList">
-				<?php foreach ($alerts['active'] as $alert): ?>
+				<?php foreach ($active_alerts as $alert): ?>
 					<li class="admin-alert admin-alert--<?php echo html_escape($alert['warning_level']); ?>" data-alert-time="<?php echo (int) strtotime($alert['triggered_at']); ?>" data-alert-level="<?php echo html_escape($alert['warning_level']); ?>">
 						<div>
 							<div class="admin-alert__title"><strong><?php echo html_escape($alert['title']); ?></strong><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(ucfirst($alert['warning_level'])); ?></span></div>
@@ -54,7 +128,7 @@
 				<p class="admin-kicker">Recorded events</p>
 				<h2>Alert history</h2>
 			</div>
-			<span class="admin-alert-count"><?php echo number_format(count($alerts['all'])); ?> <span>records</span></span>
+			<span class="admin-alert-count"><?php echo number_format(count($all_alerts)); ?> <span>records</span></span>
 			<label class="admin-alert-sort">Sort
 				<select data-alert-sort="alertHistoryRows">
 					<option value="newest">Newest</option>
@@ -63,21 +137,34 @@
 				</select>
 			</label>
 		</div>
-		<?php if (empty($alerts['all'])): ?>
+		<?php if (empty($all_alerts)): ?>
 			<div class="admin-alerts-empty"><strong>No alert history yet</strong><p>Alerts will appear here when water crosses a warning threshold or the sensor goes offline.</p></div>
 		<?php else: ?>
 		<div class="admin-alert-history-scroll">
 		<table class="dash-table">
-			<thead><tr><th>When</th><th>Title</th><th>Level</th><th>Water</th><th>Status</th><th>By</th></tr></thead>
+			<thead><tr><th>When</th><th>Title</th><th>Level</th><th>Water</th><th>Status</th><th>Acknowledged by</th></tr></thead>
 			<tbody id="alertHistoryRows">
-				<?php foreach ($alerts['all'] as $alert): ?>
+				<?php foreach ($all_alerts as $alert): ?>
 					<tr data-alert-time="<?php echo (int) strtotime($alert['triggered_at']); ?>" data-alert-level="<?php echo html_escape($alert['warning_level']); ?>">
-						<td><time datetime="<?php echo html_escape(date(DATE_ATOM, strtotime($alert['triggered_at']))); ?>"><?php echo html_escape(date('M j, g:i A', strtotime($alert['triggered_at']))); ?></time></td>
+						<td><time datetime="<?php echo html_escape(date(DATE_ATOM, strtotime($alert['triggered_at']))); ?>"><?php echo html_escape(date('M j, Y · g:i A', strtotime($alert['triggered_at']))); ?></time></td>
 						<td><?php echo html_escape($alert['title']); ?></td>
 						<td><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(ucfirst($alert['warning_level'])); ?></span></td>
 						<td><?php echo number_format($alert['water_level_m'], 2); ?> m</td>
-						<td><span class="admin-alert-status admin-alert-status--<?php echo html_escape($alert['status']); ?>"><?php echo html_escape(ucfirst($alert['status'])); ?></span></td>
-						<td><?php echo $alert['acknowledged_by'] ? html_escape($alert['acknowledged_by']) : '—'; ?></td>
+						<td>
+							<span class="admin-alert-status admin-alert-status--<?php echo html_escape($alert['status']); ?>"><?php echo html_escape(ucfirst($alert['status'])); ?></span>
+							<?php if ( ! empty($alert['acknowledged_at'])): ?>
+								<small class="admin-alert-ack-time">Acknowledged <?php echo html_escape(date('M j, Y g:i A', strtotime($alert['acknowledged_at']))); ?></small>
+							<?php endif; ?>
+						</td>
+						<td>
+							<?php if ($alert['status'] === 'active'): ?>
+								<span class="admin-alert-ack-person admin-alert-ack-person--pending">Pending acknowledgement</span>
+							<?php elseif (isset($alert['acknowledged_by']) && trim((string) $alert['acknowledged_by']) !== ''): ?>
+								<span class="admin-alert-ack-person"><?php echo html_escape($alert['acknowledged_by']); ?></span>
+							<?php else: ?>
+								<span class="admin-alert-ack-person admin-alert-ack-person--missing">Name not recorded</span>
+							<?php endif; ?>
+						</td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>

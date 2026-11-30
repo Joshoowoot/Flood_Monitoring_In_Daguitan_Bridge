@@ -63,24 +63,81 @@
   }
 
   var centerSearch = document.getElementById('centerSearch');
+  var centerBarangayFilter = document.getElementById('centerBarangayFilter');
   var searchStatus = document.getElementById('centerSearchStatus');
   var centerCards = Array.prototype.slice.call(document.querySelectorAll('.evacuation-card[data-center-search]'));
   var emptySearchState = document.getElementById('evacuationSearchEmpty');
+  var centerScroller = document.getElementById('evacuationCenterScroll');
+  var centerList = document.getElementById('evacuationCenterList');
+  var centerScrollButton = document.getElementById('evacuationCenterScrollButton');
+
+  if (centerScroller && centerScrollButton) {
+    var updateCenterScrollButton = function () {
+      var isScrollable = centerScroller.scrollHeight > centerScroller.clientHeight + 1;
+      var isAtEnd = centerScroller.scrollTop + centerScroller.clientHeight >= centerScroller.scrollHeight - 2;
+      centerScrollButton.hidden = !isScrollable;
+      centerScrollButton.querySelector('span').textContent = isAtEnd
+        ? 'Back to first center'
+        : 'Scroll down for more centers';
+      centerScrollButton.classList.toggle('is-returning', isAtEnd);
+    };
+    centerScrollButton.addEventListener('click', function () {
+      var isAtEnd = centerScroller.scrollTop + centerScroller.clientHeight >= centerScroller.scrollHeight - 2;
+      centerScroller.scrollTo({
+        top: isAtEnd ? 0 : centerScroller.scrollTop + Math.max(160, centerScroller.clientHeight * 0.8),
+        behavior: 'smooth'
+      });
+    });
+    centerScroller.addEventListener('scroll', updateCenterScrollButton);
+    window.addEventListener('resize', updateCenterScrollButton);
+    if (typeof ResizeObserver === 'function') {
+      var centerResizeObserver = new ResizeObserver(updateCenterScrollButton);
+      centerResizeObserver.observe(centerScroller);
+      if (centerList) {
+        centerResizeObserver.observe(centerList);
+      }
+    }
+    updateCenterScrollButton();
+  }
 
   if (centerSearch && searchStatus) {
-    centerSearch.addEventListener('input', function () {
+    var updateCenterList = function () {
       var query = centerSearch.value.trim().toLocaleLowerCase();
+      var selectedBarangay = centerBarangayFilter ? centerBarangayFilter.value.trim().toLocaleLowerCase() : '';
+      var selectedLabel = centerBarangayFilter && centerBarangayFilter.selectedIndex >= 0
+        ? centerBarangayFilter.options[centerBarangayFilter.selectedIndex].textContent.trim()
+        : '';
       var visible = 0;
       centerCards.forEach(function (card) {
-        var matches = card.getAttribute('data-center-search').toLocaleLowerCase().indexOf(query) !== -1;
+        var matchesSearch = card.getAttribute('data-center-search').toLocaleLowerCase().indexOf(query) !== -1;
+        var matchesBarangay = !selectedBarangay
+          || (card.getAttribute('data-center-barangay') || '').trim().toLocaleLowerCase() === selectedBarangay;
+        var matches = matchesSearch && matchesBarangay;
         card.hidden = !matches;
         if (matches) visible += 1;
       });
-      searchStatus.textContent = query
-        ? visible + (visible === 1 ? ' location found' : ' locations found')
-        : visible + (visible === 1 ? ' location listed' : ' locations listed');
-      if (emptySearchState) emptySearchState.hidden = visible !== 0;
-    });
+      searchStatus.textContent = visible + (visible === 1 ? ' center' : ' centers')
+        + (query ? ' found' : ' listed')
+        + (selectedBarangay ? ' in ' + selectedLabel : '');
+      if (emptySearchState) {
+        emptySearchState.hidden = visible !== 0;
+        if (visible === 0 && selectedBarangay) {
+          emptySearchState.textContent = query
+            ? 'No centers match that search in ' + selectedLabel + '. Choose another barangay or clear the search.'
+            : 'No centers are listed as being located in ' + selectedLabel + '. Follow your barangay officials for your assigned evacuation center.';
+        } else if (visible === 0) {
+          emptySearchState.textContent = 'No evacuation centers match that search. Try another center name, barangay, or address.';
+        }
+      }
+      if (centerScroller && centerScrollButton) {
+        window.requestAnimationFrame(updateCenterScrollButton);
+      }
+    };
+    centerSearch.addEventListener('input', updateCenterList);
+    if (centerBarangayFilter) {
+      centerBarangayFilter.addEventListener('change', updateCenterList);
+    }
+    updateCenterList();
   }
 
   var announcementQuickLinks = Array.prototype.slice.call(

@@ -2,42 +2,37 @@
 $username = isset($username) ? $username : '';
 $name = isset($name) ? $name : '';
 $phone = isset($phone) ? $phone : '';
+$email = isset($email) ? $email : '';
 $barangay = isset($barangay) ? $barangay : '';
 $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
 $error = isset($error) ? $error : '';
 $auth_mode = (isset($auth_mode) && $auth_mode === 'signup') ? 'signup' : 'signin';
 $is_signup = ($auth_mode === 'signup');
-$asset_v = '20261014-auth-flow1';
+$asset_v = '20261127-csrf-auth-v1';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<meta name="theme-color" content="#9b1224">
+	<?php echo csrf_meta(); ?>
+	<meta name="theme-color" content="#210d16">
 	<meta name="description" content="Sign in or create a resident account for the Daguitan Flood Monitor.">
 	<title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/auth.css?v=<?php echo $asset_v; ?>">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 </head>
 <body class="auth-body auth-body--resident auth-body--<?php echo $is_signup ? 'signup' : 'signin'; ?>" data-auth-mode="<?php echo $auth_mode; ?>">
 	<div class="auth-bg" aria-hidden="true"></div>
 	<div class="auth-corner auth-corner--tl" aria-hidden="true"></div>
 	<div class="auth-corner auth-corner--br" aria-hidden="true"></div>
-
-	<header class="auth-top">
-		<a class="auth-top__brand" href="<?php echo site_url('/'); ?>">
-			<img class="auth-ph-seal" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="44" height="44">
-			<div class="auth-top__titles">
-				<p>Republic of the Philippines</p>
-				<strong>Municipality of Dulag, Leyte</strong>
-			</div>
-		</a>
-		<p class="auth-top__office">MDRRMO Dulag</p>
-		<p class="auth-top__motto">Sa Ligtas na Pamayanan,<br>Handa ang Dulag.</p>
-	</header>
 
 	<main class="auth-shell" id="main">
 		<section class="auth-panel" aria-label="Resident account">
@@ -49,63 +44,34 @@ $asset_v = '20261014-auth-flow1';
 					<p class="auth-kicker" data-auth-kicker-signin="Resident access" data-auth-kicker-signup="New resident">
 						<?php echo $is_signup ? 'New resident' : 'Resident access'; ?>
 					</p>
-					<h1>Daguitan Flood <span>Monitor</span></h1>
-					<p class="auth-intro__copy" data-auth-copy-signin="Sign in to follow live Daguitan Bridge levels and MDRRMO flood advisories." data-auth-copy-signup="Create a free account in about a minute. You can sign in later with your username or mobile number.">
-						<?php echo $is_signup
-							? 'Create a free account in about a minute. You can sign in later with your username or mobile number.'
-							: 'Sign in to follow live Daguitan Bridge levels and MDRRMO flood advisories.'; ?>
-					</p>
+				</div>
+				<div class="auth-intro__message">
+					<h1>Stay Informed.<span>Stay Safe.</span></h1>
+					<div class="auth-intro__support">
+						<p class="auth-intro__copy" data-auth-copy-signin="Real-time flood monitoring and early warnings for Daguitan Bridge." data-auth-copy-signup="Real-time flood monitoring and early warnings for Daguitan Bridge.">Real-time flood monitoring and early warnings for Daguitan Bridge.</p>
+					</div>
 				</div>
 
-				<ul class="auth-benefits">
-					<li>
-						<span class="auth-benefits__icon" aria-hidden="true">
-							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11z"/></svg>
-						</span>
-						<div>
-							<strong>Live water levels</strong>
-							<span>Track Daguitan Bridge in real time.</span>
-						</div>
-					</li>
-					<li>
-						<span class="auth-benefits__icon" aria-hidden="true">
-							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
-						</span>
-						<div>
-							<strong>Flood advisories</strong>
-							<span>Stay ready when warnings change.</span>
-						</div>
-					</li>
-					<li>
-						<span class="auth-benefits__icon" aria-hidden="true">
-							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 8.7C8 18.5 5 15.5 5 11V6l7-3z"/></svg>
-						</span>
-						<div>
-							<strong>Trusted by MDRRMO</strong>
-							<span>Official Dulag early-warning portal.</span>
-						</div>
-					</li>
-				</ul>
-				<p class="auth-intro__back">
-					<a href="<?php echo site_url('/'); ?>">
-						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-						Back to public monitor
-					</a>
-				</p>
+				<footer class="auth-intro__institution">
+					<strong>MDRRMO Dulag</strong>
+					<p>Daguitan Flood Monitoring <span aria-hidden="true">•</span> Early Warning</p>
+				</footer>
 			</aside>
 
 			<section class="auth-card">
 				<div class="auth-card__inner">
-					<a class="auth-home-link" href="<?php echo site_url('/'); ?>">
-						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
-						Back to home
-					</a>
-					<div class="auth-card__brand">
-						<img src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40">
-						<div>
-							<p class="auth-kicker">MDRRMO Dulag</p>
-							<strong>Daguitan Flood Monitor</strong>
+					<div class="auth-mobile-header">
+						<div class="auth-card__brand">
+							<img src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40">
+							<div>
+								<p class="auth-kicker">MDRRMO Dulag</p>
+								<strong>Daguitan Flood Monitor</strong>
+							</div>
 						</div>
+						<a class="auth-home-link" href="<?php echo site_url('/'); ?>">
+							<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+							<span>Back</span>
+						</a>
 					</div>
 
 					<nav class="auth-tabs" role="tablist" aria-label="Sign in or sign up">
@@ -116,7 +82,7 @@ $asset_v = '20261014-auth-flow1';
 					<div class="auth-modes" id="authModes">
 						<div class="auth-mode auth-mode--signin<?php echo $is_signup ? '' : ' is-active'; ?>" data-panel="signin" role="tabpanel" id="panel-signin" aria-labelledby="tab-signin" <?php echo $is_signup ? 'hidden' : ''; ?>>
 							<header class="auth-welcome">
-								<h2>Welcome back</h2>
+								<h2>Sign in</h2>
 								<p class="auth-lead">Use your username or 11-digit mobile number.</p>
 							</header>
 							<?php if ($error && ! $is_signup): ?>
@@ -126,13 +92,14 @@ $asset_v = '20261014-auth-flow1';
 								</div>
 							<?php endif; ?>
 							<form method="post" action="<?php echo site_url('login'); ?>" class="auth-form" id="signinForm">
+								<?php echo csrf_field(); ?>
 								<label class="auth-field">
 									<span class="auth-field__label">Username or mobile</span>
 									<span class="auth-field__control">
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.4-3.2 3.8-4.8 7-4.8S17.6 15.8 19 19"/>
 										</svg>
-										<input id="signin-username" type="text" name="username" required value="<?php echo $is_signup ? '' : html_escape($username); ?>" placeholder="juan or 09171234567" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Username or mobile number">
+										<input id="signin-username" type="text" name="username" required value="<?php echo $is_signup ? '' : html_escape($username); ?>" placeholder="juan or 09171234567" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" aria-label="Username or mobile number">
 									</span>
 								</label>
 								<label class="auth-field">
@@ -141,7 +108,7 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
 										</svg>
-										<input id="login-password" type="password" name="password" required placeholder="Your password" autocomplete="current-password">
+										<input id="login-password" type="password" name="password" required placeholder="Your password" autocomplete="current-password" enterkeyhint="done">
 										<button class="auth-eye" type="button" data-auth-toggle="login-password" aria-label="Show password" aria-pressed="false">
 											<svg class="auth-eye__show" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
 											<svg class="auth-eye__hide" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4"/><path d="M9.9 5.1A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3.2 3.8"/><path d="M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7c1.3 0 2.5-.2 3.6-.6"/></svg>
@@ -165,6 +132,7 @@ $asset_v = '20261014-auth-flow1';
 								</div>
 							<?php endif; ?>
 							<form method="post" action="<?php echo site_url('signup'); ?>" class="auth-form" id="signupForm" novalidate>
+								<?php echo csrf_field(); ?>
 								<div class="signup-progress" aria-label="Registration progress" aria-live="polite">
 									<span class="signup-progress__step is-active" data-signup-progress="1">1. Personal details</span>
 									<span class="signup-progress__line" aria-hidden="true"></span>
@@ -177,17 +145,28 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.4-3.2 3.8-4.8 7-4.8S17.6 15.8 19 19"/>
 										</svg>
-										<input id="signup-name" type="text" name="name" required minlength="2" maxlength="120" value="<?php echo html_escape($name); ?>" placeholder="Juan Dela Cruz" autocomplete="name">
+										<input id="signup-name" type="text" name="name" required minlength="2" maxlength="120" value="<?php echo html_escape($name); ?>" placeholder="Juan Dela Cruz" autocomplete="name" enterkeyhint="next" aria-describedby="signup-name-hint signup-name-validation" aria-errormessage="signup-name-validation">
 									</span>
-									<span class="auth-hint">Use your full name. A full name and mobile number can only be registered once.</span>
+									<span class="auth-hint" id="signup-name-hint">Use 2–120 characters with at least one letter; spaces, apostrophes, periods, and hyphens are allowed.</span>
+									<span class="auth-hint auth-validation-message" id="signup-name-validation" role="status" aria-live="polite" hidden></span>
 								</label>
 								<label class="auth-field">
 									<span class="auth-field__label">Mobile number</span>
 									<span class="auth-field__control">
 										<span class="auth-country-code" aria-hidden="true">+63</span>
-										<input id="signup-phone" type="tel" name="phone" required value="<?php echo html_escape($phone); ?>" placeholder="09171234567" autocomplete="tel" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" title="11 digits starting with 09">
+										<input id="signup-phone" type="tel" name="phone" required value="<?php echo html_escape($phone); ?>" placeholder="09171234567" autocomplete="tel" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" title="11 digits starting with 09" enterkeyhint="next" aria-describedby="signup-phone-hint signup-phone-validation" aria-errormessage="signup-phone-validation">
 									</span>
-									<span class="auth-hint">This number must not already be linked to another resident account.</span>
+									<span class="auth-hint" id="signup-phone-hint">Enter an 11-digit Philippine mobile number starting with 09.</span>
+									<span class="auth-hint auth-validation-message" id="signup-phone-validation" role="status" aria-live="polite" hidden></span>
+								</label>
+								<label class="auth-field">
+									<span class="auth-field__label">Email address</span>
+									<span class="auth-field__control">
+										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+										<input id="signup-email" type="email" name="email" required maxlength="254" value="<?php echo html_escape($email); ?>" placeholder="you@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" aria-describedby="signup-email-hint signup-email-validation" aria-errormessage="signup-email-validation">
+									</span>
+									<span class="auth-hint" id="signup-email-hint">We will email a one-time verification link before you can sign in.</span>
+									<span class="auth-hint auth-validation-message" id="signup-email-validation" role="status" aria-live="polite" hidden></span>
 								</label>
 								<label class="auth-field">
 									<span class="auth-field__label">Barangay</span>
@@ -195,14 +174,15 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<path d="M3 10.5 12 4l9 6.5"/><path d="M5.5 9.5V20h13V9.5M9 20v-6h6v6"/>
 										</svg>
-										<select id="signup-barangay" name="barangay" required autocomplete="address-level3" aria-label="Select your barangay">
+										<select id="signup-barangay" name="barangay" required autocomplete="address-level3" enterkeyhint="done" aria-label="Select your barangay" aria-describedby="signup-barangay-hint signup-barangay-validation" aria-errormessage="signup-barangay-validation">
 											<option value="">Select your barangay</option>
 											<?php foreach ($barangays as $value => $label): ?>
 												<option value="<?php echo html_escape($value); ?>"<?php echo $barangay === $value ? ' selected' : ''; ?>><?php echo html_escape($label); ?></option>
 											<?php endforeach; ?>
 										</select>
 									</span>
-									<span class="auth-hint">Used to organize resident counts and local emergency coordination.</span>
+									<span class="auth-hint" id="signup-barangay-hint">Choose the barangay where you currently live.</span>
+									<span class="auth-hint auth-validation-message" id="signup-barangay-validation" role="status" aria-live="polite" hidden></span>
 								</label>
 								</fieldset>
 								<fieldset class="auth-form-section signup-step" data-signup-step="2" hidden>
@@ -212,8 +192,10 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<path d="M4 20V10l8-5 8 5v10"/><path d="M9 20v-6h6v6"/>
 										</svg>
-										<input id="signup-username" type="text" name="username" required value="<?php echo html_escape($username); ?>" placeholder="juan_delacruz" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9_]{3,32}" title="3–32 characters: letters, numbers, underscore">
+										<input id="signup-username" type="text" name="username" required value="<?php echo html_escape($username); ?>" placeholder="juan_delacruz" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9_]{3,32}" title="3–32 characters: letters, numbers, underscore" enterkeyhint="next" aria-describedby="signup-username-hint signup-username-validation" aria-errormessage="signup-username-validation">
 									</span>
+									<span class="auth-hint" id="signup-username-hint">Use 3–32 letters, numbers, or underscores. Availability is checked as you type.</span>
+									<span class="auth-hint auth-validation-message" id="signup-username-validation" role="status" aria-live="polite" hidden></span>
 								</label>
 								<label class="auth-field">
 									<span class="auth-field__label">Password</span>
@@ -221,12 +203,16 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
 										</svg>
-										<input id="signup-password" type="password" name="password" required minlength="8" placeholder="At least 8 characters" autocomplete="new-password">
+										<input id="signup-password" type="password" name="password" required minlength="8" placeholder="At least 8 characters" autocomplete="new-password" enterkeyhint="next" aria-describedby="signup-password-requirements signup-password-validation" aria-errormessage="signup-password-validation">
 										<button class="auth-eye" type="button" data-auth-toggle="signup-password" aria-label="Show password" aria-pressed="false">
 											<svg class="auth-eye__show" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
 											<svg class="auth-eye__hide" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4"/><path d="M9.9 5.1A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3.2 3.8"/><path d="M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7c1.3 0 2.5-.2 3.6-.6"/></svg>
 										</button>
 									</span>
+									<ul class="signup-password-requirements" id="signup-password-requirements" aria-label="Password requirements">
+										<li data-password-requirement="length">At least 8 characters</li>
+									</ul>
+									<span class="auth-hint auth-validation-message" id="signup-password-validation" role="status" aria-live="polite" hidden></span>
 								</label>
 								<label class="auth-field">
 									<span class="auth-field__label">Confirm password</span>
@@ -234,14 +220,14 @@ $asset_v = '20261014-auth-flow1';
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
 										</svg>
-										<input id="signup-password-confirm" type="password" name="password_confirm" required minlength="8" placeholder="Repeat password" autocomplete="new-password">
+										<input id="signup-password-confirm" type="password" name="password_confirm" required minlength="8" placeholder="Repeat password" autocomplete="new-password" enterkeyhint="done" aria-describedby="signup-password-confirm-validation" aria-errormessage="signup-password-confirm-validation">
 										<button class="auth-eye" type="button" data-auth-toggle="signup-password-confirm" aria-label="Show password" aria-pressed="false">
 											<svg class="auth-eye__show" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
 											<svg class="auth-eye__hide" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4"/><path d="M9.9 5.1A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3.2 3.8"/><path d="M6.1 6.1A18 18 0 0 0 2 12s3.5 7 10 7c1.3 0 2.5-.2 3.6-.6"/></svg>
 										</button>
 									</span>
+									<span class="auth-hint auth-validation-message" id="signup-password-confirm-validation" role="status" aria-live="polite" hidden></span>
 								</label>
-								<p class="auth-hint auth-hint--error" id="signupMatchHint" hidden>Passwords must match.</p>
 								</fieldset>
 								<div class="signup-navigation">
 									<button class="btn signup-navigation__back" type="button" data-signup-back hidden>Back</button>
@@ -264,18 +250,14 @@ $asset_v = '20261014-auth-flow1';
 		</section>
 	</main>
 
-	<footer class="auth-status">
-		<p><span class="auth-dot" aria-hidden="true"></span> System online</p>
-		<p>Secure connection</p>
-		<p class="auth-status__end">Municipality of Dulag, Leyte · MDRRMO</p>
-	</footer>
-
 	<script>
 		window.DAGUITAN_AUTH = {
 			loginUrl: <?php echo json_encode(site_url('login')); ?>,
-			signupUrl: <?php echo json_encode(site_url('signup')); ?>
+			signupUrl: <?php echo json_encode(site_url('signup')); ?>,
+			checkUsernameUrl: <?php echo json_encode(site_url('signup/check-username')); ?>
 		};
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/auth.js?v=<?php echo $asset_v; ?>"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

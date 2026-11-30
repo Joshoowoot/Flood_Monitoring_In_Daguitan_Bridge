@@ -2,6 +2,7 @@
 $m = $monitor;
 $w = $weather;
 $a = $announcement;
+$facebook_page_url = 'https://www.facebook.com/106150564177638';
 $list = (isset($announcements) && is_array($announcements)) ? $announcements : array();
 $announcement_count = count($list);
 $warning_key = $m['warning_level'];
@@ -34,6 +35,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="apple-mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -43,14 +45,22 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<link rel="manifest" href="<?php echo html_escape($base_url); ?>manifest.webmanifest">
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
 	<link rel="apple-touch-icon" href="<?php echo html_escape($asset_url); ?>icons/pwa-icon-192.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-panel3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261012-announcements-polish2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261014-announcement-images1">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261112-resource-cards2-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261129-announcement-layout-v31">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
+	<?php if ( ! empty($resident_portal) ) : ?>
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
+	<?php endif; ?>
 </head>
-<body class="landing-page announce-page<?php echo ! empty($resident_portal) ? ' portal-page resident-portal' : ''; ?>">
-	<a class="skip-link" href="#main">Skip to content</a>
+<body class="landing-page landing-home announce-page<?php echo ! empty($resident_portal) ? ' portal-page resident-portal' : ''; ?>">
 
 	<div class="gov-bar">
 		<div class="gov-bar__inner">
@@ -71,10 +81,12 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 			<div class="wx-cloud wx-cloud--3"></div>
 			<div class="wx-cloud wx-cloud--4"></div>
 			<div class="wx-cloud wx-cloud--5"></div>
+			<div class="wx-cloud wx-cloud--6"></div>
+			<div class="wx-cloud wx-cloud--7"></div>
+			<div class="wx-cloud wx-cloud--8"></div>
 		</div>
 		<div class="wx-rain wx-rain--back" id="wxRainBack"></div>
 		<div class="wx-rain wx-rain--front" id="wxRainFront"></div>
-		<div class="wx-lightning" id="wxLightning"></div>
 		<div class="wx-fog"></div>
 		<div class="wx-ground"></div>
 		<svg class="wx-river" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true">
@@ -85,6 +97,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 
 	<header class="topbar" id="topbar">
 		<div class="topbar__inner">
+			<?php if (empty($resident_portal)): ?>
 			<a class="brand" href="<?php echo html_escape(isset($home_url) ? $home_url : site_url()); ?>" aria-label="Daguitan Flood Monitor home">
 				<span class="brand__mark" aria-hidden="true">
 					<img class="brand__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40">
@@ -94,16 +107,21 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 					<span class="brand__name brand__name--mobile">Daguitan Monitor</span>
 				</span>
 			</a>
+			<?php endif; ?>
+
+			<?php if ( ! empty($resident_portal)): ?>
+			<?php $this->load->view('partials/resident_mobile_identity'); ?>
+			<?php endif; ?>
 
 			<nav class="nav-desktop" aria-label="Primary">
 				<?php $this->load->view('partials/public_nav'); ?>
 			</nav>
 
 			<div class="topbar__actions">
-				<?php if ( ! empty($auth_role)): ?>
+				<?php if ( ! empty($auth_role) && empty($resident_portal)): ?>
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>"><?php echo html_escape($auth_name); ?></a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-				<?php else: ?>
+				<?php elseif (empty($auth_role)): ?>
 				<div class="access-btns" role="group" aria-label="Resident access">
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($login_user); ?>">Sign in</a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($signup_url); ?>">Sign up</a>
@@ -162,10 +180,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 		<?php if ( ! empty($resident_portal)): ?>
 		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation">
 			<div class="resident-sidebar__profile">
-				<button class="resident-sidebar__avatar-button" type="button" id="profileImageButton" aria-label="Choose profile image" title="Choose profile image">
-					<img class="resident-sidebar__avatar resident-sidebar__avatar--logo" id="profileImage" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="">
-				</button>
-				<input class="resident-sidebar__file" type="file" id="profileImageInput" accept="image/*" hidden>
+				<a class="resident-sidebar__avatar-button" href="<?php echo html_escape(site_url('portal/profile#profilePictureCard')); ?>" aria-label="Change profile picture" title="Change profile picture">
+					<img class="resident-sidebar__avatar" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt="">
+				</a>
 				<div>
 					<strong><?php echo html_escape($auth_name); ?></strong>
 					<span>Resident account</span>
@@ -181,10 +198,6 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<a href="<?php echo html_escape(site_url('portal/help')); ?>">Help / How to Use</a>
 			</nav>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-			<div class="resident-sidebar__government">
-				<span>Republic of the Philippines</span>
-				<strong>Municipality of Dulag, Leyte</strong>
-			</div>
 		</aside>
 		<div class="resident-layout__content">
 		<?php endif; ?>
@@ -196,7 +209,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<div class="hero__actions">
 					<a class="btn btn--primary" href="<?php echo html_escape(isset($home_url) ? $home_url : site_url()); ?>#monitor">View live status</a>
 					<a class="btn btn--ghost" href="#notices">Browse notices</a>
-					<a class="btn btn--ghost" href="https://www.facebook.com/profile.php?id=100063639583165" target="_blank" rel="noopener noreferrer">Follow on Facebook</a>
+					<a class="btn btn--ghost" href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">Follow on Facebook</a>
 				</div>
 			</div>
 		</section>
@@ -253,6 +266,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<p><?php echo ! empty($resident_portal) ? 'Barangay-specific notices for your area appear first, along with every municipality-wide advisory.' : 'Municipality-wide advisories posted by MDRRMO Dulag for residents.'; ?></p>
 				<?php if ($announcement_count > 0 && empty($resident_portal)): ?>
 					<span class="announce-count" aria-label="<?php echo $announcement_count; ?> published <?php echo $announcement_count === 1 ? 'notice' : 'notices'; ?>">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.75h8l4 4v12.5H6z"/><path d="M14 3.75v4h4M9 12h6M9 15.5h6"/></svg>
 						<strong><?php echo $announcement_count; ?></strong>
 						<span><?php echo $announcement_count === 1 ? 'notice' : 'notices'; ?></span>
 					</span>
@@ -267,12 +281,25 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<input type="search" id="announcementSearch" placeholder="Search notices" autocomplete="off">
 					</label>
 					<div class="notice-filters" role="group" aria-label="Filter announcements by severity">
-						<button type="button" class="notice-filter is-active" data-notice-filter="all" aria-pressed="true">All</button>
-						<button type="button" class="notice-filter" data-notice-filter="red" aria-pressed="false">Emergency</button>
-						<button type="button" class="notice-filter" data-notice-filter="yellow" aria-pressed="false">Advisory</button>
-						<button type="button" class="notice-filter" data-notice-filter="info" aria-pressed="false">Information</button>
+						<button type="button" class="notice-filter is-active" data-notice-filter="all" aria-pressed="true">
+							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+							All
+						</button>
+						<button type="button" class="notice-filter" data-notice-filter="red" aria-pressed="false">
+							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+							Emergency
+						</button>
+						<button type="button" class="notice-filter" data-notice-filter="yellow" aria-pressed="false">
+							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+							Advisory
+						</button>
+						<button type="button" class="notice-filter" data-notice-filter="info" aria-pressed="false">
+							<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+							Information
+						</button>
 					</div>
 					<label class="notice-sort">
+						<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4m-3.5 12.5L16 20l3.5-3.5"/></svg>
 						<span>Sort</span>
 						<select id="announcementSort">
 							<option value="newest">Newest first</option>
@@ -309,29 +336,42 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 									<span class="warning-chip warning-chip--<?php echo $ann_level === 'info' ? 'green' : html_escape($ann_level); ?>">
 										<span aria-hidden="true">●</span> <?php echo html_escape(strtoupper($level_label($ann_level))); ?>
 									</span>
-									<span class="announce-item__scope"><?php echo $ann_barangay !== '' ? 'Barangay ' . html_escape($ann_barangay) : 'Municipality-wide'; ?></span>
+									<span class="announce-item__scope">
+										<svg class="announce-item__meta-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+										<?php echo $ann_barangay !== '' ? 'Barangay ' . html_escape($ann_barangay) : 'Municipality-wide'; ?>
+									</span>
 									<?php if ($updated_label !== ''): ?>
-										<time datetime="<?php echo html_escape($updated); ?>"><?php echo html_escape($updated_label); ?></time>
+										<time datetime="<?php echo html_escape($updated); ?>">
+											<svg class="announce-item__meta-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg>
+											<?php echo html_escape($updated_label); ?>
+										</time>
 									<?php endif; ?>
 								</span>
 								<span class="announce-item__heading">
 									<span class="announce-item__title"><?php echo html_escape($ann['title']); ?></span>
-									<span class="announce-item__action" aria-hidden="true">Open notice</span>
 								</span>
 							</button>
-							<div class="announce-item__details" id="publishedAnnouncementDetails<?php echo $announcement_index; ?>" hidden>
-								<p class="announce-item__copy" id="publishedAnnouncementBody<?php echo $announcement_index; ?>"><?php echo nl2br(html_escape($ann['body'])); ?></p>
-								<?php if ( ! empty($ann['images'])): ?>
-									<div class="announce-item__images" aria-label="Announcement photos">
-										<?php foreach ($ann['images'] as $image_index => $image_name):
-											if ( ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $image_name)) continue;
-										?>
-											<img src="<?php echo html_escape(site_url('announcement-image/' . $image_name)); ?>" alt="Photo <?php echo (int) $image_index + 1; ?> attached to <?php echo html_escape($ann['title']); ?>" loading="lazy">
-										<?php endforeach; ?>
-									</div>
-								<?php endif; ?>
-								<p class="issuer">MDRRMO Dulag</p>
-							</div>
+							<dialog class="announce-item__details" id="publishedAnnouncementDetails<?php echo $announcement_index; ?>" aria-labelledby="publishedAnnouncementDialogTitle<?php echo $announcement_index; ?>">
+								<div class="announce-item__dialog-head">
+									<h2 id="publishedAnnouncementDialogTitle<?php echo $announcement_index; ?>"><?php echo html_escape($ann['title']); ?></h2>
+									<button class="announce-item__dialog-close" type="button" data-close-announcement>
+										<span aria-hidden="true">×</span> Close
+									</button>
+								</div>
+								<div class="announce-item__dialog-body">
+									<p class="announce-item__copy" id="publishedAnnouncementBody<?php echo $announcement_index; ?>"><?php echo nl2br(html_escape($ann['body'])); ?></p>
+									<?php if ( ! empty($ann['images'])): ?>
+										<div class="announce-item__images" aria-label="Announcement photos">
+											<?php foreach ($ann['images'] as $image_index => $image_name):
+												if ( ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $image_name)) continue;
+											?>
+												<img src="<?php echo html_escape(site_url('announcement-image/' . $image_name)); ?>" alt="Photo <?php echo (int) $image_index + 1; ?> attached to <?php echo html_escape($ann['title']); ?>" loading="lazy">
+											<?php endforeach; ?>
+										</div>
+									<?php endif; ?>
+									<p class="issuer">MDRRMO Dulag</p>
+								</div>
+							</dialog>
 						</li>
 					<?php endforeach; ?>
 				</ul>
@@ -348,52 +388,122 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<h2>If an advisory is active</h2>
 			</header>
 			<div class="metric-grid safety-grid">
-				<article class="glass-card reveal">
-					<h3>Stay informed</h3>
-					<p class="card-copy">Check live water level and trend on the monitor before traveling near the bridge.</p>
+				<article class="glass-card reveal safety-guidance-card safety-guidance-card--steady">
+					<span class="safety-guidance-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="M2.5 12s3.3-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.3 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+					</span>
+					<div class="safety-guidance-card__content">
+						<p class="safety-guidance-card__level">General safety</p>
+						<h3>Stay informed</h3>
+						<p class="card-copy">Check live water level and trend on the monitor before traveling near the bridge.</p>
+					</div>
 				</article>
-				<article class="glass-card reveal">
-					<h3>Yellow advisory</h3>
-					<p class="card-copy">Stay alert, avoid the riverbank, and prepare to move if water keeps rising.</p>
+				<article class="glass-card reveal safety-guidance-card safety-guidance-card--advisory">
+					<span class="safety-guidance-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+					</span>
+					<div class="safety-guidance-card__content">
+						<p class="safety-guidance-card__level">Yellow level</p>
+						<h3>Yellow advisory</h3>
+						<p class="card-copy">Stay alert, avoid the riverbank, and prepare to move if water keeps rising.</p>
+					</div>
 				</article>
-				<article class="glass-card reveal">
-					<h3>Emergency / red</h3>
-					<p class="card-copy">Follow MDRRMO instructions. Do not cross flowing water or wait on the bridge.</p>
+				<article class="glass-card reveal safety-guidance-card safety-guidance-card--emergency">
+					<span class="safety-guidance-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3.3 8.5-8 10-4.7-1.5-8-5-8-10V6l8-3Z"/><path d="M12 8v5M12 16h.01"/></svg>
+					</span>
+					<div class="safety-guidance-card__content">
+						<p class="safety-guidance-card__level">Red level</p>
+						<h3>Emergency / red</h3>
+						<p class="card-copy">Follow MDRRMO instructions. Do not cross flowing water or wait on the bridge.</p>
+					</div>
 				</article>
 			</div>
 			<article class="hotline-panel glass-card reveal">
 				<div class="hotline-panel__heading">
-					<h3>Emergency hotlines</h3>
+					<div class="hotline-panel__title">
+						<span class="hotline-panel__icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>
+						</span>
+						<div>
+							<p class="hotline-panel__eyebrow">Keep these contacts handy</p>
+							<h3>Emergency hotlines</h3>
+						</div>
+					</div>
 					<p>Call MDRRMO Dulag or barangay responders if someone is trapped.</p>
 				</div>
 				<ul class="hotline-panel__list">
-					<li><strong>DRR / Rescue</strong><span><a href="tel:09175738524">0917-573-8524</a> / <a href="tel:09705592222">0970-559-2222</a></span></li>
-					<li><strong>Bureau of Fire Protection (BFP)</strong><span><a href="tel:09177938524">0917-793-8524</a> / <a href="tel:09171135292">0917-113-5292</a> or <a href="tel:09603061905">0960-306-1905</a></span></li>
-					<li><strong>Philippine National Police (PNP)</strong><span><a href="tel:09176838524">0917-683-8524</a> / <a href="tel:09985986493">0998-598-6493</a></span></li>
-					<li><strong>Rural Health Unit (RHU)</strong><span><a href="tel:09175938524">0917-593-8524</a></span></li>
+					<li class="hotline-item">
+						<strong class="hotline-panel__agency">DRR / Rescue</strong>
+						<span class="hotline-panel__numbers">
+							<a href="tel:09175738524"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0917-573-8524</a>
+							<a href="tel:09705592222"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0970-559-2222</a>
+						</span>
+					</li>
+					<li class="hotline-item">
+						<strong class="hotline-panel__agency">Bureau of Fire Protection (BFP)</strong>
+						<span class="hotline-panel__numbers">
+							<a href="tel:09177938524"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0917-793-8524</a>
+							<a href="tel:09171135292"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0917-113-5292</a>
+							<a href="tel:09603061905"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0960-306-1905</a>
+						</span>
+					</li>
+					<li class="hotline-item">
+						<strong class="hotline-panel__agency">Philippine National Police (PNP)</strong>
+						<span class="hotline-panel__numbers">
+							<a href="tel:09176838524"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0917-683-8524</a>
+							<a href="tel:09985986493"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0998-598-6493</a>
+						</span>
+					</li>
+					<li class="hotline-item">
+						<strong class="hotline-panel__agency">Rural Health Unit (RHU)</strong>
+						<span class="hotline-panel__numbers">
+							<a href="tel:09175938524"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3l2 5-2 1.5a15 15 0 0 0 5.5 5.5L15 14l5 2v3c0 1-1 2-2 2C10 20 4 14 3 6c0-1 1-2 2-2Z"/></svg>0917-593-8524</a>
+						</span>
+					</li>
 				</ul>
 			</article>
 		</section>
 
-		<section class="section section--tight fb-page-shell reveal" aria-label="MDRRMO Dulag Facebook timeline">
-			<div class="fb-page-shell__heading">
-				<h2>MDRRMO Dulag on Facebook</h2>
-				<a href="https://www.facebook.com/profile.php?id=100063639583165" target="_blank" rel="noopener noreferrer">Open Facebook page</a>
-			</div>
-			<div class="fb-page-shell__embed">
-				<iframe
-					title="MDRRMO Dulag Facebook page and timeline"
-					src="https://www.facebook.com/plugins/page.php?href=<?php echo rawurlencode('https://www.facebook.com/profile.php?id=100063639583165'); ?>&tabs=timeline&width=500&height=720&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true"
-					data-responsive-width="true"
-					width="500"
-					height="720"
-					style="border:none"
-					scrolling="yes"
-					frameborder="0"
-					allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-					loading="lazy">
-				</iframe>
-			</div>
+		<section class="official-resources reveal" aria-label="Official information sources">
+			<article class="fb-page-shell official-resource-card" aria-label="MDRRMO Dulag Facebook timeline">
+				<div class="fb-page-shell__heading">
+					<div>
+						<p class="official-resource-card__eyebrow">MDRRMO Dulag · Official Facebook</p>
+						<h2>MDRRMO Dulag</h2>
+					</div>
+					<a href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">Open Facebook page</a>
+				</div>
+				<p class="fb-page-shell__intro">Recent official posts from MDRRMO Dulag.</p>
+				<div class="fb-page-shell__embed">
+					<iframe
+						title="Scrollable MDRRMO Dulag Facebook timeline"
+						src="https://www.facebook.com/plugins/page.php?href=<?php echo rawurlencode($facebook_page_url); ?>&amp;width=500&amp;height=260&amp;tabs=timeline&amp;small_header=false&amp;adapt_container_width=true&amp;hide_cover=false&amp;show_facepile=true"
+						width="500"
+						height="260"
+						style="border:none"
+						scrolling="yes"
+						frameborder="0"
+						allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+						loading="eager">
+					</iframe>
+				</div>
+			</article>
+			<article class="pagasa-info-card official-resource-card" aria-labelledby="pagasaInfoTitle">
+				<p class="pagasa-info-card__eyebrow">Official source · PAGASA</p>
+				<h2 id="pagasaInfoTitle">Flood information</h2>
+				<p class="pagasa-info-card__summary">Check official flood forecasts, warnings, and safety information from the Philippine Atmospheric, Geophysical and Astronomical Services Administration.</p>
+				<div class="pagasa-info-card__features" aria-label="PAGASA flood information includes">
+					<span>Flood forecasts</span>
+					<span>Warnings</span>
+					<span>Safety updates</span>
+				</div>
+				<a class="pagasa-info-card__link" href="https://www.pagasa.dost.gov.ph/flood#flood-information" target="_blank" rel="noopener noreferrer">
+					Visit PAGASA flood information
+					<span aria-hidden="true">↗</span>
+				</a>
+				<p class="pagasa-info-card__note">Official PAGASA information opens in a new tab.</p>
+			</article>
 		</section>
 		<?php if ( ! empty($resident_portal)): ?></div><?php endif; ?>
 	</main>
@@ -401,6 +511,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
 	<?php endif; ?>
 
+	<?php if (empty($resident_portal)): ?>
 	<footer class="footer">
 		<div class="footer__inner">
 			<a class="brand" href="<?php echo html_escape(isset($home_url) ? $home_url : site_url()); ?>" aria-label="Daguitan Flood Monitor home">
@@ -423,11 +534,6 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 			</div>
 		</div>
 	</footer>
-
-	<?php if (empty($resident_portal)): ?>
-	<button class="back-to-top" id="backToTop" type="button" aria-label="Back to top" hidden>
-		<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 14 7-7 7 7"></path></svg>
-	</button>
 	<?php endif; ?>
 
 	<?php if ( ! empty($resident_portal)): ?>
@@ -476,23 +582,24 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 			'weather' => $w,
 			'announcement' => $a,
 			'statusUrl' => $status_url,
+			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 5000,
+			'pollMs' => 2000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261016-alert-panel3"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261129-announcement-modal-v3"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
 	<?php endif; ?>
 	<?php if ( ! empty($resident_portal)): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261007-mobile-plus"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261012-announcements-nav1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-profile.js?v=1"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

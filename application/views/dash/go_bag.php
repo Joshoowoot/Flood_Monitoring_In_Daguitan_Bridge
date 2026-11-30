@@ -8,29 +8,32 @@ $base_url = isset($base_url) ? $base_url : base_url();
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224">
 	<meta name="description" content="Household Go Bag checklist for flood readiness in Dulag, Leyte.">
 	<title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261014-family-plan-sharing1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
 </head>
 <body class="portal-page resident-portal go-bag-page">
-	<a class="skip-link" href="#main">Skip to content</a>
 	<div class="gov-bar"><div class="gov-bar__inner"><span>Republic of the Philippines · Municipality of Dulag, Leyte</span><span>Municipal Disaster Risk Reduction and Management Office</span></div></div>
 	<header class="topbar" id="topbar">
 		<div class="topbar__inner">
-			<a class="brand" href="<?php echo html_escape($portal_url); ?>" aria-label="Back to Daguitan resident portal">
-				<span class="brand__mark" aria-hidden="true"><img class="brand__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40"></span>
-				<span class="brand__text"><span class="brand__name brand__name--desktop">DAGUITAN FLOOD MONITOR</span><span class="brand__name brand__name--mobile">Daguitan Monitor</span></span>
-			</a>
-			<div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><span class="btn btn--ghost btn--compact portal-user"><?php echo html_escape($auth_name); ?></span><a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div>
+			<?php $this->load->view('partials/resident_mobile_identity'); ?>
+			<div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div>
 		</div>
 	</header>
 	<main id="main" class="resident-layout">
 		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation">
-			<div class="resident-sidebar__profile"><img class="resident-sidebar__avatar resident-sidebar__avatar--logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt=""><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div>
+			<div class="resident-sidebar__profile"><a class="resident-sidebar__avatar-button" href="<?php echo html_escape(site_url('portal/profile#profilePictureCard')); ?>" aria-label="Change profile picture" title="Change profile picture"><img class="resident-sidebar__avatar" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt=""></a><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div>
 			<nav class="resident-sidebar__nav" aria-label="Resident portal">
 				<a href="<?php echo html_escape($portal_url); ?>">Dashboard</a>
 				<a class="is-active" href="<?php echo site_url('portal/go-bag'); ?>" aria-current="page">Go Bag</a>
@@ -41,10 +44,6 @@ $base_url = isset($base_url) ? $base_url : base_url();
 				<a href="<?php echo site_url('portal/help'); ?>">Help / How to Use</a>
 			</nav>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-			<div class="resident-sidebar__government">
-				<span>Republic of the Philippines</span>
-				<strong>Municipality of Dulag, Leyte</strong>
-			</div>
 		</aside>
 		<div class="resident-layout__content">
 			<section class="hero go-bag-page__hero">
@@ -218,7 +217,6 @@ $base_url = isset($base_url) ? $base_url : base_url();
 		</div>
 	</main>
 	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
-	<footer class="footer portal-footer"><div class="portal-footer__inner"><div class="footer__grid"><div><p class="footer__brand"><img class="footer__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="36" height="36"><span>DAGUITAN FLOOD MONITOR</span></p><p>Resident readiness information for Dulag, Leyte.</p></div><nav aria-label="Footer"><a href="<?php echo html_escape($portal_url); ?>">Resident portal</a><a href="<?php echo html_escape($logout_url); ?>">Sign out</a></nav></div><p class="footer__note">In an emergency, follow MDRRMO and barangay instructions.</p></div></footer>
 	<nav class="bottom-nav" aria-label="Go Bag quick navigation">
 		<a href="#main" class="is-active" aria-current="page">
 			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M12 11v6M9 14h6"/></svg>
@@ -238,8 +236,8 @@ $base_url = isset($base_url) ? $base_url : base_url();
 		</a>
 	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261007-mobile-plus"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script>
 		(function () {
@@ -260,7 +258,7 @@ $base_url = isset($base_url) ? $base_url : base_url();
 			});
 		})();
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/go-bag-plan.js?v=20261014-sharing2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/go-bag-plan.js?v=20261127-csrf-v1"></script>
 	<script>
 		(function () {
 			var cards = document.querySelectorAll('[data-go-bag-card]');
@@ -289,5 +287,6 @@ $base_url = isset($base_url) ? $base_url : base_url();
 			updateProgress();
 		})();
 	</script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

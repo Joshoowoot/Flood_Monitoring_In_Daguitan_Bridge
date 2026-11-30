@@ -1,7 +1,9 @@
 (function () {
   "use strict";
 
-  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  const scriptElement = document.currentScript || document.querySelector('script[src*="monitor-alert-sound.js"]');
+  const audioBaseUrl = new URL("../audio/", scriptElement ? scriptElement.src : window.location.href);
+  const alertAudio = new Audio();
   const panel = document.createElement("aside");
   const header = document.createElement("div");
   const headingCopy = document.createElement("div");
@@ -11,15 +13,19 @@
   const message = document.createElement("span");
   const status = document.createElement("span");
   const playButton = document.createElement("button");
+  const pauseButton = document.createElement("button");
   const stopButton = document.createElement("button");
   const actions = document.createElement("div");
-  let context = null;
   let level = null;
   let running = false;
+  let starting = false;
   let playing = false;
+  let pausedByUser = false;
+  let stoppedByUser = false;
   let timer = 0;
-  let oscillators = [];
   let session = 0;
+
+  alertAudio.preload = "auto";
 
   panel.className = "monitor-audio-alert";
   panel.hidden = true;
@@ -41,23 +47,30 @@
   status.setAttribute("aria-live", "polite");
   playButton.className = "monitor-audio-alert__play";
   playButton.type = "button";
-  playButton.textContent = "Play sound";
+  playButton.textContent = "Play alarm";
   playButton.setAttribute("aria-describedby", message.id);
+  pauseButton.className = "monitor-audio-alert__pause";
+  pauseButton.type = "button";
+  pauseButton.textContent = "Pause alarm";
   stopButton.className = "monitor-audio-alert__stop";
   stopButton.type = "button";
   stopButton.textContent = "Stop alarm";
   actions.className = "monitor-audio-alert__actions";
-  actions.append(playButton, stopButton);
+  actions.append(playButton, pauseButton, stopButton);
   headingCopy.append(severity, title);
   header.append(icon, headingCopy);
   panel.append(header, message, status, actions);
   document.body.append(panel);
 
   const updateControls = function () {
-    playButton.disabled = !AudioContextConstructor || !level || running;
-    playButton.textContent = running ? "Alarm active" : "Play alarm";
-    stopButton.disabled = !running;
-    panel.dataset.audioState = running ? (playing ? "playing" : "waiting") : "stopped";
+    const active = running || starting;
+    playButton.disabled = !level || active;
+    playButton.textContent = pausedByUser ? "Resume alarm" : "Play alarm";
+    pauseButton.disabled = !active;
+    stopButton.disabled = !active && !pausedByUser;
+    panel.dataset.audioState = active
+      ? (playing ? "playing" : "waiting")
+      : (pausedByUser ? "paused" : "stopped");
   };
 
   const stop = function () {
@@ -65,153 +78,92 @@
     window.clearTimeout(timer);
     timer = 0;
     running = false;
+    starting = false;
     playing = false;
-    oscillators.forEach(function (oscillator) {
-      try {
-        oscillator.stop();
-      } catch (error) {
-        console.warn("Flood alert sound could not be stopped.", error);
-      }
-    });
-    oscillators = [];
+    pausedByUser = false;
+    alertAudio.pause();
+    alertAudio.currentTime = 0;
     updateControls();
   };
 
-  const playCycle = function () {
-    if (!context || !running || !level || playing) return;
-    if (context.state !== "running") {
-      running = false;
-      playing = false;
-      status.textContent = "Audio was paused by the browser. Select Play sound to resume.";
-      updateControls();
-      return;
-    }
-
+  const playCycle = function (activeSession) {
+    if ((!running && !starting) || !level || playing || activeSession !== session) return;
     playing = true;
     status.textContent = "Alarm is sounding. Select Stop alarm to silence it.";
     updateControls();
-    const activeLevel = level;
-    const duration = activeLevel === "red" ? 10 : 8;
-    const startAt = context.currentTime + 0.05;
-    const activeSession = session;
-    if (activeLevel === "red") {
-      const lowFrequency = 560;
-      const highFrequency = 1080;
-      const wailDuration = 2.05;
-      const wailPeriod = 2.45;
-
-      [1, 2].forEach(function (harmonic, index) {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        const volume = index === 0 ? 0.17 : 0.035;
-        oscillator.type = index === 0 ? "sine" : "triangle";
-        oscillator.frequency.setValueAtTime(lowFrequency * harmonic, startAt);
-
-        for (let wailAt = startAt; wailAt < startAt + duration; wailAt += wailPeriod) {
-          const wailEnd = Math.min(wailAt + wailDuration, startAt + duration);
-          const riseEnd = Math.min(wailAt + wailDuration * 0.48, wailEnd);
-          const fadeStart = Math.max(riseEnd, wailEnd - 0.1);
-          gain.gain.setValueAtTime(0.0001, wailAt);
-          gain.gain.linearRampToValueAtTime(volume, wailAt + 0.12);
-          gain.gain.setValueAtTime(volume, fadeStart);
-          gain.gain.linearRampToValueAtTime(0.0001, wailEnd);
-
-          oscillator.frequency.setValueAtTime(lowFrequency * harmonic, wailAt);
-          oscillator.frequency.linearRampToValueAtTime(highFrequency * harmonic, riseEnd);
-          oscillator.frequency.linearRampToValueAtTime(lowFrequency * harmonic, wailEnd);
-        }
-
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.onended = function () {
-          oscillators = oscillators.filter(function (active) { return active !== oscillator; });
-        };
-        oscillators.push(oscillator);
-        oscillator.start(startAt);
-        oscillator.stop(startAt + duration + 0.02);
-      });
-    } else {
-      const lowFrequency = 520;
-      const highFrequency = 820;
-      const period = 2.1;
-      const wailDuration = period - 0.2;
-
-      [1, 2].forEach(function (harmonic, index) {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        const layerVolume = 0.12 / (index === 0 ? 1 : 7);
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(lowFrequency * harmonic, startAt);
-
-        for (let wailAt = startAt; wailAt < startAt + duration; wailAt += period) {
-          const wailEnd = Math.min(wailAt + wailDuration, startAt + duration);
-          const peakAt = Math.min(wailAt + 0.08, wailEnd);
-          const fadeAt = Math.max(peakAt, wailEnd - 0.08);
-          gain.gain.setValueAtTime(0.0001, wailAt);
-          gain.gain.linearRampToValueAtTime(layerVolume, peakAt);
-          gain.gain.setValueAtTime(layerVolume, fadeAt);
-          gain.gain.linearRampToValueAtTime(0.0001, wailEnd);
-
-          oscillator.frequency.setValueAtTime(lowFrequency * harmonic, wailAt);
-          oscillator.frequency.linearRampToValueAtTime(highFrequency * harmonic, wailAt + wailDuration / 2);
-          oscillator.frequency.linearRampToValueAtTime(lowFrequency * harmonic, wailEnd);
-        }
-
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.onended = function () {
-          oscillators = oscillators.filter(function (active) { return active !== oscillator; });
-        };
-        oscillators.push(oscillator);
-        oscillator.start(startAt);
-        oscillator.stop(startAt + duration + 0.02);
-      });
-    }
-
-    timer = window.setTimeout(function () {
-      if (activeSession !== session || !running) return;
-      playing = false;
-      oscillators = [];
-      status.textContent = "Brief pause · the alarm will repeat.";
+    if (!pausedByUser) alertAudio.currentTime = 0;
+    alertAudio.play().then(function () {
+      if (activeSession !== session) return;
+      running = true;
+      starting = false;
+      pausedByUser = false;
       updateControls();
-      timer = window.setTimeout(function () {
-        if (activeSession === session && running) playCycle();
-      }, 1000);
-    }, duration * 1000);
+    }).catch(function (error) {
+      if (activeSession !== session) return;
+      running = false;
+      starting = false;
+      playing = false;
+      pausedByUser = false;
+      status.textContent = "Automatic playback was blocked or the sound could not be played. Select Play alarm to try again.";
+      updateControls();
+      console.warn("Flood alert sound could not be played.", error);
+    });
   };
 
-  const start = function () {
-    if (!AudioContextConstructor || !level || running) return;
-    const activeSession = ++session;
-    const activeLevel = level;
-    status.textContent = "Starting sound…";
+  alertAudio.addEventListener("ended", function () {
+    if (!running) return;
+    playing = false;
+    status.textContent = "Brief pause · the alarm will repeat.";
     updateControls();
-    try {
-      if (!context) context = new AudioContextConstructor();
-      if (context.state === "running") {
-        running = true;
-        updateControls();
-        playCycle();
-      } else {
-        context.resume().then(function () {
-          if (activeSession !== session || activeLevel !== level) return;
-          running = true;
-          updateControls();
-          playCycle();
-        }).catch(function (error) {
-          if (activeSession !== session) return;
-          status.textContent = "Automatic playback was blocked. Select Play alarm to start it.";
-          updateControls();
-          console.warn("Flood alert sound could not be enabled.", error);
-        });
-      }
-    } catch (error) {
-      if (activeSession === session) {
-        status.textContent = "Audio could not be started. Check the device sound settings and select Play sound.";
-        updateControls();
-      }
-      console.warn("Flood alert sound could not be enabled.", error);
-    }
+    const activeSession = session;
+    timer = window.setTimeout(function () {
+      if (activeSession === session && running) playCycle(activeSession);
+    }, 1000);
+  });
+
+  alertAudio.addEventListener("error", function () {
+    if (!level || !alertAudio.error) return;
+    running = false;
+    starting = false;
+    playing = false;
+    window.clearTimeout(timer);
+    timer = 0;
+    status.textContent = "The alert sound file could not be loaded. Check that it exists in assets/audio.";
+    updateControls();
+    console.warn("Flood alert sound file could not be loaded.", alertAudio.error);
+  });
+
+  const start = function () {
+    if (!level || running || starting) return;
+    stoppedByUser = false;
+    const activeSession = ++session;
+    starting = true;
+    status.textContent = pausedByUser
+      ? "Resuming alarm…"
+      : "Starting sound…";
+    updateControls();
+    playCycle(activeSession);
+  };
+
+  const pause = function () {
+    if (!running && !starting) return;
+    session++;
+    window.clearTimeout(timer);
+    timer = 0;
+    running = false;
+    starting = false;
+    playing = false;
+    pausedByUser = true;
+    alertAudio.pause();
+    status.textContent = "Alarm paused. Select Resume alarm to continue.";
+    updateControls();
+  };
+
+  const stopAlarm = function () {
+    stop();
+    stoppedByUser = true;
+    status.textContent = "Alarm stopped. Select Play alarm to start it again.";
+    updateControls();
   };
 
   const update = function (monitor, isCurrent) {
@@ -226,38 +178,39 @@
 
     stop();
     level = nextLevel;
+    stoppedByUser = false;
     if (!level) {
       panel.hidden = true;
       status.textContent = "";
       return;
     }
 
+    alertAudio.src = new URL(level === "red" ? "RED.mp3" : "YELLOW.mp3", audioBaseUrl).href;
+    alertAudio.load();
     panel.dataset.level = level;
     severity.textContent = level === "red" ? "CRITICAL · ACT NOW" : "MONITOR · BE PREPARED";
     title.textContent = level === "red" ? "Critical flood warning" : "Monitor warning";
     message.textContent = level === "red"
       ? "Move to a safer place and follow official evacuation instructions."
       : "Stay alert and prepare to move if conditions worsen.";
-    status.textContent = AudioContextConstructor
-      ? "Trying to play the alert. If your browser blocks it, select Play sound."
-      : "This browser does not support in-page audio alerts.";
+    status.textContent = "Trying to play the alert. If your browser blocks it, select Play alarm.";
     panel.hidden = false;
     updateControls();
     start();
   };
 
   playButton.addEventListener("click", start);
-  stopButton.addEventListener("click", function () {
-    stop();
-    panel.hidden = true;
-  });
+  pauseButton.addEventListener("click", pause);
+  stopButton.addEventListener("click", stopAlarm);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden || !running || !context || context.state === "running") return;
+    if (document.hidden || !running || !alertAudio.paused) return;
     running = false;
+    starting = false;
     playing = false;
+    pausedByUser = true;
     window.clearTimeout(timer);
     timer = 0;
-    status.textContent = "Audio was paused by the browser. Select Play sound to resume.";
+    status.textContent = "Audio was paused by the browser. Select Play alarm to resume.";
     updateControls();
   });
 

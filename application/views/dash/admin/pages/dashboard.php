@@ -27,33 +27,39 @@ else
 <section class="admin-dashboard-group" aria-labelledby="adminWaterGroupTitle">
 	<header class="admin-dashboard-group__head">
 		<div>
-			<p class="admin-kicker">Flood conditions</p>
-			<h2 id="adminWaterGroupTitle">Water status</h2>
+			<p class="admin-kicker"><svg class="admin-dashboard-group__icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.8S5.7 10 5.7 14.8a6.3 6.3 0 1 0 12.6 0C18.3 10 12 2.8 12 2.8zm0 15.9a3.8 3.8 0 0 1-3.8-3.8c0-1.6 1.4-4.1 3.8-7.3 2.4 3.2 3.8 5.7 3.8 7.3a3.8 3.8 0 0 1-3.8 3.8z"/></svg>Flood conditions</p>
+			<h2 class="admin-dashboard-group__title" id="adminWaterGroupTitle">Water status</h2>
 		</div>
 		<p>Current readings and proximity to warning levels</p>
 	</header>
 	<div class="admin-kpi-grid admin-kpi-grid--water">
 	<article class="glass-card admin-kpi admin-kpi--water">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7c2.2 0 2.2-1.6 4.4-1.6S9.6 7 11.8 7s2.2-1.6 4.4-1.6S18.4 7 21 7"/><path d="M3 12c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/><path d="M3 17c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/></svg></span>
 		<h3>Water level</h3>
 		<p class="metric" id="admWater"><?php echo number_format($m['water_level_m'], 2); ?> m</p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--warning admin-kpi--warning-<?php echo $wl; ?>">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="m12 2.8 10 17.4c.5.9-.1 2-1.1 2H3.1c-1 0-1.6-1.1-1.1-2l10-17.4c.5-.9 1.5-.9 2 0z"/><path d="M12 8v6m0 3.1v.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg></span>
 		<h3>Warning level</h3>
 		<p class="metric"><span class="status-badge status-badge--<?php echo $wl; ?>" id="admWarning"><?php echo html_escape($m['warning_label']); ?></span></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--rate">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11l4 4 6-8"/><path d="M15 7h5v5"/></svg></span>
 		<h3>Rate of rise</h3>
 		<p class="metric" id="admRate"><?php echo ($m['rate_cm_min'] > 0 ? '+' : '') . number_format($m['rate_cm_min'], 2); ?> cm/min</p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--trend">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6"/><path d="M4 16h16"/><path d="m7 13 4-4 3 3 5-6"/></svg></span>
 		<h3>Water trend</h3>
 		<p class="metric" id="admTrend"><?php echo html_escape($m['trend_label']); ?></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--ett">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/></svg></span>
 		<h3>Est. time-to-threshold</h3>
 		<p class="metric" id="admEtt"><?php echo html_escape($m['ett_label']); ?></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--distance">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M22 12h-3M12 22v-3M2 12h3"/></svg></span>
 		<h3>Distance to next warning threshold</h3>
 		<p class="metric" id="admThresholdDistance"><?php echo html_escape($threshold_distance); ?></p>
 		<small class="admin-kpi__context" id="admThresholdTarget"><?php echo html_escape($threshold_target); ?></small>
@@ -64,19 +70,21 @@ else
 <section class="admin-dashboard-group" aria-labelledby="adminInfrastructureGroupTitle">
 	<header class="admin-dashboard-group__head">
 		<div>
-			<p class="admin-kicker">System connectivity</p>
-			<h2 id="adminInfrastructureGroupTitle">Station health</h2>
+			<p class="admin-kicker"><svg class="admin-dashboard-group__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a8.5 8.5 0 0 1 11 0M10 16a3.2 3.2 0 0 1 4 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>System connectivity</p>
+			<h2 class="admin-dashboard-group__title" id="adminInfrastructureGroupTitle">Station health</h2>
 		</div>
 		<p>Sensor and internet connection status</p>
 	</header>
 	<div class="admin-kpi-grid admin-kpi-grid--support">
 	<article class="glass-card admin-kpi admin-kpi--sensor">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 18v3"/><path d="M8 21h8"/><path d="M5 10a10 10 0 0 1 14 0"/><path d="M8 13a6 6 0 0 1 8 0"/><path d="M10.5 16a2.2 2.2 0 0 1 3 0"/></svg></span>
 		<h3>Sensor</h3>
 		<p class="metric <?php echo $m['sensor_status'] === 'online' ? 'metric--online' : 'metric--offline'; ?>" id="admSensor">
 			<span class="live-dot"></span> <span id="admSensorLabel"><?php echo html_escape($m['sensor_label']); ?></span>
 		</p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--internet">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>
 		<h3>Internet</h3>
 		<p class="metric" id="admInternet"><?php echo html_escape($i['internet']['detail']); ?></p>
 	</article>
@@ -86,17 +94,19 @@ else
 <section class="admin-dashboard-group" aria-labelledby="adminResponseGroupTitle">
 	<header class="admin-dashboard-group__head">
 		<div>
-			<p class="admin-kicker">Operations</p>
-			<h2 id="adminResponseGroupTitle">Response &amp; data sync</h2>
+			<p class="admin-kicker"><svg class="admin-dashboard-group__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3m10-10h-3M5 12H2m17.1-7.1L17 7m-10 10-2.1 2.1m14.2 0L17 17M7 7 4.9 4.9"/></svg>Operations</p>
+			<h2 class="admin-dashboard-group__title" id="adminResponseGroupTitle">Response &amp; data sync</h2>
 		</div>
 		<p>Alerts that need attention and queued cloud updates</p>
 	</header>
 	<div class="admin-kpi-grid admin-kpi-grid--support">
 	<article class="glass-card admin-kpi admin-kpi--alerts<?php echo ! empty($s['active_alerts']) ? ' has-active' : ''; ?>">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17v-5a4 4 0 0 1 8 0v5"/><path d="M6 17h12l1.5 2H4.5z"/><path d="M12 2v3M4.6 5.2l2.1 2.1m12.7-2.1-2.1 2.1"/></svg></span>
 		<h3>Active alerts</h3>
 		<p class="metric"><a href="<?php echo site_url('admin/alerts'); ?>"><?php echo (int) (isset($s['active_alerts']) ? $s['active_alerts'] : 0); ?></a></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--sync<?php echo ! empty($s['pending_sync']) ? ' has-pending' : ''; ?>">
+		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17"/><path d="M12 21v-9m-3 3 3-3 3 3"/></svg></span>
 		<h3>Pending cloud sync</h3>
 		<p class="metric"><span id="admPendingSync"><?php echo (int) (isset($s['pending_sync']) ? $s['pending_sync'] : 0); ?></span> rows</p>
 	</article>
@@ -140,6 +150,19 @@ else
 		</aside>
 	</div>
 </section>
+
+<?php
+$this->load->view('dash/admin/pages/dashboard_visualizations', array(
+	'summary' => $summary,
+	'analytics_data' => $analytics_data,
+	'analytics_range' => $analytics_range,
+	'analytics_range_label' => $analytics_range_label,
+	'analytics_range_from' => $analytics_range_from,
+	'analytics_range_to' => $analytics_range_to,
+	'analytics_today' => $analytics_today,
+	'analytics_range_error' => $analytics_range_error,
+));
+?>
 
 <div class="admin-dashboard-activity">
 	<section class="glass-card dash-table-wrap admin-dashboard-readings">

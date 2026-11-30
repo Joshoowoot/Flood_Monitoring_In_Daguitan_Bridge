@@ -9,6 +9,8 @@ class Auth_model extends CI_Model {
 		parent::__construct();
 		$this->config->load('auth', TRUE);
 		$this->load->model('Sync_model');
+		$this->load->library('totp');
+		$this->ensure_security_schema();
 		$this->ensure_seed();
 	}
 
@@ -32,6 +34,37 @@ class Auth_model extends CI_Model {
 		}
 
 		return (bool) preg_match('/^09\d{9}$/', $digits);
+	}
+
+	public function is_valid_resident_email($email)
+	{
+		$email = strtolower(trim((string) $email));
+		return strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) !== FALSE;
+	}
+
+	public function is_valid_resident_name($name)
+	{
+		$name = preg_replace('/\s+/u', ' ', (string) $name);
+		if ($name === NULL)
+		{
+			return FALSE;
+		}
+
+		$name = trim($name);
+		$length = mb_strlen($name, 'UTF-8');
+		return $length >= 2 && $length <= 120
+			&& (bool) preg_match('/^[\p{L}\p{M} .\'’-]+$/u', $name)
+			&& (bool) preg_match('/\p{L}/u', $name);
+	}
+
+	public function is_valid_username($username)
+	{
+		return (bool) preg_match('/^[a-z0-9_]{3,32}$/', strtolower(trim((string) $username)));
+	}
+
+	public function is_valid_resident_password($password)
+	{
+		return mb_strlen((string) $password, 'UTF-8') >= 8;
 	}
 
 	public function find_by_username($username)
@@ -63,6 +96,24 @@ class Auth_model extends CI_Model {
 			array($digits)
 		)->row_array();
 
+		return $row ? $row : NULL;
+	}
+
+	public function find_by_email($email, $exclude_user_id = 0)
+	{
+		$email = strtolower(trim((string) $email));
+		if ($email === '' || ! $this->db->field_exists('email', 'users'))
+		{
+			return NULL;
+		}
+
+		$this->db->where('email', $email);
+		if ((int) $exclude_user_id > 0)
+		{
+			$this->db->where('id !=', (int) $exclude_user_id);
+		}
+
+		$row = $this->db->limit(1)->get('users')->row_array();
 		return $row ? $row : NULL;
 	}
 
@@ -122,6 +173,324 @@ class Auth_model extends CI_Model {
 		return $user;
 	}
 
+	public function admin_password_is_initialized($user)
+	{
+		return is_array($user)
+			&& ! empty($user['admin_password_changed_at']);
+	}
+
+	public function find_admin_for_email_challenge($user_id)
+	{
+		$user = $this->db
+			->select('id, username, name, role, record_uid, phone, last_login_at, admin_auth_version, admin_password_changed_at')
+			->where('id', (int) $user_id)
+			->where('role', 'admin')
+			->limit(1)
+			->get('users')
+			->row_array();
+
+		return $user && $this->admin_password_is_initialized($user) ? $user : NULL;
+	}
+
+	public function verify_admin_totp($user, $code)
+	{
+		if ( ! is_array($user) || empty($user['id']) || empty($user['mfa_secret']))
+		{
+			return FALSE;
+		}
+
+		$this->load->library('encryption');
+		$secret = $this->encryption->decrypt($user['mfa_secret']);
+		if ( ! is_string($secret) || $secret === '')
+		{
+			log_message('error', 'Administrator MFA secret could not be decrypted.');
+			return FALSE;
+		}
+
+		$counter = $this->totp->verify($secret, $code);
+		if ($counter === FALSE || $counter <= (int) $user['mfa_last_counter'])
+		{
+			return FALSE;
+		}
+
+		$updated = $this->db
+			->where('id', (int) $user['id'])
+			->where('role', 'admin')
+			->where('mfa_last_counter <', (int) $counter)
+			->update('users', array('mfa_last_counter' => (int) $counter));
+		if ( ! $updated)
+		{
+			$this->security_storage_error('Could not update the administrator MFA replay counter.');
+		}
+
+		return $this->db->affected_rows() === 1;
+	}
+
+	public function admin_login_block_seconds($username, $ip_address)
+	{
+		$now = time();
+		$blocked_until = 0;
+		foreach ($this->admin_login_throttle_keys($username, $ip_address) as $key)
+		{
+			$query = $this->db
+				->select('blocked_until')
+				->where('throttle_key', $key)
+				->limit(1)
+				->get('auth_login_throttles');
+			if ( ! $query)
+			{
+				$this->security_storage_error('Could not read the administrator login throttle state.');
+			}
+			$row = $query->row_array();
+			if ($row)
+			{
+				$blocked_until = max($blocked_until, (int) $row['blocked_until']);
+			}
+		}
+
+		return max(0, $blocked_until - $now);
+	}
+
+	public function record_admin_login_failure($username, $ip_address)
+	{
+		$now = time();
+		foreach ($this->admin_login_throttle_keys($username, $ip_address) as $key)
+		{
+			$query = $this->db
+				->where('throttle_key', $key)
+				->limit(1)
+				->get('auth_login_throttles');
+			if ( ! $query)
+			{
+				$this->security_storage_error('Could not read the administrator login throttle state.');
+			}
+			$row = $query->row_array();
+			$within_window = $row && ($now - (int) $row['window_started_at']) < 900;
+			$attempts = $within_window ? (int) $row['attempt_count'] + 1 : 1;
+			$window_started_at = $within_window ? (int) $row['window_started_at'] : $now;
+			$blocked_until = $attempts >= 5 ? $now + 900 : 0;
+			$data = array(
+				'attempt_count' => $attempts,
+				'window_started_at' => $window_started_at,
+				'blocked_until' => $blocked_until,
+			);
+
+			if ($row)
+			{
+				$ok = $this->db->where('throttle_key', $key)->update('auth_login_throttles', $data);
+			}
+			else
+			{
+				$ok = $this->db->insert('auth_login_throttles', array('throttle_key' => $key) + $data);
+			}
+			if ( ! $ok)
+			{
+				$this->security_storage_error('Could not record an administrator login failure.');
+			}
+		}
+
+		if (($now % 300) < 2)
+		{
+			$ok = $this->db->where('window_started_at <', $now - 86400)->delete('auth_login_throttles');
+			if ( ! $ok)
+			{
+				$this->security_storage_error('Could not clean up expired administrator login throttle records.');
+			}
+		}
+
+	}
+
+	public function record_admin_password_failure($username, $ip_address)
+	{
+		$now = time();
+		$key = $this->admin_password_failure_key($username, $ip_address);
+		$query = $this->db
+			->where('throttle_key', $key)
+			->limit(1)
+			->get('auth_login_throttles');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not read the administrator password-failure state.');
+		}
+
+		$row = $query->row_array();
+		$within_window = $row && ($now - (int) $row['window_started_at']) < 900;
+		$attempts = $within_window ? (int) $row['attempt_count'] + 1 : 1;
+		$data = array(
+			'attempt_count' => $attempts,
+			'window_started_at' => $within_window ? (int) $row['window_started_at'] : $now,
+			'blocked_until' => 0,
+		);
+		$ok = $row
+			? $this->db->where('throttle_key', $key)->update('auth_login_throttles', $data)
+			: $this->db->insert('auth_login_throttles', array('throttle_key' => $key) + $data);
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not record an administrator password failure.');
+		}
+
+		return $attempts >= 3;
+	}
+
+	public function clear_admin_login_failures($username, $ip_address)
+	{
+		$keys = $this->admin_login_throttle_keys($username, $ip_address);
+		$keys[] = $this->admin_password_failure_key($username, $ip_address);
+		$ok = $this->db->where_in('throttle_key', $keys)
+			->delete('auth_login_throttles');
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not clear the administrator login throttle state.');
+		}
+	}
+
+	public function clear_admin_password_failures($username, $ip_address)
+	{
+		$ok = $this->db
+			->where('throttle_key', $this->admin_password_failure_key($username, $ip_address))
+			->delete('auth_login_throttles');
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not clear the administrator password-failure state.');
+		}
+	}
+
+	public function is_admin_trusted_device($user_id, $auth_version, $token)
+	{
+		if ((int) $user_id < 1 || ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
+		{
+			return FALSE;
+		}
+
+		$query = $this->db
+			->select('token_hash')
+			->where('token_hash', hash('sha256', $token))
+			->where('user_id', (int) $user_id)
+			->where('auth_version', (int) $auth_version)
+			->where('expires_at >=', time())
+			->limit(1)
+			->get('admin_trusted_devices');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not check the administrator trusted-device state.');
+		}
+
+		return (bool) $query->row_array();
+	}
+
+	public function remember_admin_trusted_device($user_id, $auth_version, $token, $expires_at)
+	{
+		if ((int) $user_id < 1 || ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token)
+			|| (int) $expires_at <= time())
+		{
+			$this->security_storage_error('Invalid administrator trusted-device data.');
+		}
+
+		$ok = $this->db->insert('admin_trusted_devices', array(
+			'token_hash' => hash('sha256', $token),
+			'user_id' => (int) $user_id,
+			'auth_version' => (int) $auth_version,
+			'expires_at' => (int) $expires_at,
+		));
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not save the administrator trusted-device state.');
+		}
+	}
+
+	public function forget_admin_trusted_device($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
+		{
+			return;
+		}
+
+		$ok = $this->db
+			->where('token_hash', hash('sha256', $token))
+			->delete('admin_trusted_devices');
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not remove the administrator trusted-device state.');
+		}
+	}
+
+	public function revoke_admin_trusted_devices($user_id)
+	{
+		if ((int) $user_id < 1)
+		{
+			return;
+		}
+
+		$ok = $this->db->where('user_id', (int) $user_id)->delete('admin_trusted_devices');
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not revoke administrator trusted devices.');
+		}
+	}
+
+	public function revoke_admin_trusted_devices_for_username($username)
+	{
+		$user = $this->find_by_username($username);
+		if ($user && $user['role'] === 'admin')
+		{
+			$this->revoke_admin_trusted_devices($user['id']);
+			return TRUE;
+		}
+
+		return FALSE;
+	}
+
+	public function set_admin_password($user_id, $password)
+	{
+		$update = array(
+			'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+			'admin_password_changed_at' => date('Y-m-d H:i:s'),
+		);
+		$this->mark_user_pending($update);
+		$this->db
+			->where('id', (int) $user_id)
+			->where('role', 'admin')
+			->set('admin_auth_version', 'admin_auth_version + 1', FALSE)
+			->update('users', $update);
+
+		return $this->db->affected_rows() === 1;
+	}
+
+	public function create_admin_account($username, $name, $password)
+	{
+		if ( ! $this->db->table_exists('users'))
+		{
+			return FALSE;
+		}
+
+		$admin_count = $this->db->where('role', 'admin')->count_all_results('users');
+		if ($admin_count > 0 || $this->find_by_username($username))
+		{
+			return FALSE;
+		}
+
+		$data = array(
+			'record_uid' => $this->Sync_model->new_uid(),
+			'username' => strtolower(trim((string) $username)),
+			'name' => trim((string) $name),
+			'role' => 'admin',
+			'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+			'admin_password_changed_at' => date('Y-m-d H:i:s'),
+			'admin_auth_version' => 0,
+			'sync_status' => 'pending',
+		);
+		if ($this->db->field_exists('phone', 'users'))
+		{
+			$data['phone'] = NULL;
+		}
+		if ($this->db->field_exists('barangay', 'users'))
+		{
+			$data['barangay'] = NULL;
+		}
+
+		return $this->db->insert('users', $data);
+	}
+
 	public function record_login($user)
 	{
 		if ( ! is_array($user) || empty($user['id']))
@@ -164,11 +533,12 @@ class Auth_model extends CI_Model {
 		}
 	}
 
-	public function register_resident($username, $name, $phone, $barangay, $password)
+	public function register_resident($username, $name, $phone, $email, $barangay, $password)
 	{
 		$username = strtolower(trim((string) $username));
 		$name = trim(preg_replace('/\s+/u', ' ', (string) $name));
 		$phone = $this->normalize_phone($phone);
+		$email = strtolower(trim((string) $email));
 		$barangay = trim((string) $barangay);
 		$this->load->model('Hazard_model');
 		$barangays = $this->Hazard_model->barangays();
@@ -177,9 +547,17 @@ class Auth_model extends CI_Model {
 		{
 			return array('ok' => FALSE, 'error' => 'Select your barangay from the list.', 'field' => 'signup-barangay');
 		}
-		if (mb_strlen($name, 'UTF-8') < 2 || mb_strlen($name, 'UTF-8') > 120)
+		if ( ! $this->is_valid_resident_name($name))
 		{
-			return array('ok' => FALSE, 'error' => 'Enter your full name using 2 to 120 characters.', 'field' => 'signup-name');
+			return array('ok' => FALSE, 'error' => 'Use 2–120 characters with at least one letter; spaces, apostrophes, periods, and hyphens are allowed.', 'field' => 'signup-name');
+		}
+		if ( ! $this->is_valid_username($username))
+		{
+			return array('ok' => FALSE, 'error' => 'Username must be 3–32 characters using letters, numbers, or underscore.', 'field' => 'signup-username');
+		}
+		if ( ! $this->is_valid_resident_password($password))
+		{
+			return array('ok' => FALSE, 'error' => 'Password must be at least 8 characters.', 'field' => 'signup-password');
 		}
 		if ($this->find_by_username($username))
 		{
@@ -197,12 +575,22 @@ class Auth_model extends CI_Model {
 		{
 			return array('ok' => FALSE, 'error' => 'Enter a valid Philippine mobile number (09XXXXXXXXX).', 'field' => 'signup-phone');
 		}
+		if ( ! $this->is_valid_resident_email($email))
+		{
+			return array('ok' => FALSE, 'error' => 'Enter a valid email address.', 'field' => 'signup-email');
+		}
+		if ($this->find_by_email($email))
+		{
+			return array('ok' => FALSE, 'error' => 'That email address is already associated with a resident account.', 'field' => 'signup-email');
+		}
 
 		$ok = $this->db->insert('users', array(
 			'record_uid'    => $this->Sync_model->new_uid(),
 			'username'      => $username,
 			'name'          => $name,
 			'phone'         => $phone,
+			'email'         => $email,
+			'email_verified_at' => NULL,
 			'barangay'      => $barangay,
 			'role'          => 'user',
 			'password_hash' => password_hash($password, PASSWORD_DEFAULT),
@@ -219,10 +607,13 @@ class Auth_model extends CI_Model {
 			{
 				return array('ok' => FALSE, 'error' => 'That username is already taken.', 'field' => 'signup-username');
 			}
+			if ($this->find_by_email($email))
+			{
+				return array('ok' => FALSE, 'error' => 'That email address is already associated with a resident account.', 'field' => 'signup-email');
+			}
 			return array('ok' => FALSE, 'error' => 'Could not create your account. Please try again.');
 		}
 
-		$this->Sync_model->try_copy_now(FALSE);
 		$user = $this->find_by_username($username);
 		if ($user)
 		{
@@ -230,6 +621,308 @@ class Auth_model extends CI_Model {
 		}
 
 		return array('ok' => TRUE, 'user' => $user);
+	}
+
+	public function pending_resident_by_id($user_id)
+	{
+		$user = $this->db
+			->select('id, record_uid, username, name, phone, email, barangay, role, email_verified_at')
+			->where('id', (int) $user_id)
+			->where('role', 'user')
+			->limit(1)
+			->get('users')
+			->row_array();
+
+		return $user ? $user : NULL;
+	}
+
+	public function save_unverified_resident_email($user_id, $email)
+	{
+		$user_id = (int) $user_id;
+		$email = strtolower(trim((string) $email));
+		if ($user_id < 1 || ! $this->is_valid_resident_email($email))
+		{
+			return array('ok' => FALSE, 'error' => 'Enter a valid email address.');
+		}
+		if ($this->find_by_email($email, $user_id))
+		{
+			return array('ok' => FALSE, 'error' => 'That email address is already associated with a resident account.');
+		}
+
+		$update = array('email' => $email);
+		$this->mark_user_pending($update);
+		$ok = $this->db
+			->where('id', $user_id)
+			->where('role', 'user')
+			->where('email_verified_at IS NULL', NULL, FALSE)
+			->update('users', $update);
+		if ( ! $ok)
+		{
+			return array('ok' => FALSE, 'error' => 'Could not save your email address. Please try again.');
+		}
+
+		return array('ok' => TRUE);
+	}
+
+	public function issue_resident_email_code($user_id)
+	{
+		$user = $this->pending_resident_by_id($user_id);
+		if ( ! $user || ! empty($user['email_verified_at']))
+		{
+			return array('ok' => FALSE, 'error' => 'This account does not need email verification.');
+		}
+		if (empty($user['email']))
+		{
+			return array('ok' => FALSE, 'error' => 'Add an email address before requesting verification.');
+		}
+
+		$now = time();
+		$query = $this->db
+			->where('user_id', (int) $user_id)
+			->limit(1)
+			->get('resident_email_verifications');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not read the resident email-verification state.');
+		}
+		$row = $query->row_array();
+
+		if ($row && $now - (int) $row['last_sent_at'] < 60)
+		{
+			return array(
+				'ok' => FALSE,
+				'retry_after' => max(1, 60 - ($now - (int) $row['last_sent_at'])),
+				'error' => 'Please wait before requesting another verification email.',
+			);
+		}
+		$within_window = $row && ($now - (int) $row['window_started_at']) < 3600;
+		$send_count = $within_window ? (int) $row['send_count'] : 0;
+		if ($send_count >= 5)
+		{
+			return array(
+				'ok' => FALSE,
+				'retry_after' => max(1, 3600 - ($now - (int) $row['window_started_at'])),
+				'error' => 'Too many verification emails were requested. Please try again later.',
+			);
+		}
+
+		$code = sprintf('%06d', random_int(0, 999999));
+		$window_started_at = $within_window ? (int) $row['window_started_at'] : $now;
+		$data = array(
+			'token_hash' => $this->resident_email_code_hash($user_id, $code),
+			'expires_at' => $now + 600,
+			'last_sent_at' => $now,
+			'window_started_at' => $window_started_at,
+			'send_count' => $send_count + 1,
+			'attempt_count' => 0,
+		);
+		if ($row)
+		{
+			$ok = $this->db->where('user_id', (int) $user_id)->update('resident_email_verifications', $data);
+		}
+		else
+		{
+			$ok = $this->db->insert(
+				'resident_email_verifications',
+				array('user_id' => (int) $user_id) + $data
+			);
+		}
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not save the resident email-verification code.');
+		}
+
+		return array('ok' => TRUE, 'code' => $code, 'email' => $user['email']);
+	}
+
+	public function verify_resident_email_code($user_id, $code)
+	{
+		$user_id = (int) $user_id;
+		$code = trim((string) $code);
+		if ($user_id < 1 || ! preg_match('/^\d{6}$/', $code))
+		{
+			return 'invalid_code';
+		}
+
+		$user = $this->pending_resident_by_id($user_id);
+		if ( ! $user)
+		{
+			return 'invalid_code';
+		}
+		if ( ! empty($user['email_verified_at']))
+		{
+			return 'already_verified';
+		}
+
+		$query = $this->db
+			->where('user_id', $user_id)
+			->limit(1)
+			->get('resident_email_verifications');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not read the resident email-verification code.');
+		}
+		$verification = $query->row_array();
+		if ( ! $verification)
+		{
+			return 'invalid_code';
+		}
+		if ((int) $verification['expires_at'] < time())
+		{
+			$deleted = $this->db
+				->where('user_id', $user_id)
+				->where('token_hash', $verification['token_hash'])
+				->delete('resident_email_verifications');
+			if ( ! $deleted)
+			{
+				$this->security_storage_error('Could not remove the expired resident email-verification code.');
+			}
+			return 'expired';
+		}
+		if ((int) $verification['attempt_count'] >= 5)
+		{
+			return 'too_many_attempts';
+		}
+
+		$code_hash = $this->resident_email_code_hash($user_id, $code);
+		if ( ! hash_equals((string) $verification['token_hash'], $code_hash))
+		{
+			$updated = $this->db
+				->set('attempt_count', 'attempt_count + 1', FALSE)
+				->where('user_id', $user_id)
+				->where('token_hash', $verification['token_hash'])
+				->where('attempt_count <', 5)
+				->update('resident_email_verifications');
+			if ( ! $updated)
+			{
+				$this->security_storage_error('Could not record an incorrect resident email-verification code.');
+			}
+			if ($this->db->affected_rows() !== 1)
+			{
+				return 'invalid_code';
+			}
+
+			return (int) $verification['attempt_count'] + 1 >= 5 ? 'too_many_attempts' : 'invalid_code';
+		}
+
+		$update = array('email_verified_at' => date('Y-m-d H:i:s'));
+		$this->mark_user_pending($update);
+		$ok = $this->db
+			->where('id', $user_id)
+			->where('role', 'user')
+			->where('email_verified_at IS NULL', NULL, FALSE)
+			->update('users', $update);
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not mark the resident email as verified.');
+		}
+		if ($this->db->affected_rows() !== 1)
+		{
+			$user = $this->pending_resident_by_id($user_id);
+			$this->db
+				->where('user_id', $user_id)
+				->where('token_hash', $verification['token_hash'])
+				->delete('resident_email_verifications');
+			return $user && ! empty($user['email_verified_at']) ? 'already_verified' : 'invalid_code';
+		}
+
+		$deleted = $this->db
+			->where('user_id', $user_id)
+			->where('token_hash', $verification['token_hash'])
+			->delete('resident_email_verifications');
+		if ( ! $deleted)
+		{
+			$this->security_storage_error('Could not consume the resident email-verification code.');
+		}
+
+		$this->Sync_model->try_copy_now(FALSE);
+		return 'verified';
+	}
+
+	public function resident_email_verification_status($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
+		{
+			return 'invalid';
+		}
+
+		$query = $this->db
+			->where('token_hash', hash('sha256', $token))
+			->limit(1)
+			->get('resident_email_verifications');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not read the resident email-verification token.');
+		}
+		$row = $query->row_array();
+		if ( ! $row)
+		{
+			return 'invalid';
+		}
+
+		return (int) $row['expires_at'] < time() ? 'expired' : 'ready';
+	}
+
+	public function verify_resident_email($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
+		{
+			return 'invalid';
+		}
+
+		$token_hash = hash('sha256', $token);
+		$query = $this->db
+			->where('token_hash', $token_hash)
+			->limit(1)
+			->get('resident_email_verifications');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not read the resident email-verification token.');
+		}
+		$verification = $query->row_array();
+		if ( ! $verification)
+		{
+			return 'invalid';
+		}
+		if ((int) $verification['expires_at'] < time())
+		{
+			$deleted = $this->db->where('user_id', (int) $verification['user_id'])->delete('resident_email_verifications');
+			if ( ! $deleted)
+			{
+				$this->security_storage_error('Could not remove the expired resident email-verification token.');
+			}
+			return 'expired';
+		}
+
+		$update = array('email_verified_at' => date('Y-m-d H:i:s'));
+		$this->mark_user_pending($update);
+		$ok = $this->db
+			->where('id', (int) $verification['user_id'])
+			->where('role', 'user')
+			->where('email_verified_at IS NULL', NULL, FALSE)
+			->update('users', $update);
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not mark the resident email as verified.');
+		}
+
+		if ($this->db->affected_rows() !== 1)
+		{
+			$user = $this->pending_resident_by_id($verification['user_id']);
+			$this->db->where('user_id', (int) $verification['user_id'])->delete('resident_email_verifications');
+			return $user && ! empty($user['email_verified_at']) ? 'already_verified' : 'invalid';
+		}
+
+		$deleted = $this->db
+			->where('user_id', (int) $verification['user_id'])
+			->delete('resident_email_verifications');
+		if ( ! $deleted)
+		{
+			$this->security_storage_error('Could not consume the resident email-verification token.');
+		}
+
+		$this->Sync_model->try_copy_now(FALSE);
+		return 'verified';
 	}
 
 	public function public_user($user)
@@ -296,6 +989,53 @@ class Auth_model extends CI_Model {
 		return array('ok' => TRUE);
 	}
 
+	public function resident_profile_image($user_id)
+	{
+		$user = $this->db
+			->select('profile_image')
+			->where('id', (int) $user_id)
+			->where('role', 'user')
+			->limit(1)
+			->get('users')
+			->row_array();
+
+		return $user && isset($user['profile_image']) ? $user['profile_image'] : NULL;
+	}
+
+	public function resident_profile_avatars()
+	{
+		return array(
+			'avatar_mosaic' => array('label' => 'Mosaic', 'file' => 'resident-avatar-mosaic.svg'),
+			'avatar_sunrise' => array('label' => 'Sunrise', 'file' => 'resident-avatar-sunrise.svg'),
+			'avatar_river' => array('label' => 'River', 'file' => 'resident-avatar-river.svg'),
+			'avatar_forest' => array('label' => 'Forest', 'file' => 'resident-avatar-forest.svg'),
+			'avatar_orchid' => array('label' => 'Orchid', 'file' => 'resident-avatar-orchid.svg'),
+			'avatar_aurora' => array('label' => 'Aurora', 'file' => 'resident-avatar-aurora.svg'),
+		);
+	}
+
+	public function save_resident_profile_avatar($user_id, $avatar)
+	{
+		$avatars = $this->resident_profile_avatars();
+		if ((int) $user_id < 1 || ! is_string($avatar) || ! isset($avatars[$avatar]))
+		{
+			return array('ok' => FALSE, 'error' => 'Choose one of the available profile avatars.');
+		}
+
+		$ok = $this->db
+			->where('id', (int) $user_id)
+			->where('role', 'user')
+			->update('users', array('profile_image' => $avatar));
+		if ( ! $ok)
+		{
+			$error = $this->db->error();
+			log_message('error', 'Could not save resident profile avatar: ' . (isset($error['message']) ? $error['message'] : 'database update failed'));
+			return array('ok' => FALSE, 'error' => 'Could not save your profile avatar. Please try again.');
+		}
+
+		return array('ok' => TRUE);
+	}
+
 	public function is_valid_barangay($barangay)
 	{
 		$this->load->model('Hazard_model');
@@ -346,6 +1086,17 @@ class Auth_model extends CI_Model {
 		}
 	}
 
+	protected function resident_email_code_hash($user_id, $code)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		if (strlen($key) < 32)
+		{
+			$this->security_storage_error('The application encryption key is not configured strongly enough for resident verification codes.');
+		}
+
+		return hash_hmac('sha256', 'resident-email-code|' . (int) $user_id . '|' . $code, $key);
+	}
+
 	protected function ensure_seed()
 	{
 		if ( ! $this->db->table_exists('users'))
@@ -386,5 +1137,125 @@ class Auth_model extends CI_Model {
 				'sync_status'   => 'pending',
 			));
 		}
+	}
+
+	protected function ensure_security_schema()
+	{
+		if ($this->db->table_exists('users'))
+		{
+			$user_columns = array(
+				'profile_image' => 'VARCHAR(64) NULL AFTER `name`',
+				'mfa_secret' => 'TEXT NULL',
+				'mfa_last_counter' => 'BIGINT NOT NULL DEFAULT 0',
+				'admin_password_changed_at' => 'DATETIME NULL',
+				'admin_auth_version' => 'INTEGER NOT NULL DEFAULT 0',
+			);
+			foreach ($user_columns as $column => $definition)
+			{
+				if ( ! $this->db->field_exists($column, 'users'))
+				{
+					$ok = $this->db->query('ALTER TABLE `users` ADD COLUMN `' . $column . '` ' . $definition);
+					if ( ! $ok && ! $this->db->field_exists($column, 'users'))
+					{
+						log_message('error', 'Could not add the ' . $column . ' security field to the users table.');
+						show_error('The authentication security schema could not be updated.', 500);
+					}
+				}
+			}
+		}
+
+		if ( ! $this->db->table_exists('auth_login_throttles'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_login_throttles` (
+				`throttle_key` VARCHAR(64) NOT NULL PRIMARY KEY,
+				`attempt_count` INTEGER NOT NULL,
+				`window_started_at` INTEGER NOT NULL,
+				`blocked_until` INTEGER NOT NULL
+			)");
+			if ( ! $ok && ! $this->db->table_exists('auth_login_throttles'))
+			{
+				log_message('error', 'Could not create the administrator login throttle table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('admin_trusted_devices'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `admin_trusted_devices` (
+				`token_hash` CHAR(64) NOT NULL PRIMARY KEY,
+				`user_id` INT UNSIGNED NOT NULL,
+				`auth_version` INTEGER NOT NULL,
+				`expires_at` INTEGER UNSIGNED NOT NULL,
+				KEY `idx_admin_trusted_user` (`user_id`, `expires_at`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('admin_trusted_devices'))
+			{
+				log_message('error', 'Could not create the administrator trusted-device table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('resident_email_verifications'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `resident_email_verifications` (
+				`user_id` INT UNSIGNED NOT NULL PRIMARY KEY,
+				`token_hash` CHAR(64) NOT NULL UNIQUE,
+				`expires_at` INTEGER UNSIGNED NOT NULL,
+				`last_sent_at` INTEGER UNSIGNED NOT NULL,
+				`window_started_at` INTEGER UNSIGNED NOT NULL,
+				`send_count` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+				`attempt_count` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				KEY `idx_resident_email_verification_expiry` (`expires_at`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('resident_email_verifications'))
+			{
+				log_message('error', 'Could not create the resident email-verification table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+		elseif ( ! $this->db->field_exists('attempt_count', 'resident_email_verifications'))
+		{
+			$ok = $this->db->query("ALTER TABLE `resident_email_verifications` ADD COLUMN `attempt_count` TINYINT UNSIGNED NOT NULL DEFAULT 0");
+			if ( ! $ok && ! $this->db->field_exists('attempt_count', 'resident_email_verifications'))
+			{
+				log_message('error', 'Could not add the verification attempt counter to the resident email-verification table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+	}
+
+	protected function admin_login_throttle_keys($username, $ip_address)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		$username = strtolower(trim(substr((string) $username, 0, 128)));
+		$ip_address = trim((string) $ip_address);
+		if (filter_var($ip_address, FILTER_VALIDATE_IP) === FALSE)
+		{
+			$ip_address = 'unknown';
+		}
+
+		return array(
+			hash_hmac('sha256', 'account|' . $username . '|' . $ip_address, $key),
+			hash_hmac('sha256', 'ip|' . $ip_address, $key),
+		);
+	}
+
+	protected function admin_password_failure_key($username, $ip_address)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		$username = strtolower(trim(substr((string) $username, 0, 128)));
+		$ip_address = trim((string) $ip_address);
+		if (filter_var($ip_address, FILTER_VALIDATE_IP) === FALSE)
+		{
+			$ip_address = 'unknown';
+		}
+
+		return hash_hmac('sha256', 'password|' . $username . '|' . $ip_address, $key);
+	}
+
+	protected function security_storage_error($detail)
+	{
+		log_message('error', $detail);
+		show_error('The authentication security service is temporarily unavailable.', 500);
 	}
 }

@@ -4,6 +4,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 #[\AllowDynamicProperties]
 class Notification_model extends CI_Model {
 
+	protected $resident_push_preference = NULL;
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -65,6 +67,10 @@ class Notification_model extends CI_Model {
 			return FALSE;
 		}
 		$audience = ($audience === 'admin') ? 'admin' : 'user';
+		if ($audience === 'user' && $send_push)
+		{
+			$send_push = $this->resident_push_enabled();
+		}
 		$title = trim((string) $title);
 		$body = trim((string) $body);
 		if ($title === '' || $body === '')
@@ -458,6 +464,11 @@ class Notification_model extends CI_Model {
 
 	protected function push_existing_notification($audience, $type, $ref_id, $recipient_user_id)
 	{
+		if ($audience === 'user' && ! $this->resident_push_enabled())
+		{
+			return FALSE;
+		}
+
 		$this->db->where('audience', $audience)
 			->where('type', $type)
 			->where('ref_id', (int) $ref_id);
@@ -495,20 +506,52 @@ class Notification_model extends CI_Model {
 		}
 	}
 
-	public function on_flood_alert($level, $title, $alert_id)
+	protected function resident_push_enabled()
+	{
+		if ($this->resident_push_preference !== NULL)
+		{
+			return $this->resident_push_preference;
+		}
+
+		$file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'admin_settings.json';
+		if ( ! is_file($file))
+		{
+			$this->resident_push_preference = TRUE;
+			return $this->resident_push_preference;
+		}
+
+		$json = @file_get_contents($file);
+		$settings = ($json !== FALSE) ? json_decode($json, TRUE) : NULL;
+		if ( ! is_array($settings))
+		{
+			log_message('error', 'Could not read resident push preference from admin settings; using the enabled default.');
+			$this->resident_push_preference = TRUE;
+			return $this->resident_push_preference;
+		}
+
+		$this->resident_push_preference = array_key_exists('notify_residents_push', $settings)
+			? ! empty($settings['notify_residents_push'])
+			: TRUE;
+		return $this->resident_push_preference;
+	}
+
+	public function on_flood_alert($level, $title, $alert_id, $notify_admin = TRUE)
 	{
 		if ( ! in_array($level, array('yellow', 'red'), TRUE))
 		{
 			return;
 		}
 		$label = ($level === 'red') ? 'Critical flood alert' : 'Flood advisory';
-		$this->notify_admins(
-			'admin_flood_alert',
-			$label . ' generated',
-			(string) $title,
-			site_url('admin/alerts'),
-			(int) $alert_id
-		);
+		if ($notify_admin)
+		{
+			$this->notify_admins(
+				'admin_flood_alert',
+				$label . ' generated',
+				(string) $title,
+				site_url('admin/alerts'),
+				(int) $alert_id
+			);
+		}
 		$this->notify_all_users(
 			'flood_alert',
 			$label,

@@ -1,43 +1,130 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $s = $settings;
+$yellow_cm = rtrim(rtrim(number_format((float) $s['monitor_threshold_yellow_m'] * 100, 2, '.', ''), '0'), '.');
+$red_cm = rtrim(rtrim(number_format((float) $s['monitor_threshold_red_m'] * 100, 2, '.', ''), '0'), '.');
+$push_delivery_status = ! empty($push_delivery_configured)
+	? 'Server delivery is configured.'
+	: 'Server delivery is not configured.';
 ?>
 <form method="post" action="<?php echo site_url('admin/settings'); ?>" class="admin-settings-grid admin-settings-page">
+	<?php echo csrf_field(); ?>
 	<section class="glass-card admin-settings-card admin-settings-card--thresholds">
 		<header class="admin-settings-card__head">
-			<p class="admin-kicker">Alert levels</p>
-			<h2>Flood warning thresholds</h2>
+			<span class="admin-settings-card__icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M3 14c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2M3 18c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2" /><path d="M12 3 8 9h8l-4-6Z" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">ALERT LEVELS</p>
+				<h2>Flood warning thresholds</h2>
+			</div>
 		</header>
-		<p class="admin-muted">Warning levels are derived from these water-level values only.</p>
-		<p class="admin-muted">Default ranges: Green 0–9.99 cm, Yellow 10–19.99 cm, Red 20 cm and above.</p>
-		<label>Yellow advisory (m) <input type="number" step="0.01" min="0" name="monitor_threshold_yellow_m" value="<?php echo html_escape($s['monitor_threshold_yellow_m']); ?>" required></label>
-		<label>Red critical (m) <input type="number" step="0.01" min="0" name="monitor_threshold_red_m" value="<?php echo html_escape($s['monitor_threshold_red_m']); ?>" required></label>
+		<p class="admin-settings-card__intro">Warning levels are based on water level only. Ranges below reflect the currently configured values.</p>
+		<div class="admin-settings-threshold-ranges" aria-label="Current warning ranges">
+			<div class="admin-settings-threshold-range admin-settings-threshold-range--green">
+				<strong>Green</strong>
+				<span>Below <?php echo html_escape($yellow_cm); ?> cm</span>
+			</div>
+			<div class="admin-settings-threshold-range admin-settings-threshold-range--yellow">
+				<strong>Yellow</strong>
+				<span><?php echo html_escape($yellow_cm); ?> to below <?php echo html_escape($red_cm); ?> cm</span>
+			</div>
+			<div class="admin-settings-threshold-range admin-settings-threshold-range--red">
+				<strong>Red</strong>
+				<span><?php echo html_escape($red_cm); ?> cm and above</span>
+			</div>
+		</div>
+		<div class="admin-settings-fields">
+			<label class="admin-settings-field" for="settingsYellowThreshold">
+				<span>Yellow advisory threshold</span>
+				<span class="admin-settings-input-wrap">
+					<input id="settingsYellowThreshold" type="number" step="0.01" min="0" name="monitor_threshold_yellow_m" value="<?php echo html_escape($s['monitor_threshold_yellow_m']); ?>" aria-describedby="settingsYellowHelp" required>
+					<span>m</span>
+				</span>
+				<small id="settingsYellowHelp">Readings at or above this value enter the yellow range.</small>
+			</label>
+			<label class="admin-settings-field" for="settingsRedThreshold">
+				<span>Red critical threshold</span>
+				<span class="admin-settings-input-wrap">
+					<input id="settingsRedThreshold" type="number" step="0.01" min="0" name="monitor_threshold_red_m" value="<?php echo html_escape($s['monitor_threshold_red_m']); ?>" aria-describedby="settingsRedHelp" required>
+					<span>m</span>
+				</span>
+				<small id="settingsRedHelp">Readings at or above this value are classified as critical.</small>
+			</label>
+		</div>
 	</section>
 	<section class="glass-card admin-settings-card admin-settings-card--monitoring">
 		<header class="admin-settings-card__head">
-			<p class="admin-kicker">Sensor setup</p>
-			<h2>Monitoring configuration</h2>
+			<span class="admin-settings-card__icon admin-settings-card__icon--sensor" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M12 4v10M8.5 14a3.5 3.5 0 1 0 7 0" /><path d="M5 9a10 10 0 0 0 14 0M3 6a13 13 0 0 0 18 0M8 21h8" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">SENSOR SETUP</p>
+				<h2>Monitoring configuration</h2>
+			</div>
 		</header>
-		<label>Sensor height (cm) <input type="number" min="1" name="monitor_sensor_height_cm" value="<?php echo (int) $s['monitor_sensor_height_cm']; ?>" required></label>
-		<label>Offline after (seconds) <input type="number" min="30" name="monitor_offline_after" value="<?php echo (int) $s['monitor_offline_after']; ?>" required></label>
+		<p class="admin-settings-card__intro">Configure the sensor's measurement reference and how quickly missing data is treated as offline.</p>
+		<div class="admin-settings-fields">
+			<label class="admin-settings-field" for="settingsSensorHeight">
+				<span>Sensor height</span>
+				<span class="admin-settings-input-wrap">
+					<input id="settingsSensorHeight" type="number" min="1" name="monitor_sensor_height_cm" value="<?php echo (int) $s['monitor_sensor_height_cm']; ?>" aria-describedby="settingsSensorHeightHelp" required>
+					<span>cm</span>
+				</span>
+				<small id="settingsSensorHeightHelp">Distance from the sensor to its measurement reference.</small>
+			</label>
+			<label class="admin-settings-field" for="settingsOfflineAfter">
+				<span>Mark sensor offline after</span>
+				<span class="admin-settings-input-wrap">
+					<input id="settingsOfflineAfter" type="number" min="30" name="monitor_offline_after" value="<?php echo (int) $s['monitor_offline_after']; ?>" aria-describedby="settingsOfflineHelp" required>
+					<span>sec</span>
+				</span>
+				<small id="settingsOfflineHelp">Offline status is shown after this period without a reading.</small>
+			</label>
+		</div>
 		<div class="admin-settings-endpoint">
-			<span>Device ingest endpoint</span>
+			<span class="admin-settings-endpoint__label">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 8 4 12l4 4M16 8l4 4-4 4M14 5l-4 14" /></svg>
+				Device ingest endpoint
+			</span>
 			<code><?php echo html_escape($ingest_url); ?></code>
 		</div>
 	</section>
 	<section class="glass-card admin-settings-card admin-settings-card--notifications">
 		<header class="admin-settings-card__head">
-			<p class="admin-kicker">Delivery preferences</p>
-			<h2>Notifications</h2>
+			<span class="admin-settings-card__icon admin-settings-card__icon--notifications" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7 2.5 7h-15S8.5 15 8.5 9" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">DELIVERY PREFERENCES</p>
+				<h2>Notifications</h2>
+			</div>
 		</header>
-		<label class="admin-check"><input type="checkbox" name="notify_residents_push" value="1"<?php echo ! empty($s['notify_residents_push']) ? ' checked' : ''; ?>> Resident push notifications</label>
-		<label class="admin-check"><input type="checkbox" name="notify_residents_email" value="1"<?php echo ! empty($s['notify_residents_email']) ? ' checked' : ''; ?>> Resident email (when configured)</label>
-		<label class="admin-check"><input type="checkbox" name="notify_admin_on_red" value="1"<?php echo ! empty($s['notify_admin_on_red']) ? ' checked' : ''; ?>> Alert admins on critical threshold</label>
-		<label class="admin-check"><input type="checkbox" name="notify_admin_on_offline" value="1"<?php echo ! empty($s['notify_admin_on_offline']) ? ' checked' : ''; ?>> Alert admins when sensor offline</label>
+		<label class="admin-check">
+			<input type="checkbox" name="notify_residents_push" value="1"<?php echo ! empty($s['notify_residents_push']) ? ' checked' : ''; ?>>
+			<span>Resident push notifications<small>Browser push requires residents to opt in. <?php echo html_escape($push_delivery_status); ?> In-portal notices remain available.</small></span>
+		</label>
+		<label class="admin-check admin-check--unavailable" aria-describedby="settingsEmailHelp">
+			<input type="checkbox" disabled aria-label="Resident email notifications unavailable">
+			<span>Resident email notifications<small id="settingsEmailHelp">Unavailable: outbound email is not configured for this installation.</small></span>
+		</label>
+		<label class="admin-check">
+			<input type="checkbox" name="notify_admin_on_red" value="1"<?php echo ! empty($s['notify_admin_on_red']) ? ' checked' : ''; ?>>
+			<span>Alert admins on critical threshold<small>Admin alerts are sent when a red-level record is created.</small></span>
+		</label>
+		<label class="admin-check">
+			<input type="checkbox" name="notify_admin_on_offline" value="1"<?php echo ! empty($s['notify_admin_on_offline']) ? ' checked' : ''; ?>>
+			<span>Alert admins when sensor offline<small>Admin alerts are sent when the station passes its offline interval.</small></span>
+		</label>
 	</section>
 	<section class="glass-card admin-settings-card admin-settings-card--account">
 		<header class="admin-settings-card__head">
-			<p class="admin-kicker">Access</p>
-			<h2>Admin account</h2>
+			<span class="admin-settings-card__icon admin-settings-card__icon--account" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0M18 4l1.5 1.5L22 3" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">ACCESS</p>
+				<h2>Admin account</h2>
+			</div>
 		</header>
 		<dl class="dash-dl">
 			<div><dt>Signed in as</dt><dd><?php echo html_escape($auth_name); ?> (<?php echo html_escape($auth_user); ?>)</dd></div>
@@ -46,8 +133,13 @@ $s = $settings;
 	</section>
 	<section class="glass-card admin-settings-card admin-settings-card--storage">
 		<header class="admin-settings-card__head">
-			<p class="admin-kicker">Data pipeline</p>
-			<h2>Hybrid storage</h2>
+			<span class="admin-settings-card__icon admin-settings-card__icon--storage" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M7 18.5h11a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.8 4.8 0 0 0 1 9.5Z" /><path d="M9 14h6m-2-2 2 2-2 2" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">DATA PIPELINE</p>
+				<h2>Hybrid storage</h2>
+			</div>
 		</header>
 		<dl class="dash-dl">
 			<div><dt>Local database</dt><dd>MDRRMO_DULAG</dd></div>
@@ -59,7 +151,10 @@ $s = $settings;
 		</dl>
 	</section>
 	<div class="admin-settings-actions">
-		<p>Changes apply to monitoring and alert notifications after saving.</p>
-		<button class="btn btn--primary" type="submit">Save settings</button>
+		<p>Changes take effect after you save these settings.</p>
+		<button class="btn btn--primary" type="submit">
+			<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h12l3 3v13H4V4h1Z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg>
+			<span>Save settings</span>
+		</button>
 	</div>
 </form>

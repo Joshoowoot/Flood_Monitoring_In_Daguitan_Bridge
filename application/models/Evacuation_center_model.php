@@ -37,6 +37,25 @@ class Evacuation_center_model extends CI_Model {
 	public function save($input, $id = 0)
 	{
 		$centers = $this->all();
+		$existing = NULL;
+		foreach ($centers as $center)
+		{
+			if ((int) $center['id'] === (int) $id)
+			{
+				$existing = $center;
+				break;
+			}
+		}
+		$image = isset($input['image']) && is_string($input['image'])
+			&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $input['image'])
+			? $input['image']
+			: '';
+		if ($image === '' && $existing && isset($existing['image'])
+			&& is_string($existing['image'])
+			&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $existing['image']))
+		{
+			$image = $existing['image'];
+		}
 		$record = array(
 			'id'       => (int) $id,
 			'name'     => trim((string) (isset($input['name']) ? $input['name'] : '')),
@@ -47,6 +66,7 @@ class Evacuation_center_model extends CI_Model {
 			'capacity' => trim((string) (isset($input['capacity']) ? $input['capacity'] : 'Confirm with MDRRMO')),
 			'phone'    => trim((string) (isset($input['phone']) ? $input['phone'] : '053 325 0000')),
 			'active'   => ! isset($input['active']) || ! empty($input['active']),
+			'image'    => $image,
 		);
 		if ($record['id'] < 1)
 		{

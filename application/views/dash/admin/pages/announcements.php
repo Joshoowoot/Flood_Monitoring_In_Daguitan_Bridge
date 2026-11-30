@@ -19,10 +19,11 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 			</div>
 		</div>
 		<form method="post" action="<?php echo site_url('admin/announcements'); ?>" class="admin-form" enctype="multipart/form-data">
+			<?php echo csrf_field(); ?>
 			<input type="hidden" name="id" value="<?php echo $edit ? (int) $edit['id'] : 0; ?>">
 			<div class="admin-announcement-field admin-announcement-field--title">
 				<label for="announcementTitle">Title</label>
-				<input id="announcementTitle" type="text" name="title" required maxlength="160" value="<?php echo $edit ? html_escape($edit['title']) : ''; ?>" placeholder="e.g. Flood advisory for coastal communities">
+				<input id="announcementTitle" type="text" name="title" required maxlength="160" value="<?php echo $edit ? html_escape($edit['title']) : ''; ?>" placeholder="e.g. Flood advisory for Dulag">
 				<p class="admin-announcement-help">Use a short, specific heading residents can understand at a glance.</p>
 			</div>
 			<div class="admin-announcement-field admin-announcement-field--message">
@@ -59,7 +60,7 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 				<div class="admin-announcement-field">
 					<label for="announcementTarget">Audience</label>
 					<select id="announcementTarget" name="barangay">
-						<option value=""<?php echo ($edit && empty($edit['barangay'])) ? ' selected' : ''; ?>>Municipality-wide · all residents</option>
+						<option value=""<?php echo ($edit && empty($edit['barangay'])) ? ' selected' : ''; ?>>All residents</option>
 						<?php foreach ($barangays as $key => $label): ?>
 							<option value="<?php echo html_escape($key); ?>"<?php echo ($edit && isset($edit['barangay']) && $edit['barangay'] === $key) ? ' selected' : ''; ?>><?php echo html_escape($label); ?></option>
 						<?php endforeach; ?>
@@ -110,6 +111,11 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 						<?php
 						$level = isset($ann['level']) ? strtolower((string) $ann['level']) : 'info';
 						if ( ! isset($level_labels[$level])) $level = 'info';
+						$audience_label = empty($ann['barangay'])
+							? 'Municipality-wide audience'
+							: 'Barangay ' . (isset($barangays[$ann['barangay']]) ? $barangays[$ann['barangay']] : $ann['barangay']);
+						$updated_at_value = isset($ann['updated_at']) ? (string) $ann['updated_at'] : '';
+						$updated_at_timestamp = $updated_at_value !== '' ? strtotime($updated_at_value) : FALSE;
 						?>
 						<div class="admin-announce-main">
 							<div class="admin-announce-badges">
@@ -130,14 +136,21 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 								</div>
 							<?php endif; ?>
 							<div class="admin-announcement-meta">
-								<span><?php echo empty($ann['barangay']) ? 'Municipality-wide audience' : 'Barangay ' . html_escape($ann['barangay']); ?></span>
-								<span>Updated <?php echo html_escape($ann['updated_at']); ?></span>
+								<span><?php echo html_escape($audience_label); ?></span>
+								<span>Updated
+									<?php if ($updated_at_timestamp !== FALSE): ?>
+										<time datetime="<?php echo html_escape(date(DATE_ATOM, $updated_at_timestamp)); ?>"><?php echo html_escape(date('M j, Y · g:i A', $updated_at_timestamp)); ?></time>
+									<?php else: ?>
+										<?php echo $updated_at_value !== '' ? html_escape($updated_at_value) : 'Not recorded'; ?>
+									<?php endif; ?>
+								</span>
 							</div>
 						</div>
 						<div class="admin-announce-actions">
 							<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/announcements?edit=' . (int) $ann['id']); ?>">Edit</a>
 							<?php if ( ! $ann['is_published']): ?>
 								<form method="post" action="<?php echo site_url('admin/announcements'); ?>">
+									<?php echo csrf_field(); ?>
 									<input type="hidden" name="action" value="publish">
 									<input type="hidden" name="id" value="<?php echo (int) $ann['id']; ?>">
 									<label class="admin-check"><input type="checkbox" name="send_push" value="1"> Notify subscribed devices</label>
@@ -145,12 +158,14 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 								</form>
 							<?php else: ?>
 								<form method="post" action="<?php echo site_url('admin/announcements'); ?>">
+									<?php echo csrf_field(); ?>
 									<input type="hidden" name="action" value="unpublish">
 									<input type="hidden" name="id" value="<?php echo (int) $ann['id']; ?>">
 									<button class="btn btn--ghost btn--compact" type="submit">Unpublish</button>
 								</form>
 							<?php endif; ?>
 							<form method="post" action="<?php echo site_url('admin/announcements'); ?>" onsubmit="return confirm('Delete this announcement?');">
+								<?php echo csrf_field(); ?>
 								<input type="hidden" name="action" value="delete">
 								<input type="hidden" name="id" value="<?php echo (int) $ann['id']; ?>">
 								<button class="btn btn--ghost btn--compact admin-announcement-delete" type="submit">Delete</button>
@@ -159,6 +174,14 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 					</li>
 				<?php endforeach; ?>
 			</ul>
+			<nav class="admin-announcement-pagination" id="adminAnnouncementPagination" aria-label="Announcement pages" hidden>
+				<p id="adminAnnouncementPageSummary" role="status" aria-live="polite"></p>
+				<div class="admin-announcement-pagination__controls">
+					<button class="btn btn--ghost btn--compact" type="button" id="adminAnnouncementPrevious" disabled>Previous</button>
+					<span>Page <strong id="adminAnnouncementCurrentPage">1</strong> of <strong id="adminAnnouncementPageCount">1</strong></span>
+					<button class="btn btn--ghost btn--compact" type="button" id="adminAnnouncementNext" disabled>Next</button>
+				</div>
+			</nav>
 			<p class="admin-announcements-search-empty admin-muted" id="adminAnnouncementSearchEmpty" role="status" hidden>No announcements match your search. Try another title or message.</p>
 		<?php endif; ?>
 	</section>
@@ -171,9 +194,19 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 	var search = document.getElementById('adminAnnouncementSearch');
 	var list = document.getElementById('adminAnnouncementList');
 	var empty = document.getElementById('adminAnnouncementSearchEmpty');
+	var pagination = document.getElementById('adminAnnouncementPagination');
+	var pageSummary = document.getElementById('adminAnnouncementPageSummary');
+	var currentPageLabel = document.getElementById('adminAnnouncementCurrentPage');
+	var pageCountLabel = document.getElementById('adminAnnouncementPageCount');
+	var previousButton = document.getElementById('adminAnnouncementPrevious');
+	var nextButton = document.getElementById('adminAnnouncementNext');
 	var imageInput = document.getElementById('announcementImages');
 	var imagePreview = document.getElementById('announcementImagePreview');
 	var imageCount = document.getElementById('announcementImageCount');
+	var pageSize = 10;
+	var currentPage = 1;
+	var searchTimer = null;
+	var items = list ? Array.prototype.slice.call(list.children) : [];
 	if (imageInput && imagePreview && imageCount) {
 		var previewUrls = [];
 		var existingCount = Number(imageInput.getAttribute('data-existing-count')) || 0;
@@ -199,42 +232,93 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 			});
 		});
 	}
-	if (!form || !search || !list || !empty) return;
+	if (!form || !search || !list || !empty || !pagination) return;
 
-	Array.prototype.forEach.call(list.querySelectorAll('.admin-announcement-body'), function (body) {
-		var toggle = body.nextElementSibling;
-		if (!toggle || !toggle.classList.contains('admin-announcement-toggle')) return;
+	function initializeAnnouncementToggle(item) {
+		var body = item.querySelector('.admin-announcement-body');
+		var toggle = body ? body.nextElementSibling : null;
+		if (!toggle || !toggle.classList.contains('admin-announcement-toggle') || toggle.getAttribute('data-toggle-ready') === 'true') return;
 		if (body.scrollHeight <= body.clientHeight + 1) {
 			toggle.hidden = true;
 			body.classList.remove('is-collapsed');
-			return;
+		} else {
+			toggle.addEventListener('click', function () {
+				var expanded = toggle.getAttribute('aria-expanded') === 'true';
+				toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+				body.classList.toggle('is-collapsed', expanded);
+				toggle.textContent = expanded ? 'See more' : 'See less';
+			});
 		}
-
-		toggle.addEventListener('click', function () {
-			var expanded = toggle.getAttribute('aria-expanded') === 'true';
-			toggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
-			body.classList.toggle('is-collapsed', expanded);
-			toggle.textContent = expanded ? 'See more' : 'See less';
-		});
-	});
+		toggle.setAttribute('data-toggle-ready', 'true');
+	}
 
 	function filterAnnouncements() {
 		var query = search.value.trim().toLocaleLowerCase();
-		var visibleCount = 0;
-		Array.prototype.forEach.call(list.children, function (item) {
-			var content = item.querySelector('div:first-child');
-			var matches = !query || (content && content.textContent.toLocaleLowerCase().indexOf(query) !== -1);
-			item.hidden = !matches;
-			if (matches) visibleCount += 1;
+		var matches = items.filter(function (item) {
+			var content = item.querySelector('.admin-announce-main');
+			return !query || (content && content.textContent.toLocaleLowerCase().indexOf(query) !== -1);
 		});
-		empty.hidden = visibleCount !== 0;
+		var pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+		currentPage = Math.min(currentPage, pageCount);
+		var firstIndex = (currentPage - 1) * pageSize;
+		var lastIndex = Math.min(firstIndex + pageSize, matches.length);
+
+		items.forEach(function (item) { item.hidden = true; });
+		matches.slice(firstIndex, lastIndex).forEach(function (item) {
+			item.hidden = false;
+			initializeAnnouncementToggle(item);
+		});
+		empty.hidden = matches.length !== 0;
+		pagination.hidden = pageCount <= 1;
+		pageSummary.textContent = matches.length
+			? 'Showing ' + (firstIndex + 1).toLocaleString() + '–' + lastIndex.toLocaleString() + ' of ' + matches.length.toLocaleString() + ' announcements'
+			: '';
+		currentPageLabel.textContent = currentPage.toLocaleString();
+		pageCountLabel.textContent = pageCount.toLocaleString();
+		previousButton.disabled = currentPage <= 1;
+		nextButton.disabled = currentPage >= pageCount;
 	}
 
 	form.addEventListener('submit', function (event) {
 		event.preventDefault();
+		if (searchTimer !== null) {
+			clearTimeout(searchTimer);
+			searchTimer = null;
+		}
+		currentPage = 1;
 		filterAnnouncements();
 	});
-	search.addEventListener('input', filterAnnouncements);
+	search.addEventListener('input', function () {
+		currentPage = 1;
+		if (searchTimer !== null) clearTimeout(searchTimer);
+		searchTimer = setTimeout(function () {
+			searchTimer = null;
+			filterAnnouncements();
+		}, 120);
+	});
+	previousButton.addEventListener('click', function () {
+		if (searchTimer !== null) {
+			clearTimeout(searchTimer);
+			searchTimer = null;
+			filterAnnouncements();
+		}
+		if (currentPage > 1) {
+			currentPage--;
+			filterAnnouncements();
+		}
+	});
+	nextButton.addEventListener('click', function () {
+		if (searchTimer !== null) {
+			clearTimeout(searchTimer);
+			searchTimer = null;
+			filterAnnouncements();
+		}
+		if (!nextButton.disabled) {
+			currentPage++;
+			filterAnnouncements();
+		}
+	});
+	filterAnnouncements();
 })();
 </script>
 <?php endif; ?>

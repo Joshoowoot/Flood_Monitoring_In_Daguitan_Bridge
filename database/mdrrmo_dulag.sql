@@ -9,7 +9,10 @@ CREATE TABLE IF NOT EXISTS `users` (
 	`record_uid` CHAR(36) NOT NULL,
 	`username` VARCHAR(64) NOT NULL,
 	`name` VARCHAR(120) NOT NULL,
+	`profile_image` VARCHAR(64) NULL,
 	`phone` VARCHAR(20) NULL,
+	`email` VARCHAR(254) NULL,
+	`email_verified_at` DATETIME NULL,
 	`notify_sms` TINYINT(1) NOT NULL DEFAULT 1,
 	`barangay` VARCHAR(80) NULL,
 	`role` ENUM('admin','user') NOT NULL,
@@ -23,7 +26,21 @@ CREATE TABLE IF NOT EXISTS `users` (
 	PRIMARY KEY (`id`),
 	UNIQUE KEY `uk_users_username` (`username`),
 	UNIQUE KEY `uk_users_uid` (`record_uid`),
-	UNIQUE KEY `uk_users_phone` (`phone`)
+	UNIQUE KEY `uk_users_phone` (`phone`),
+	UNIQUE KEY `uk_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `resident_email_verifications` (
+	`user_id` INT UNSIGNED NOT NULL,
+	`token_hash` CHAR(64) NOT NULL,
+	`expires_at` INTEGER UNSIGNED NOT NULL,
+	`last_sent_at` INTEGER UNSIGNED NOT NULL,
+	`window_started_at` INTEGER UNSIGNED NOT NULL,
+	`send_count` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+	`attempt_count` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+	PRIMARY KEY (`user_id`),
+	UNIQUE KEY `uk_resident_email_verification_token` (`token_hash`),
+	KEY `idx_resident_email_verification_expiry` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `user_logins` (

@@ -34,7 +34,26 @@ $q = http_build_query(array_filter(array(
 		<div class="admin-history-actions">
 			<button class="btn btn--primary" type="submit">Apply filters</button>
 			<a class="btn btn--ghost" href="<?php echo site_url('admin/history'); ?>">Clear</a>
-			<a class="btn btn--ghost" href="<?php echo site_url('admin/history_export' . ($q ? '?' . $q : '')); ?>">Download CSV</a>
+			<details class="admin-history-export" id="adminHistoryExport">
+				<summary class="btn btn--ghost admin-history-export__trigger" aria-label="Choose export format">
+					<span>Export</span>
+					<span class="admin-history-export__chevron" aria-hidden="true"></span>
+				</summary>
+				<div class="admin-history-export__menu" aria-label="Export formats">
+					<a class="admin-history-export__option" href="<?php echo site_url('admin/history_export' . ($q ? '?' . $q : '')); ?>">
+						<span>CSV - raw readings</span>
+						<small>Download sensor records for spreadsheets</small>
+					</a>
+					<a class="admin-history-export__option" id="adminHistoryPdfDownload" href="<?php echo site_url('admin/history_export_pdf' . ($q ? '?' . $q . '&' : '?') . 'period=week'); ?>">
+						<span>PDF report</span>
+						<small>Branded summary, chart, and readings table</small>
+					</a>
+					<button class="admin-history-export__option" id="adminHistoryChartDownload" type="button" disabled>
+						<span>Graph PNG</span>
+						<small>Image of the selected chart period</small>
+					</button>
+				</div>
+			</details>
 		</div>
 	</form>
 </section>
@@ -78,7 +97,7 @@ $q = http_build_query(array_filter(array(
 			<p>No station readings match these filters. Try a wider date range or <a href="<?php echo site_url('admin/history'); ?>">clear all filters</a>.</p>
 		</div>
 	<?php else: ?>
-	<div class="admin-table-scroll">
+	<div class="admin-table-scroll" role="region" aria-label="Reading history records. Scroll to browse readings and view all columns." tabindex="0">
 		<table class="dash-table">
 			<thead>
 				<tr>
@@ -95,7 +114,7 @@ $q = http_build_query(array_filter(array(
 			<tbody>
 				<?php foreach ($history_rows as $row): ?>
 					<tr>
-						<td><?php echo html_escape(date('M j, Y g:i A', (int) $row['ts'])); ?></td>
+						<td><?php echo html_escape(date('M j, Y · g:i:s A', (int) $row['ts'])); ?></td>
 						<td><?php echo number_format($row['water_level_m'], 3); ?> m</td>
 						<td><?php echo html_escape($row['trend_label']); ?></td>
 						<td><?php echo number_format($row['rate_cm_min'], 2); ?> cm/min</td>

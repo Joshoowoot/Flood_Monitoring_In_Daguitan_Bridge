@@ -2,7 +2,9 @@
 
 The in-app notification feed works without browser permission. Browser push requires Composer dependencies, HTTPS (localhost is allowed for development), a persistent VAPID key pair, and an opt-in on each browser/device.
 
-When the portal is open, new notifications play a short alert tone; use the Sound control in the notification panel to test or mute it. When the page is closed, the browser displays a system notification and requests vibration on devices that support it. The notification sound itself is controlled by the browser, operating system, and device notification settings.
+When the portal is open, the flood-warning panel plays `assets/audio/Yellow.mp3` for a yellow warning and `assets/audio/Red.mp3` for a red warning. The panel's Play/Resume, Pause, and Stop controls manage playback; when a sound file finishes, it repeats after a short pause until stopped. Browser autoplay rules may require you to start playback manually.
+
+The notification feed has a separate, louder multi-pulse in-page alert sound. It plays once for each newly received notification while the page is visible and the alert-sound control is on. A user interaction with the page unlocks audio under browser autoplay rules; the device volume still controls loudness. If the page is closed or suspended, delivery depends on browser push permission and service-worker support. The system notification may vibrate on supported devices, but its sound is controlled by the browser, operating system, and device settings. The site cannot override a blocked notification permission or force audio while the browser is closed.
 
 Install the production dependencies from the project root:
 

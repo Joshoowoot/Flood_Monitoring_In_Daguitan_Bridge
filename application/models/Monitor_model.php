@@ -22,7 +22,7 @@ class Monitor_model extends CI_Model {
 		}
 	}
 
-	public function get_status($barangay = NULL)
+	public function get_status($barangay = NULL, $refresh_weather = FALSE)
 	{
 		$current = $this->latest_reading();
 		$history = $this->recent_history(40);
@@ -64,6 +64,7 @@ class Monitor_model extends CI_Model {
 		$gauge = (int) min(100, max(4, round(($level / $max_level) * 100)));
 		$yellow = (float) $this->cfg('monitor_threshold_yellow_m', 0.1);
 		$red = (float) $this->cfg('monitor_threshold_red_m', 0.2);
+		$sensor_height_cm = (int) $this->cfg('monitor_sensor_height_cm', 400);
 		$ett = $online
 			? $this->estimate_time_to_threshold($level, $trend['rate_cm_min'], $warning['level'], $yellow, $red)
 			: array('minutes' => NULL, 'label' => $has_reading ? 'Station offline' : 'Waiting for telemetry');
@@ -71,6 +72,8 @@ class Monitor_model extends CI_Model {
 		$monitor = array(
 			'station'          => $this->cfg('monitor_station', 'Daguitan Bridge Monitoring Station'),
 			'location'         => $this->cfg('monitor_location', 'Daguitan Bridge, Dulag, Leyte'),
+			'latitude'         => (float) $this->cfg('monitor_latitude', 10.9367438),
+			'longitude'        => (float) $this->cfg('monitor_longitude', 125.0222287),
 			'water_level_m'    => round($level, 2),
 			'trend'            => $trend['trend'],
 			'trend_label'      => $trend['trend_label'],
@@ -81,6 +84,9 @@ class Monitor_model extends CI_Model {
 			'ett_label'        => $ett['label'],
 			'warning_level'    => $warning['level'],
 			'warning_label'    => $warning['label'],
+			'threshold_yellow_m' => $yellow,
+			'threshold_red_m'    => $red,
+			'sensor_height_cm'   => $sensor_height_cm,
 			'last_updated'     => $display_time,
 			'last_updated_iso' => $iso,
 			'gauge_pct'        => $gauge,
@@ -97,7 +103,7 @@ class Monitor_model extends CI_Model {
 
 		return array(
 			'monitor'      => $monitor,
-			'weather'      => $this->get_weather(),
+			'weather'      => $this->get_weather($refresh_weather),
 			'announcement' => $announcement,
 		);
 	}
@@ -122,23 +128,35 @@ class Monitor_model extends CI_Model {
 		return array('status' => 'waiting', 'label' => 'Monitoring station waiting', 'detail' => 'No sensor reading has been received yet.');
 	}
 
-	public function get_weather()
+	public function auto_sms_enabled()
+	{
+		return ! empty($this->cfg('notify_residents_sms_auto', FALSE));
+	}
+
+	public function get_weather($refresh = FALSE)
 	{
 		$cached = $this->read_weather_cache();
 		$ttl = (int) $this->cfg('weather_cache_ttl', 1800);
 		$cached_wx = ($cached !== NULL) ? $cached['weather'] : NULL;
 		$fresh = $cached !== NULL && (time() - (int) $cached['fetched_at']) < $ttl;
 		$has_forecast = is_array($cached_wx) && ! empty($cached_wx['forecast']);
-		if ($fresh && $has_forecast)
+		if ($fresh && $has_forecast && ! $refresh)
 		{
 			return $this->weather_with_freshness($cached_wx, $cached['fetched_at']);
 		}
 
-		$live = $this->fetch_open_meteo_weather();
-		if ($live !== NULL)
+		$last_attempt = ($cached !== NULL) ? (int) $cached['attempted_at'] : 0;
+		if ($refresh && ($last_attempt <= 0 || time() - $last_attempt >= 300))
 		{
-			$this->write_weather_cache($live);
-			return $this->weather_with_freshness($live, time());
+			$live = $this->fetch_open_meteo_weather();
+			if ($live !== NULL)
+			{
+				$this->write_weather_cache($live);
+				return $this->weather_with_freshness($live, time());
+			}
+
+			$this->record_weather_refresh_attempt(time());
+			log_message('error', 'Open-Meteo weather refresh failed; cached weather will be used until the next retry.');
 		}
 
 		if ($cached_wx !== NULL)
@@ -147,6 +165,123 @@ class Monitor_model extends CI_Model {
 		}
 
 		return $this->weather_with_freshness($this->default_weather(), 0);
+	}
+
+	public function historical_rainfall_series($start_ts, $end_ts)
+	{
+		$start_ts = (int) $start_ts;
+		$end_ts = min((int) $end_ts, time());
+		$timezone = new DateTimeZone('Asia/Manila');
+		$today = new DateTimeImmutable('today', $timezone);
+		$recent_cutoff = $today->modify('-92 days')->getTimestamp();
+		$latitude = (float) $this->cfg('weather_latitude', 10.9525);
+		$longitude = (float) $this->cfg('weather_longitude', 125.0322);
+		$daily = array();
+		$errors = array();
+
+		$archive_end = min($end_ts, $recent_cutoff - 1);
+		if ($archive_end >= $start_ts)
+		{
+			$query = http_build_query(array(
+				'latitude' => $latitude,
+				'longitude' => $longitude,
+				'start_date' => (new DateTimeImmutable('@' . $start_ts))->setTimezone($timezone)->format('Y-m-d'),
+				'end_date' => (new DateTimeImmutable('@' . $archive_end))->setTimezone($timezone)->format('Y-m-d'),
+				'daily' => 'precipitation_sum',
+				'timezone' => 'Asia/Manila',
+			), '', '&', PHP_QUERY_RFC3986);
+			$json = $this->fetch_open_meteo_json('https://archive-api.open-meteo.com/v1/archive?' . $query);
+			if ($json === NULL || empty($json['daily']['time']) || ! isset($json['daily']['precipitation_sum']))
+			{
+				$errors[] = 'Historical Open-Meteo rainfall is unavailable for part of this range.';
+			}
+			else
+			{
+				foreach ($json['daily']['time'] as $index => $day)
+				{
+					$value = isset($json['daily']['precipitation_sum'][$index]) ? $json['daily']['precipitation_sum'][$index] : NULL;
+					if (is_numeric($value))
+					{
+						$daily[(string) $day] = (float) $value;
+					}
+				}
+			}
+		}
+
+		$recent_start = max($start_ts, $recent_cutoff);
+		if ($recent_start <= $end_ts)
+		{
+			$past_days = max(1, min(92, (int) ceil(($today->getTimestamp() - $recent_start) / 86400)));
+			$query = http_build_query(array(
+				'latitude' => $latitude,
+				'longitude' => $longitude,
+				'hourly' => 'precipitation',
+				'past_days' => $past_days,
+				'forecast_days' => 1,
+				'timezone' => 'Asia/Manila',
+			), '', '&', PHP_QUERY_RFC3986);
+			$json = $this->fetch_open_meteo_json('https://api.open-meteo.com/v1/forecast?' . $query);
+			if ($json === NULL || empty($json['hourly']['time']) || ! isset($json['hourly']['precipitation']))
+			{
+				$errors[] = 'Recent Open-Meteo rainfall is unavailable for part of this range.';
+			}
+			else
+			{
+				$count = min(count($json['hourly']['time']), count($json['hourly']['precipitation']));
+				$cutoff_ts = max($recent_start, $start_ts);
+				for ($index = 0; $index < $count; $index++)
+				{
+					$time = DateTimeImmutable::createFromFormat('Y-m-d\TH:i', (string) $json['hourly']['time'][$index], $timezone);
+					$value = $json['hourly']['precipitation'][$index];
+					if ($time === FALSE || ! is_numeric($value))
+					{
+						continue;
+					}
+					$ts = $time->getTimestamp();
+					if ($ts < $cutoff_ts || $ts < $start_ts || $ts > $end_ts)
+					{
+						continue;
+					}
+					$day = $time->format('Y-m-d');
+					if ( ! isset($daily[$day]))
+					{
+						$daily[$day] = 0.0;
+					}
+					$daily[$day] += (float) $value;
+				}
+			}
+		}
+
+		ksort($daily);
+		$points = array();
+		foreach ($daily as $day => $value)
+		{
+			$date = DateTimeImmutable::createFromFormat('!Y-m-d', $day, $timezone);
+			if ($date !== FALSE)
+			{
+				$points[] = array(
+					'ts' => $date->getTimestamp(),
+					'date' => $day,
+					'precipitation_mm' => round($value, 1),
+				);
+			}
+		}
+
+		return array(
+			'available' => ! empty($points),
+			'points' => $points,
+			'source' => 'Open-Meteo',
+			'current_day_partial' => isset($daily[$today->format('Y-m-d')]) && $end_ts >= $today->getTimestamp(),
+			'partial' => ! empty($errors) && ! empty($points),
+			'message' => ! empty($errors) ? implode(' ', $errors)
+				: (empty($points) ? 'No Open-Meteo precipitation data is available for this period.' : ''),
+		);
+	}
+
+	public function get_weather_for_location($latitude, $longitude)
+	{
+		$weather = $this->fetch_open_meteo_weather((float) $latitude, (float) $longitude);
+		return ($weather !== NULL) ? $this->weather_with_freshness($weather, time()) : NULL;
 	}
 
 	protected function weather_with_freshness(array $weather, $fetched_at)
@@ -167,35 +302,76 @@ class Monitor_model extends CI_Model {
 			return NULL;
 		}
 		$data = json_decode((string) @file_get_contents($file), TRUE);
-		if ( ! is_array($data) || empty($data['weather']))
+		if ( ! is_array($data))
+		{
+			return NULL;
+		}
+		$weather = ! empty($data['weather'])
+			? $this->normalize_weather_row($data['weather'])
+			: NULL;
+		$attempted_at = isset($data['attempted_at']) ? (int) $data['attempted_at'] : 0;
+		if ($weather === NULL && $attempted_at <= 0)
 		{
 			return NULL;
 		}
 		return array(
 			'fetched_at' => isset($data['fetched_at']) ? (int) $data['fetched_at'] : 0,
-			'weather'    => $this->normalize_weather_row($data['weather']),
+			'attempted_at' => $attempted_at,
+			'weather'    => $weather,
 		);
 	}
 
 	protected function write_weather_cache(array $weather)
 	{
 		$file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'weather_cache.json';
-		@file_put_contents($file, json_encode(array(
-			'fetched_at' => time(),
+		$now = time();
+		$contents = json_encode(array(
+			'fetched_at' => $now,
+			'attempted_at' => $now,
 			'weather'    => $weather,
-		), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+		), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+		if ($contents === FALSE || @file_put_contents($file, $contents, LOCK_EX) === FALSE)
+		{
+			log_message('error', 'Could not write the Open-Meteo weather cache.');
+		}
 	}
 
-	protected function fetch_open_meteo_weather()
+	protected function record_weather_refresh_attempt($attempted_at)
 	{
-		$lat = (float) $this->cfg('weather_latitude', 10.9525);
-		$lon = (float) $this->cfg('weather_longitude', 125.0322);
+		$file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'weather_cache.json';
+		$data = array();
+		if (is_file($file))
+		{
+			$contents = @file_get_contents($file);
+			$data = ($contents !== FALSE) ? json_decode($contents, TRUE) : NULL;
+			if ( ! is_array($data))
+			{
+				log_message('error', 'Could not record the Open-Meteo retry time because the weather cache is unreadable.');
+				return;
+			}
+		}
+
+		$data['attempted_at'] = (int) $attempted_at;
+		$contents = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+		if ($contents === FALSE || @file_put_contents($file, $contents, LOCK_EX) === FALSE)
+		{
+			log_message('error', 'Could not record the Open-Meteo weather retry time.');
+		}
+	}
+
+	protected function fetch_open_meteo_weather($latitude = NULL, $longitude = NULL)
+	{
+		$location_based = ($latitude !== NULL && $longitude !== NULL);
+		$lat = $location_based ? (float) $latitude : (float) $this->cfg('weather_latitude', 10.9525);
+		$lon = $location_based ? (float) $longitude : (float) $this->cfg('weather_longitude', 125.0322);
 		$url = 'https://api.open-meteo.com/v1/forecast?latitude=' . rawurlencode((string) $lat)
 			. '&longitude=' . rawurlencode((string) $lon)
 			. '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m'
+			. '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m'
 			. '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max'
 			. '&forecast_days=7'
-			. '&timezone=Asia%2FManila';
+			. '&forecast_hours=24'
+			. '&timezone=' . ($location_based ? 'auto' : 'Asia%2FManila');
 
 		$ctx = stream_context_create(array(
 			'http' => array(
@@ -224,6 +400,7 @@ class Monitor_model extends CI_Model {
 		$wind = isset($c['wind_speed_10m']) ? (float) $c['wind_speed_10m'] : 0.0;
 		$dir = isset($c['wind_direction_10m']) ? (float) $c['wind_direction_10m'] : 0.0;
 		$forecast = $this->forecast_from_open_meteo(isset($json['daily']) ? $json['daily'] : array());
+		$hourly_forecast = $this->hourly_forecast_from_open_meteo(isset($json['hourly']) ? $json['hourly'] : array());
 		$rain_chance = 0;
 		if ( ! empty($forecast[0]['rain_chance']))
 		{
@@ -243,9 +420,37 @@ class Monitor_model extends CI_Model {
 			'wind_kmh'      => (int) round($wind),
 			'wind_dir'      => $this->wind_dir_from_deg($dir),
 			'weather_code'  => $code,
-			'source'        => 'Open-Meteo · Dulag area',
+			'source'        => $location_based ? 'Open-Meteo · nearby location' : 'Open-Meteo · Dulag area',
 			'forecast'      => $forecast,
+			'hourly_forecast' => $hourly_forecast,
 		));
+	}
+
+	protected function fetch_open_meteo_json($url)
+	{
+		$ctx = stream_context_create(array(
+			'http' => array(
+				'timeout' => 8,
+				'header' => "User-Agent: DaguitanFloodMonitor/1.0\r\n",
+			),
+			'ssl' => array(
+				'verify_peer' => TRUE,
+				'verify_peer_name' => TRUE,
+			),
+		));
+		$raw = @file_get_contents($url, FALSE, $ctx);
+		if ($raw === FALSE)
+		{
+			log_message('error', 'Open-Meteo historical rainfall request failed.');
+			return NULL;
+		}
+		$json = json_decode($raw, TRUE);
+		if ( ! is_array($json) || ! empty($json['error']))
+		{
+			log_message('error', 'Open-Meteo returned an invalid historical rainfall response.');
+			return NULL;
+		}
+		return $json;
 	}
 
 	protected function forecast_from_open_meteo($daily)
@@ -273,6 +478,33 @@ class Monitor_model extends CI_Model {
 				'condition'   => $this->weather_condition_from_code($code),
 				'theme'       => $this->weather_theme_from_code($code),
 				'weather_code'=> $code,
+			);
+		}
+
+		return $out;
+	}
+
+	protected function hourly_forecast_from_open_meteo($hourly)
+	{
+		if ( ! is_array($hourly) || empty($hourly['time']) || ! is_array($hourly['time']))
+		{
+			return array();
+		}
+
+		$out = array();
+		$count = min(count($hourly['time']), isset($hourly['temperature_2m']) && is_array($hourly['temperature_2m']) ? count($hourly['temperature_2m']) : 0);
+		for ($i = 0; $i < $count && count($out) < 8; $i += 3)
+		{
+			$code = isset($hourly['weather_code'][$i]) ? (int) $hourly['weather_code'][$i] : 3;
+			$time = (string) $hourly['time'][$i];
+			$out[] = array(
+				'time'        => $time,
+				'label'       => ($i === 0) ? 'Now' : (preg_match('/T(\d{2}:\d{2})/', $time, $match) ? $match[1] : ''),
+				'temp_c'      => (int) round((float) $hourly['temperature_2m'][$i]),
+				'rain_chance' => isset($hourly['precipitation_probability'][$i]) ? (int) $hourly['precipitation_probability'][$i] : 0,
+				'wind_kmh'    => isset($hourly['wind_speed_10m'][$i]) ? (int) round((float) $hourly['wind_speed_10m'][$i]) : 0,
+				'condition'   => $this->weather_condition_from_code($code),
+				'theme'       => $this->weather_theme_from_code($code),
 			);
 		}
 
@@ -322,6 +554,36 @@ class Monitor_model extends CI_Model {
 		return $out;
 	}
 
+	protected function normalize_hourly_forecast($rows)
+	{
+		if ( ! is_array($rows))
+		{
+			return array();
+		}
+
+		$out = array();
+		foreach ($rows as $row)
+		{
+			if ( ! is_array($row) || count($out) >= 8)
+			{
+				continue;
+			}
+			$code = isset($row['weather_code']) ? (int) $row['weather_code'] : 3;
+			$condition = isset($row['condition']) ? (string) $row['condition'] : $this->weather_condition_from_code($code);
+			$out[] = array(
+				'time'        => isset($row['time']) ? (string) $row['time'] : '',
+				'label'       => isset($row['label']) ? (string) $row['label'] : '',
+				'temp_c'      => isset($row['temp_c']) ? (int) $row['temp_c'] : 0,
+				'rain_chance' => isset($row['rain_chance']) ? (int) max(0, min(100, $row['rain_chance'])) : 0,
+				'wind_kmh'    => isset($row['wind_kmh']) ? (int) max(0, $row['wind_kmh']) : 0,
+				'condition'   => $condition,
+				'theme'       => isset($row['theme']) ? (string) $row['theme'] : $this->weather_theme_from_code($code),
+			);
+		}
+
+		return $out;
+	}
+
 	protected function normalize_weather_row($row)
 	{
 		if ( ! is_array($row))
@@ -346,6 +608,7 @@ class Monitor_model extends CI_Model {
 			'weather_code' => $code,
 			'source'       => isset($row['source']) ? (string) $row['source'] : 'Weather data',
 			'forecast'     => $this->normalize_forecast(isset($row['forecast']) ? $row['forecast'] : array()),
+			'hourly_forecast' => $this->normalize_hourly_forecast(isset($row['hourly_forecast']) ? $row['hourly_forecast'] : array()),
 		);
 	}
 
@@ -372,7 +635,11 @@ class Monitor_model extends CI_Model {
 		{
 			return 'drizzle';
 		}
-		if (($code >= 61 && $code <= 67) || ($code >= 80 && $code <= 82))
+		if (in_array($code, array(65, 67, 82), TRUE))
+		{
+			return 'heavy-rain';
+		}
+		if (($code >= 61 && $code <= 64) || $code === 66 || in_array($code, array(80, 81), TRUE))
 		{
 			return 'rainy';
 		}
@@ -567,39 +834,54 @@ class Monitor_model extends CI_Model {
 
 		$level = max(0, min(20, $level));
 		$now = time();
-		$uid = isset($input['record_uid']) && preg_match('/^[a-zA-Z0-9._-]{8,64}$/', (string) $input['record_uid'])
-			? (string) $input['record_uid']
-			: $this->Sync_model->new_uid();
+		$received_at = $now;
+		if (isset($input['reading_age_seconds']) && $input['reading_age_seconds'] !== '')
+		{
+			$reading_age = (string) $input['reading_age_seconds'];
+			if ( ! preg_match('/^\d{1,10}$/', $reading_age) || (int) $reading_age > $now)
+			{
+				return array('ok' => FALSE, 'error' => 'invalid_reading_age', 'code' => 400);
+			}
+			$received_at = $now - (int) $reading_age;
+		}
+
+		$uid = isset($input['record_uid']) ? trim((string) $input['record_uid']) : '';
+		if ( ! preg_match('/^[a-zA-Z0-9._-]{8,36}$/', $uid))
+		{
+			return array('ok' => FALSE, 'error' => 'invalid_record_uid', 'code' => 400);
+		}
 
 		$existing = $this->db->where('record_uid', $uid)->get('water_readings')->row_array();
 		if ($existing)
 		{
-			$sync = $this->Sync_model->try_copy_now(FALSE);
-			$status = $this->get_status();
-			return array(
-				'ok'       => TRUE,
-				'code'     => 200,
-				'duplicate'=> TRUE,
-				'record_uid' => $uid,
-				'monitor'  => $status['monitor'],
-				'sync'     => array(
-					'internet' => ! empty($sync['online']),
-					'message'  => $sync['message'],
-				),
-			);
+			return $this->duplicate_reading_response($uid);
 		}
+
+		$previous_reading = $this->latest_reading();
+		$previous_warning_level = $previous_reading
+			? $this->classify_warning((float) $previous_reading['water_level_m'])['level']
+			: 'unknown';
 
 		$ok = $this->db->insert('water_readings', array(
 			'record_uid'       => $uid,
 			'water_level_m'    => round($level, 3),
 			'distance_cm'      => isset($input['distance_cm']) ? (float) $input['distance_cm'] : NULL,
 			'sensor_height_cm' => $sensor_height_cm,
-			'received_at'      => $now,
+			'received_at'      => $received_at,
 			'sync_status'      => 'pending',
 		));
 
 		if ( ! $ok)
 		{
+			$db_error = $this->db->error();
+			if (isset($db_error['code']) && (int) $db_error['code'] === 1062)
+			{
+				$existing = $this->db->where('record_uid', $uid)->get('water_readings')->row_array();
+				if ($existing)
+				{
+					return $this->duplicate_reading_response($uid);
+				}
+			}
 			return array('ok' => FALSE, 'error' => 'write_failed', 'code' => 500);
 		}
 
@@ -610,10 +892,28 @@ class Monitor_model extends CI_Model {
 			'code'       => 200,
 			'record_uid' => $uid,
 			'stored'     => 'local',
+			'previous_warning_level' => $previous_warning_level,
 			'monitor'    => $status['monitor'],
 			'sync'       => array(
 				'internet' => ! empty($sync['online']),
 				'message'  => $sync['message'],
+			),
+		);
+	}
+
+	protected function duplicate_reading_response($uid)
+	{
+		$sync = $this->Sync_model->try_copy_now(FALSE);
+		$status = $this->get_status();
+		return array(
+			'ok' => TRUE,
+			'code' => 200,
+			'duplicate' => TRUE,
+			'record_uid' => $uid,
+			'monitor' => $status['monitor'],
+			'sync' => array(
+				'internet' => ! empty($sync['online']),
+				'message' => $sync['message'],
 			),
 		);
 	}
@@ -816,6 +1116,7 @@ class Monitor_model extends CI_Model {
 			'weather_code' => 3,
 			'source'       => 'Supplementary weather information',
 			'forecast'     => array(),
+			'hourly_forecast' => array(),
 		);
 	}
 

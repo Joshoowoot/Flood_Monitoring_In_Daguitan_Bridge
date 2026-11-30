@@ -28,6 +28,8 @@ class Admin_portal_model extends CI_Model {
 			'notify_residents_push'      => TRUE,
 			'notify_admin_on_red'        => TRUE,
 			'notify_admin_on_offline'    => TRUE,
+			'notify_residents_sms_auto'  => FALSE,
+			'sms_auto_last_result'       => NULL,
 		);
 		$file = $this->read_settings_file();
 		return array_merge($defaults, is_array($file) ? $file : array());
@@ -35,23 +37,148 @@ class Admin_portal_model extends CI_Model {
 
 	public function save_settings($input)
 	{
+		if ( ! is_array($input))
+		{
+			return array('ok' => FALSE, 'error' => 'Settings form data is invalid.');
+		}
+
 		$current = $this->settings();
-		$next = array(
-			'monitor_threshold_yellow_m' => isset($input['monitor_threshold_yellow_m']) ? (float) $input['monitor_threshold_yellow_m'] : $current['monitor_threshold_yellow_m'],
-			'monitor_threshold_red_m'    => isset($input['monitor_threshold_red_m']) ? (float) $input['monitor_threshold_red_m'] : $current['monitor_threshold_red_m'],
-			'monitor_sensor_height_cm'   => isset($input['monitor_sensor_height_cm']) ? (int) $input['monitor_sensor_height_cm'] : $current['monitor_sensor_height_cm'],
-			'monitor_offline_after'      => isset($input['monitor_offline_after']) ? (int) $input['monitor_offline_after'] : $current['monitor_offline_after'],
-			'notify_residents_email'     => ! empty($input['notify_residents_email']),
-			'notify_residents_push'      => ! empty($input['notify_residents_push']),
-			'notify_admin_on_red'        => ! empty($input['notify_admin_on_red']),
-			'notify_admin_on_offline'    => ! empty($input['notify_admin_on_offline']),
+		$numeric_values = array();
+		$numeric_fields = array(
+			'monitor_threshold_yellow_m' => 'Yellow advisory threshold',
+			'monitor_threshold_red_m' => 'Red critical threshold',
+			'monitor_sensor_height_cm' => 'Sensor height',
+			'monitor_offline_after' => 'Sensor offline interval',
 		);
-		if ($next['monitor_threshold_red_m'] <= $next['monitor_threshold_yellow_m'])
+		foreach ($numeric_fields as $field => $label)
+		{
+			$value = array_key_exists($field, $input) ? $input[$field] : $current[$field];
+			if ( ! is_scalar($value) || ! is_numeric($value) || ! is_finite((float) $value))
+			{
+				return array('ok' => FALSE, 'error' => $label . ' must be a valid number.');
+			}
+			$numeric_values[$field] = (float) $value;
+		}
+
+		if ($numeric_values['monitor_threshold_yellow_m'] < 0)
+		{
+			return array('ok' => FALSE, 'error' => 'Yellow advisory threshold must be zero or greater.');
+		}
+		if ($numeric_values['monitor_threshold_red_m'] <= $numeric_values['monitor_threshold_yellow_m'])
 		{
 			return array('ok' => FALSE, 'error' => 'Critical threshold must be higher than the advisory threshold.');
 		}
-		@file_put_contents($this->settings_file, json_encode($next, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+		if ($numeric_values['monitor_sensor_height_cm'] < 1
+			|| floor($numeric_values['monitor_sensor_height_cm']) !== $numeric_values['monitor_sensor_height_cm'])
+		{
+			return array('ok' => FALSE, 'error' => 'Sensor height must be a whole number greater than zero.');
+		}
+		if ($numeric_values['monitor_offline_after'] < 30
+			|| floor($numeric_values['monitor_offline_after']) !== $numeric_values['monitor_offline_after'])
+		{
+			return array('ok' => FALSE, 'error' => 'Sensor offline interval must be a whole number of at least 30 seconds.');
+		}
+
+		$next = array(
+			'monitor_threshold_yellow_m' => $numeric_values['monitor_threshold_yellow_m'],
+			'monitor_threshold_red_m'    => $numeric_values['monitor_threshold_red_m'],
+			'monitor_sensor_height_cm'   => (int) $numeric_values['monitor_sensor_height_cm'],
+			'monitor_offline_after'      => (int) $numeric_values['monitor_offline_after'],
+			'notify_residents_email'     => FALSE,
+			'notify_residents_push'      => ! empty($input['notify_residents_push']),
+			'notify_admin_on_red'        => ! empty($input['notify_admin_on_red']),
+			'notify_admin_on_offline'    => ! empty($input['notify_admin_on_offline']),
+			'notify_residents_sms_auto'  => isset($input['notify_residents_sms_auto'])
+				? ! empty($input['notify_residents_sms_auto'])
+				: ! empty($current['notify_residents_sms_auto']),
+			'sms_auto_last_result'       => $current['sms_auto_last_result'],
+		);
+		if ( ! $this->write_settings_file($next))
+		{
+			log_message('error', 'Could not save admin settings to ' . $this->settings_file . '.');
+			return array('ok' => FALSE, 'error' => 'Could not save settings. Check the admin settings file permissions.');
+		}
 		return array('ok' => TRUE);
+	}
+
+	public function set_sms_auto_enabled($enabled)
+	{
+		$settings = $this->settings();
+		$settings['notify_residents_sms_auto'] = (bool) $enabled;
+		if ( ! $this->write_settings_file($settings))
+		{
+			return array('ok' => FALSE, 'error' => 'Could not save the automatic SMS setting. Check the admin settings file permissions.');
+		}
+
+		return array('ok' => TRUE, 'enabled' => (bool) $enabled);
+	}
+
+	public function send_auto_sms_for_transition($previous_warning_level, $monitor)
+	{
+		$settings = $this->settings();
+		if (empty($settings['notify_residents_sms_auto']))
+		{
+			return NULL;
+		}
+
+		$this->load->library('Sms_service');
+		if ( ! $this->sms_service->should_send_automatic_alert($previous_warning_level, $monitor))
+		{
+			return NULL;
+		}
+
+		$recipients = array_values(array_filter($this->list_residents(), function ($resident) {
+			return ! empty($resident['phone']);
+		}));
+		$total = count($recipients);
+		$message = $this->sms_service->build_automatic_alert_message($monitor);
+		$sent = 0;
+		$error = '';
+		$ok = FALSE;
+
+		if (empty($message['ok']))
+		{
+			$error = isset($message['error']) ? $message['error'] : 'Could not build the automatic SMS message.';
+		}
+		elseif ($total === 0)
+		{
+			$error = 'No resident phone numbers are available for the automatic SMS alert.';
+		}
+		else
+		{
+			$result = $this->sms_service->send_broadcast($recipients, $message['message']);
+			$sent = isset($result['sent']) ? (int) $result['sent'] : 0;
+			$error = isset($result['error']) ? (string) $result['error'] : '';
+			$ok = ! empty($result['ok']);
+		}
+
+		$summary = array(
+			'timestamp' => time(),
+			'level' => isset($monitor['warning_level']) ? (string) $monitor['warning_level'] : '',
+			'sent' => $sent,
+			'total' => $total,
+			'ok' => $ok,
+			'error' => $error,
+		);
+		$settings['sms_auto_last_result'] = $summary;
+		$summary['history_saved'] = $this->write_settings_file($settings);
+		if ( ! $summary['history_saved'])
+		{
+			$summary['error'] = trim($summary['error'] . ' The result could not be saved in admin settings.');
+		}
+
+		if ( ! $summary['ok'] || ! $summary['history_saved'])
+		{
+			log_message('error', 'Automatic SMS alert for ' . $summary['level'] . ' status: '
+				. $summary['sent'] . ' of ' . $summary['total'] . ' queued. ' . $summary['error']);
+		}
+		else
+		{
+			log_message('info', 'Automatic SMS alert for ' . $summary['level'] . ' status: '
+				. $summary['sent'] . ' of ' . $summary['total'] . ' queued by iProg.');
+		}
+
+		return $summary;
 	}
 
 	public function portal_context()
@@ -183,6 +310,168 @@ class Admin_portal_model extends CI_Model {
 			'points' => $out,
 			'yellow' => (float) $settings['monitor_threshold_yellow_m'],
 			'red'    => (float) $settings['monitor_threshold_red_m'],
+		);
+	}
+
+	public function live_chart_series($start_ts, $end_ts, $max_points = 1440)
+	{
+		$start_ts = (int) $start_ts;
+		$end_ts = max($start_ts, (int) $end_ts);
+		$settings = $this->settings();
+		$max_points = max(120, min(2000, (int) $max_points));
+		$step = max(1, (int) ceil(max(1, $end_ts - $start_ts) / $max_points));
+		$available = $this->db->table_exists('water_readings');
+		$points = array();
+		$latest_ts = NULL;
+
+		if ($available)
+		{
+			$query = $this->db->query(
+				'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
+				. 'AVG(water_level_m) AS avg_level_m, MIN(water_level_m) AS min_level_m, '
+				. 'MAX(water_level_m) AS max_level_m, COUNT(*) AS readings, MAX(received_at) AS latest_ts '
+				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
+				. 'GROUP BY bucket ORDER BY bucket ASC',
+				array($start_ts, $step, $start_ts, $end_ts)
+			);
+			foreach ($query->result_array() as $row)
+			{
+				$average = (float) $row['avg_level_m'];
+				$latest_ts = (int) $row['latest_ts'];
+				$points[] = array(
+					'ts' => $start_ts + ((int) $row['bucket'] * $step),
+					'water_level_m' => $average,
+					'avg_level_m' => $average,
+					'min_level_m' => (float) $row['min_level_m'],
+					'max_level_m' => (float) $row['max_level_m'],
+					'readings' => (int) $row['readings'],
+				);
+			}
+		}
+
+		return array(
+			'available' => $available,
+			'step_seconds' => $step,
+			'latest_ts' => $latest_ts,
+			'points' => $points,
+			'yellow' => (float) $settings['monitor_threshold_yellow_m'],
+			'red' => (float) $settings['monitor_threshold_red_m'],
+		);
+	}
+
+	public function analytics_chart_data($start_ts, $end_ts)
+	{
+		$start_ts = (int) $start_ts;
+		$end_ts = max($start_ts, (int) $end_ts);
+		$settings = $this->settings();
+		$step = max(3600, (int) ceil(($end_ts - $start_ts) / 180));
+		$water_points = array();
+		$trend_points = array();
+		$sensor_points = array();
+		$water_available = $this->db->table_exists('water_readings');
+
+		if ($water_available)
+		{
+			$query = $this->db->query(
+				'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
+				. 'AVG(water_level_m) AS avg_level_m, MIN(water_level_m) AS min_level_m, '
+				. 'MAX(water_level_m) AS max_level_m, COUNT(*) AS readings '
+				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
+				. 'GROUP BY bucket ORDER BY bucket ASC',
+				array($start_ts, $step, $start_ts, $end_ts)
+			);
+			$previous = NULL;
+			foreach ($query->result_array() as $row)
+			{
+				$ts = $start_ts + ((int) $row['bucket'] * $step);
+				$average = (float) $row['avg_level_m'];
+				$count = (int) $row['readings'];
+				$water_points[] = array(
+					'ts' => $ts,
+					'avg_level_m' => $average,
+					'min_level_m' => (float) $row['min_level_m'],
+					'max_level_m' => (float) $row['max_level_m'],
+					'readings' => $count,
+				);
+				$sensor_points[] = array('ts' => $ts, 'readings' => $count);
+
+				$rate = NULL;
+				if ($previous !== NULL)
+				{
+					$minutes = max(1, ($ts - $previous['ts']) / 60);
+					$rate = round((($average - $previous['avg_level_m']) * 100) / $minutes, 3);
+				}
+				$trend_points[] = array('ts' => $ts, 'rate_cm_min' => $rate);
+				$previous = array('ts' => $ts, 'avg_level_m' => $average);
+			}
+		}
+
+		$alerts = array(
+			'available' => $this->db->table_exists('flood_alerts'),
+			'total' => 0,
+			'counts' => array('green' => 0, 'yellow' => 0, 'red' => 0),
+		);
+		if ($alerts['available'])
+		{
+			$timezone = new DateTimeZone('Asia/Manila');
+			$from = (new DateTimeImmutable('@' . $start_ts))->setTimezone($timezone)->format('Y-m-d H:i:s');
+			$to = (new DateTimeImmutable('@' . $end_ts))->setTimezone($timezone)->format('Y-m-d H:i:s');
+			$query = $this->db->query(
+				'SELECT warning_level, COUNT(*) AS total FROM flood_alerts '
+				. 'WHERE triggered_at >= ? AND triggered_at <= ? GROUP BY warning_level',
+				array($from, $to)
+			);
+			foreach ($query->result_array() as $row)
+			{
+				$level = (string) $row['warning_level'];
+				$count = (int) $row['total'];
+				if (isset($alerts['counts'][$level]))
+				{
+					$alerts['counts'][$level] = $count;
+					$alerts['total'] += $count;
+				}
+			}
+		}
+
+		$reports = array(
+			'available' => $this->db->table_exists('community_reports'),
+			'total' => 0,
+			'counts' => array('received' => 0, 'reviewing' => 0, 'action_taken' => 0, 'resolved' => 0),
+			'response_time_available' => FALSE,
+		);
+		if ($reports['available'])
+		{
+			$timezone = new DateTimeZone('Asia/Manila');
+			$from = (new DateTimeImmutable('@' . $start_ts))->setTimezone($timezone)->format('Y-m-d H:i:s');
+			$to = (new DateTimeImmutable('@' . $end_ts))->setTimezone($timezone)->format('Y-m-d H:i:s');
+			$query = $this->db->query(
+				'SELECT status, COUNT(*) AS total FROM community_reports '
+				. 'WHERE created_at >= ? AND created_at <= ? GROUP BY status',
+				array($from, $to)
+			);
+			foreach ($query->result_array() as $row)
+			{
+				$status = (string) $row['status'];
+				$count = (int) $row['total'];
+				if (isset($reports['counts'][$status]))
+				{
+					$reports['counts'][$status] = $count;
+					$reports['total'] += $count;
+				}
+			}
+		}
+
+		return array(
+			'step_seconds' => $step,
+			'thresholds' => array(
+				'yellow' => (float) $settings['monitor_threshold_yellow_m'],
+				'red' => (float) $settings['monitor_threshold_red_m'],
+			),
+			'water' => array('available' => $water_available, 'points' => $water_points),
+			'trend' => array('available' => $water_available, 'points' => $trend_points),
+			'sensor' => array('available' => $water_available, 'points' => $sensor_points),
+			'alerts' => $alerts,
+			'reports' => $reports,
 		);
 	}
 
@@ -432,17 +721,26 @@ class Admin_portal_model extends CI_Model {
 		if ($alert_id > 0)
 		{
 			$this->load->model('Notification_model');
+			$settings = $this->settings();
+			if ($title === 'Sensor offline')
+			{
+				if ( ! empty($settings['notify_admin_on_offline']))
+				{
+					$this->Notification_model->notify_admins(
+						'admin_sensor_offline',
+						$title,
+						$body,
+						site_url('admin/alerts'),
+						$alert_id
+					);
+				}
+				return;
+			}
 			if (in_array($level, array('yellow', 'red'), TRUE))
 			{
-				$this->Notification_model->on_flood_alert($level, $title, $alert_id);
+				$notify_admin = ($level !== 'red' || ! empty($settings['notify_admin_on_red']));
+				$this->Notification_model->on_flood_alert($level, $title, $alert_id, $notify_admin);
 			}
-			$this->Notification_model->notify_admins(
-				'admin_flood_alert',
-				$title,
-				$body,
-				site_url('admin/alerts'),
-				$alert_id
-			);
 		}
 	}
 
@@ -944,50 +1242,57 @@ class Admin_portal_model extends CI_Model {
 		return (int) $this->db->where('is_published', 1)->count_all_results('announcements');
 	}
 
-	public function analytics_summary($since_ts = NULL)
+	public function analytics_summary($since_ts = NULL, $until_ts = NULL)
 	{
-		$limit = ($since_ts !== NULL) ? 2000 : 500;
-		$history = $this->Monitor_model->get_history($limit);
+		$available = $this->db->table_exists('water_readings');
+		if ( ! $available)
+		{
+			return array(
+				'available' => FALSE,
+				'max_level' => 0,
+				'min_level' => 0,
+				'avg_level' => 0,
+				'readings' => 0,
+				'warning_counts' => array('green' => 0, 'yellow' => 0, 'red' => 0),
+			);
+		}
+
 		$settings = $this->settings();
-		if (empty($history))
+		$sql = 'SELECT COUNT(*) AS readings, MIN(water_level_m) AS min_level, '
+			. 'MAX(water_level_m) AS max_level, AVG(water_level_m) AS avg_level, '
+			. 'SUM(CASE WHEN water_level_m < ? THEN 1 ELSE 0 END) AS green_count, '
+			. 'SUM(CASE WHEN water_level_m >= ? AND water_level_m < ? THEN 1 ELSE 0 END) AS yellow_count, '
+			. 'SUM(CASE WHEN water_level_m >= ? THEN 1 ELSE 0 END) AS red_count '
+			. 'FROM water_readings WHERE 1 = 1';
+		$binds = array(
+			$settings['monitor_threshold_yellow_m'],
+			$settings['monitor_threshold_yellow_m'],
+			$settings['monitor_threshold_red_m'],
+			$settings['monitor_threshold_red_m'],
+		);
+		if ($since_ts !== NULL)
 		{
-			return array(
-				'max_level' => 0,
-				'min_level' => 0,
-				'avg_level' => 0,
-				'readings'  => 0,
-				'warning_counts' => array('green' => 0, 'yellow' => 0, 'red' => 0),
-			);
+			$sql .= ' AND received_at >= ?';
+			$binds[] = (int) $since_ts;
 		}
-		$levels = array();
-		$counts = array('green' => 0, 'yellow' => 0, 'red' => 0);
-		foreach ($history as $row)
+		if ($until_ts !== NULL)
 		{
-			if ($since_ts !== NULL && (int) $row['ts'] < (int) $since_ts)
-			{
-				continue;
-			}
-			$l = (float) $row['water_level_m'];
-			$levels[] = $l;
-			$w = $this->classify($l, $settings);
-			$counts[$w['level']]++;
+			$sql .= ' AND received_at <= ?';
+			$binds[] = (int) $until_ts;
 		}
-		if (empty($levels))
-		{
-			return array(
-				'max_level' => 0,
-				'min_level' => 0,
-				'avg_level' => 0,
-				'readings'  => 0,
-				'warning_counts' => array('green' => 0, 'yellow' => 0, 'red' => 0),
-			);
-		}
+		$row = $this->db->query($sql, $binds)->row_array();
+		$readings = isset($row['readings']) ? (int) $row['readings'] : 0;
 		return array(
-			'max_level' => max($levels),
-			'min_level' => min($levels),
-			'avg_level' => array_sum($levels) / count($levels),
-			'readings'  => count($levels),
-			'warning_counts' => $counts,
+			'available' => TRUE,
+			'max_level' => $readings > 0 ? (float) $row['max_level'] : 0,
+			'min_level' => $readings > 0 ? (float) $row['min_level'] : 0,
+			'avg_level' => $readings > 0 ? (float) $row['avg_level'] : 0,
+			'readings' => $readings,
+			'warning_counts' => array(
+				'green' => isset($row['green_count']) ? (int) $row['green_count'] : 0,
+				'yellow' => isset($row['yellow_count']) ? (int) $row['yellow_count'] : 0,
+				'red' => isset($row['red_count']) ? (int) $row['red_count'] : 0,
+			),
 		);
 	}
 
@@ -1041,6 +1346,13 @@ class Admin_portal_model extends CI_Model {
 		}
 		$data = json_decode((string) @file_get_contents($this->settings_file), TRUE);
 		return is_array($data) ? $data : array();
+	}
+
+	protected function write_settings_file($settings)
+	{
+		$json = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+		return $json !== FALSE
+			&& file_put_contents($this->settings_file, $json, LOCK_EX) !== FALSE;
 	}
 
 	protected function ensure_schema()

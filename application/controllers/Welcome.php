@@ -104,6 +104,63 @@ class Welcome extends CI_Controller {
 			->set_output($content);
 	}
 
+	public function evacuation_center_image($name = '')
+	{
+		if ( ! is_string($name) || ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $name))
+		{
+			show_404();
+			return;
+		}
+
+		$this->load->model('Evacuation_center_model');
+		$is_admin = $this->session->userdata('auth_role') === 'admin';
+		$center_image_is_listed = FALSE;
+		foreach ($this->Evacuation_center_model->all() as $center)
+		{
+			if (isset($center['image']) && $center['image'] === $name
+				&& (! empty($center['active']) || $is_admin))
+			{
+				$center_image_is_listed = TRUE;
+				break;
+			}
+		}
+		if ( ! $center_image_is_listed)
+		{
+			show_404();
+			return;
+		}
+
+		$path = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'evacuation_center_uploads' . DIRECTORY_SEPARATOR . $name;
+		if ( ! is_file($path) || ! is_readable($path))
+		{
+			show_404();
+			return;
+		}
+
+		$image = @getimagesize($path);
+		$allowed_mime_types = array('image/jpeg', 'image/png', 'image/webp');
+		if ( ! is_array($image) || empty($image['mime']) || ! in_array($image['mime'], $allowed_mime_types, TRUE))
+		{
+			log_message('error', 'Refused to serve invalid evacuation center image ' . $name . '.');
+			show_404();
+			return;
+		}
+
+		$content = file_get_contents($path);
+		if ($content === FALSE)
+		{
+			log_message('error', 'Could not read evacuation center image ' . $name . '.');
+			show_404();
+			return;
+		}
+		$this->output
+			->set_status_header(200)
+			->set_content_type($image['mime'])
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_header('Cache-Control: public, max-age=86400, immutable')
+			->set_output($content);
+	}
+
 	public function about()
 	{
 		$data = $this->public_data();
@@ -117,6 +174,7 @@ class Welcome extends CI_Controller {
 		$this->load->helper('url');
 		$this->load->helper('auth_session');
 		maintain_admin_session($this);
+		maintain_resident_session($this);
 		$this->load->model('Monitor_model');
 
 		$base = rtrim(base_url(), '/');
@@ -129,7 +187,6 @@ class Welcome extends CI_Controller {
 		}
 
 		$live = $this->Monitor_model->get_status();
-		$this->config->load('monitor', TRUE);
 
 		$data = array(
 			'base_url'          => $base . '/',
@@ -147,9 +204,9 @@ class Welcome extends CI_Controller {
 			'monitor'           => $live['monitor'],
 			'weather'           => $live['weather'],
 			'announcement'      => $live['announcement'],
-			'yellow_m'          => (float) $this->config->item('monitor_threshold_yellow_m', 'monitor'),
-			'red_m'             => (float) $this->config->item('monitor_threshold_red_m', 'monitor'),
-			'sensor_cm'         => (int) $this->config->item('monitor_sensor_height_cm', 'monitor'),
+			'yellow_m'          => (float) $live['monitor']['threshold_yellow_m'],
+			'red_m'             => (float) $live['monitor']['threshold_red_m'],
+			'sensor_cm'         => (int) $live['monitor']['sensor_height_cm'],
 		);
 
 		$role = $this->session->userdata('auth_role');

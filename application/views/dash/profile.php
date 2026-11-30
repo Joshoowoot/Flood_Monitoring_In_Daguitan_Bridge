@@ -7,43 +7,100 @@ $profile_name_value = isset($profile_form_values['name']) ? $profile_form_values
 $profile_phone_value = isset($profile_form_values['phone']) ? $profile_form_values['phone'] : $auth_phone;
 $profile_barangay_value = isset($profile_form_values['barangay']) ? $profile_form_values['barangay'] : (isset($auth_barangay) ? $auth_barangay : '');
 $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
+$profile_avatars = isset($profile_avatars) && is_array($profile_avatars) ? $profile_avatars : array();
+$selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_profile_avatar : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<?php echo csrf_meta(); ?>
 	<meta name="theme-color" content="#9b1224"><title><?php echo html_escape($page_title); ?> · Daguitan Flood Monitor</title>
 	<link rel="icon" type="image/png" href="<?php echo html_escape($asset_url); ?>img/dulag-logo.png">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261012-profile-desktop3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261006-inter">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261201-inclusive-avatars-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
 </head>
 <body class="portal-page resident-portal profile-page">
-	<a class="skip-link" href="#main">Skip to content</a>
 	<div class="gov-bar"><div class="gov-bar__inner"><span>Republic of the Philippines · Municipality of Dulag, Leyte</span><span>Municipal Disaster Risk Reduction and Management Office</span></div></div>
-	<header class="topbar"><div class="topbar__inner"><a class="brand" href="<?php echo html_escape($portal_url); ?>"><span class="brand__mark"><img class="brand__logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt="" width="40" height="40"></span><span class="brand__text"><span class="brand__name brand__name--desktop">DAGUITAN FLOOD MONITOR</span><span class="brand__name brand__name--mobile">Daguitan Monitor</span></span></a><div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><span class="btn btn--ghost btn--compact portal-user"><?php echo html_escape($auth_name); ?></span><a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div></div></header>
+	<header class="topbar"><div class="topbar__inner"><?php $this->load->view('partials/resident_mobile_identity'); ?><div class="topbar__actions"><?php $this->load->view('partials/notifications_bell'); ?><button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false"><span></span><span></span><span></span></button></div></div></header>
 	<main id="main" class="resident-layout">
-		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation"><div class="resident-sidebar__profile"><img class="resident-sidebar__avatar resident-sidebar__avatar--logo" src="<?php echo html_escape($asset_url); ?>img/dulag-logo.png" alt=""><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div><nav class="resident-sidebar__nav" aria-label="Resident portal"><a href="<?php echo html_escape($portal_url); ?>">Dashboard</a><a href="<?php echo site_url('portal/go-bag'); ?>">Go Bag</a><a href="<?php echo site_url('portal/evacuation-centers'); ?>">Evacuation Centers</a><a href="<?php echo site_url('portal/announcements'); ?>">Announcements</a><a href="<?php echo site_url('portal/reports'); ?>">Flood / Hazard Reports</a><a class="is-active" href="<?php echo site_url('portal/profile'); ?>" aria-current="page">My Profile</a><a href="<?php echo site_url('portal/help'); ?>">Help / How to Use</a></nav><a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a><div class="resident-sidebar__government"><span>Republic of the Philippines</span><strong>Municipality of Dulag, Leyte</strong></div></aside>
+		<aside class="resident-sidebar" id="residentSidebar" aria-label="Resident portal navigation"><div class="resident-sidebar__profile"><a class="resident-sidebar__avatar-button" href="<?php echo html_escape(site_url('portal/profile#profilePictureCard')); ?>" aria-label="Change profile picture" title="Change profile picture"><img class="resident-sidebar__avatar" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt=""></a><div><strong><?php echo html_escape($auth_name); ?></strong><span>Resident account</span></div></div><nav class="resident-sidebar__nav" aria-label="Resident portal"><a href="<?php echo html_escape($portal_url); ?>">Dashboard</a><a href="<?php echo site_url('portal/go-bag'); ?>">Go Bag</a><a href="<?php echo site_url('portal/evacuation-centers'); ?>">Evacuation Centers</a><a href="<?php echo site_url('portal/announcements'); ?>">Announcements</a><a href="<?php echo site_url('portal/reports'); ?>">Flood / Hazard Reports</a><a class="is-active" href="<?php echo site_url('portal/profile'); ?>" aria-current="page">My Profile</a><a href="<?php echo site_url('portal/help'); ?>">Help / How to Use</a></nav><a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a></aside>
 		<div class="resident-layout__content">
 			<section class="hero profile-page__hero">
 				<div class="hero__copy">
 					<p class="eyebrow">Resident account</p>
 					<h1>My Profile</h1>
-					<p class="lede">Keep your contact details current and protect access to your account.</p>
+					<p class="lede">Manage your resident account details, contact number, avatar, and password in one place.</p>
 				</div>
 			</section>
 			<?php if ( ! empty($profile_notice)): ?>
-				<div class="profile-message profile-message--success" role="status"><?php echo html_escape($profile_notice); ?></div>
+				<div class="profile-message profile-message--success" role="status">
+					<span><?php echo html_escape($profile_notice); ?></span>
+					<button class="profile-message__close" type="button" aria-label="Dismiss notification">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m6 6 12 12M18 6 6 18"/></svg>
+					</button>
+				</div>
 			<?php endif; ?>
 			<?php if ( ! empty($profile_error)): ?>
-				<div class="profile-message profile-message--error" role="alert"><?php echo html_escape($profile_error); ?></div>
+				<div class="profile-message profile-message--error" role="alert">
+					<span><?php echo html_escape($profile_error); ?></span>
+					<button class="profile-message__close" type="button" aria-label="Dismiss notification">
+						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m6 6 12 12M18 6 6 18"/></svg>
+					</button>
+				</div>
 			<?php endif; ?>
 			<section class="section section--tight">
 				<div class="profile-grid">
+					<article class="glass-card profile-card profile-picture-card" id="profilePictureCard">
+						<div class="profile-picture-card__identity">
+							<img class="profile-picture-card__image" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt="Your profile picture">
+							<div>
+								<p class="card-kicker">Your account</p>
+								<h2>Profile avatar</h2>
+								<p class="profile-card__intro">Pick an original, inclusive illustration. Your choice stays with your account after you sign out.</p>
+							</div>
+						</div>
+						<form class="profile-picture-form" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>">
+							<?php echo csrf_field(); ?>
+							<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
+							<input type="hidden" name="action" value="profile_avatar">
+							<fieldset class="profile-avatar-picker">
+								<legend>Choose an avatar</legend>
+								<p class="profile-avatar-picker__hint">A welcoming collection of illustrated portraits for every resident.</p>
+								<div class="profile-avatar-picker__grid">
+									<?php foreach ($profile_avatars as $avatar_key => $avatar): ?>
+										<label class="profile-avatar-choice">
+											<input
+												type="radio"
+												name="profile_avatar"
+												value="<?php echo html_escape($avatar_key); ?>"
+												data-avatar-preview="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>"
+												<?php echo $selected_profile_avatar === $avatar_key ? 'checked' : ''; ?>
+												required
+											>
+											<span class="profile-avatar-choice__art">
+												<img src="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>" alt="" loading="lazy">
+											</span>
+											<span class="profile-avatar-choice__name"><?php echo html_escape($avatar['label']); ?></span>
+										</label>
+									<?php endforeach; ?>
+								</div>
+							</fieldset>
+							<button class="btn btn--primary profile-avatar-picker__save" type="submit">Save avatar</button>
+						</form>
+					</article>
 					<article class="glass-card profile-card">
 						<p class="card-kicker">Personal information</p>
 						<h2>Contact details</h2>
 						<form class="profile-form" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>">
+							<?php echo csrf_field(); ?>
 							<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
 							<input type="hidden" name="action" value="profile">
 							<label class="profile-form__field" for="profileName">
@@ -77,8 +134,9 @@ $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
 					<article class="glass-card profile-card profile-card--security">
 						<p class="card-kicker">Account security</p>
 						<h2>Change password</h2>
-						<p class="profile-card__intro">Confirm your current password before choosing a new one.</p>
+						<p class="profile-card__intro">Enter your current password to confirm it’s you, then choose a new one.</p>
 						<form class="profile-form" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>">
+							<?php echo csrf_field(); ?>
 							<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
 							<input type="hidden" name="action" value="password">
 							<label class="profile-form__field" for="currentPassword">
@@ -114,10 +172,29 @@ $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
 		</div>
 	</main>
 	<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
-	<footer class="footer portal-footer"><div class="portal-footer__inner"><p class="footer__note">In an emergency, follow MDRRMO and barangay instructions.</p></div></footer>
+	<nav class="bottom-nav" aria-label="Profile quick navigation">
+		<a href="<?php echo html_escape($portal_url); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m3 10 9-7 9 7"/><path d="M5.5 9v11h13V9M9.5 20v-6h5v6"/></svg>
+			<span>Dashboard</span>
+		</a>
+		<a href="<?php echo site_url('portal/reports'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/></svg>
+			<span>Reports</span>
+		</a>
+		<a href="<?php echo site_url('portal/evacuation-centers'); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+			<span>Centers</span>
+		</a>
+		<a href="<?php echo site_url('portal/profile'); ?>" class="is-active" aria-current="page">
+			<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+			<span>Profile</span>
+		</a>
+	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261016-timely1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261007-mobile-plus"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-profile.js?v=20261201-inclusive-avatars-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

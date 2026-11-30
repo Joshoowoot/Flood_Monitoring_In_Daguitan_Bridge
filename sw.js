@@ -1,5 +1,5 @@
 /* Cache the static emergency guide; never store authenticated portal pages or live readings. */
-const CACHE_NAME = 'daguitan-flood-monitor-v9';
+const CACHE_NAME = 'daguitan-flood-monitor-v10';
 const PRECACHE = [
   './manifest.webmanifest',
   './assets/css/landing.css',
@@ -110,18 +110,22 @@ self.addEventListener('fetch', (event) => {
   if (assetUrl.origin !== self.location.origin || !/\.(?:css|js|png|svg|webmanifest|woff2?)$/i.test(assetUrl.pathname)) return;
 
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) => cache.match(event.request)).then((cached) => {
-      const network = fetch(event.request)
+    caches.open(CACHE_NAME).then((cache) =>
+      fetch(event.request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            return cache.put(event.request, clone).then(
+              () => response,
+              (error) => {
+                console.warn('Static asset could not be cached.', error);
+                return response;
+              }
+            );
           }
           return response;
         })
-        .catch(() => cached);
-
-      return cached || network;
-    })
+        .catch(() => cache.match(event.request).then((cached) => cached || Response.error()))
+    )
   );
 });

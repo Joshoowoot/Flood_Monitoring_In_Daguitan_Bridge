@@ -1,22 +1,42 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
-
 :root {
-  --font: "Inter", "Segoe UI", Arial, sans-serif;
-  --display: "Inter", "Segoe UI", Arial, sans-serif;
+  --font: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --display: "Manrope", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
+  --text-body: 0.9375rem;
   --text-lg: 1.125rem;
   --heading-3: 1.25rem;
-  --heading-2: clamp(1.5rem, 2.4vw, 1.9rem);
-  --heading-1: clamp(1.9rem, 3.2vw, 2.6rem);
+  --heading-2: clamp(1.65rem, 2.4vw, 1.9rem);
+  --heading-1: clamp(1.9rem, 3vw, 2.6rem);
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+}
+
+html {
+  scrollbar-gutter: stable;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
 body,
 .dash-body {
   font-family: var(--font);
   font-size: var(--text-base);
-  line-height: 1.6;
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+  letter-spacing: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 h1,
@@ -24,9 +44,12 @@ h2,
 h3,
 h4 {
   font-family: var(--display);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+  text-wrap: balance;
 }
 
 h1 { font-size: var(--heading-1); }
@@ -35,8 +58,8 @@ h3 { font-size: var(--heading-3); }
 h4 { font-size: var(--text-lg); }
 
 p {
-  font-size: 0.95rem;
-  line-height: 1.65;
+  font-size: var(--text-body);
+  line-height: var(--leading-relaxed);
 }
 
 button,
@@ -44,9 +67,109 @@ input,
 select,
 textarea {
   font-family: var(--font);
-  font-size: inherit;
+}
+
+label,
+.auth-field,
+.auth-body--resident .auth-field,
+.auth-field__label,
+.admin-nav__link,
+.resident-sidebar__nav a,
+.dash-nav a,
+th {
+  font-weight: var(--weight-semibold);
+}
+
+small,
+.auth-hint,
+.auth-validation-message {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+table {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+.leaflet-container,
+.leaflet-popup-content,
+.leaflet-control {
+  font-family: var(--font);
 }
 
 .auth-body {
   --auth-ui: var(--font);
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-welcome h2,
+.auth-body--resident.auth-body--signup #panel-signup .auth-welcome h2 {
+  font-size: var(--heading-2);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+
+html.motion-ready .motion-item {
+  opacity: 0;
+  transform: translateY(12px);
+  animation: none;
+  transition:
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--motion-delay, 0ms);
+}
+
+html.motion-ready .motion-item.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+html.motion-ready .motion-page-enter {
+  animation: motion-page-enter 260ms ease-out both;
+}
+
+@keyframes motion-page-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.admin-portal #admWater.admin-reading-updated,
+.admin-portal .admin-live-level.admin-reading-updated {
+  animation: admin-reading-update 650ms ease-out;
+}
+
+@keyframes admin-reading-update {
+  0% { color: var(--red-bright); transform: translateY(-2px); }
+  100% { color: inherit; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.motion-ready .motion-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  html.motion-ready .motion-page-enter,
+  .admin-portal #admWater.admin-reading-updated,
+  .admin-portal .admin-live-level.admin-reading-updated {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

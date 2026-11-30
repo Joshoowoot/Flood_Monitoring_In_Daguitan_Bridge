@@ -10,6 +10,7 @@ class Api extends CI_Controller {
 		$this->load->model('Monitor_model');
 		$this->load->helper('auth_session');
 		maintain_admin_session($this);
+		maintain_resident_session($this);
 		$this->output->set_header('Access-Control-Allow-Origin: *');
 		$this->output->set_header('Access-Control-Allow-Headers: Content-Type, X-Api-Key');
 		$this->output->set_header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -32,6 +33,61 @@ class Api extends CI_Controller {
 		$this->load->model('Sync_model');
 		$payload['sync'] = $this->Sync_model->status();
 		return $this->json(array('ok' => TRUE) + $payload);
+	}
+
+	public function weather()
+	{
+		$method = $this->input->method(TRUE);
+		if ($method === 'OPTIONS')
+		{
+			return $this->json(array('ok' => TRUE), 204);
+		}
+		if ($method === 'GET')
+		{
+			return $this->json(array(
+				'ok'      => TRUE,
+				'weather' => $this->Monitor_model->get_weather(TRUE),
+			));
+		}
+		if ($method !== 'POST')
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'method_not_allowed'), 405);
+		}
+
+		$role = (string) $this->session->userdata('auth_role');
+		if ( ! in_array($role, array('user', 'admin'), TRUE))
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'unauthorized'), 401);
+		}
+
+		$latitude = $this->input->post('latitude', TRUE);
+		$longitude = $this->input->post('longitude', TRUE);
+		if ( ! is_numeric($latitude) || ! is_numeric($longitude)
+			|| ! is_finite((float) $latitude) || ! is_finite((float) $longitude)
+			|| (float) $latitude < -90 || (float) $latitude > 90
+			|| (float) $longitude < -180 || (float) $longitude > 180)
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'invalid_coordinates'), 400);
+		}
+
+		$last_request = (int) $this->session->userdata('last_location_weather_request');
+		if ($last_request > 0 && time() - $last_request < 60)
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'weather_refresh_rate_limited'), 429);
+		}
+		$this->session->set_userdata('last_location_weather_request', time());
+
+		$weather = $this->Monitor_model->get_weather_for_location($latitude, $longitude);
+		if ($weather === NULL)
+		{
+			log_message('error', 'Open-Meteo could not return weather for the requested device location.');
+			return $this->json(array('ok' => FALSE, 'error' => 'weather_unavailable'), 502);
+		}
+
+		return $this->json(array(
+			'ok'      => TRUE,
+			'weather' => $weather,
+		));
 	}
 
 	public function notifications()
@@ -232,6 +288,14 @@ class Api extends CI_Controller {
 		{
 			return $this->json(array('ok' => TRUE), 204);
 		}
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'method_not_allowed'), 405);
+		}
+		if ($this->session->userdata('auth_role') !== 'admin')
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'unauthorized'), 401);
+		}
 
 		$this->load->model('Sync_model');
 		$flush = $this->Sync_model->flush();
@@ -255,6 +319,26 @@ class Api extends CI_Controller {
 		$result = $this->Monitor_model->ingest($input);
 		$code = isset($result['code']) ? (int) $result['code'] : 200;
 		unset($result['code']);
+		if (isset($result['previous_warning_level']))
+		{
+			$previous_warning_level = $result['previous_warning_level'];
+			unset($result['previous_warning_level']);
+			if ( ! empty($result['ok'])
+				&& empty($result['duplicate'])
+				&& isset($result['monitor'])
+				&& $this->Monitor_model->auto_sms_enabled())
+			{
+				$this->load->model('Admin_portal_model');
+				$automatic_sms = $this->Admin_portal_model->send_auto_sms_for_transition(
+					$previous_warning_level,
+					$result['monitor']
+				);
+				if ($automatic_sms !== NULL)
+				{
+					$result['automatic_sms'] = $automatic_sms;
+				}
+			}
+		}
 		return $this->json($result, $code);
 	}
 
@@ -279,7 +363,7 @@ class Api extends CI_Controller {
 			}
 		}
 
-		foreach (array('api_key', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'record_uid') as $key)
+		foreach (array('api_key', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'record_uid', 'reading_age_seconds') as $key)
 		{
 			$posted = $this->input->post($key);
 			if ($posted !== NULL && $posted !== FALSE && $posted !== '')

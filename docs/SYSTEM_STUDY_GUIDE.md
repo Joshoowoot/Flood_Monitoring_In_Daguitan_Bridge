@@ -45,11 +45,11 @@ Some links use `site_url()` which includes `index.php` depending on config.
 
 ### SMS broadcast setup
 
-The admin SMS broadcast uses the iProg SMS API (`https://sms.iprogtech.com/api/v1/sms_messages`) with JSON requests and provider `2` for Philippine mobile-network coverage. Configure `IPROG_API_TOKEN` in the Windows system environment, then restart Apache so PHP can read it. `IPROG_SMS_API_TOKEN` is also supported for existing deployments. For XAMPP Apache services that run under `LocalSystem`, a local `application/config/sms_credentials.php` can provide the token instead; that file is Git-ignored and must never be committed.
+The admin SMS broadcast uses the current iProg SMS API (`https://www.iprogsms.com/api/v1/sms_messages`) with JSON requests and provider `2` for Philippine mobile-network coverage. Configure `IPROG_API_TOKEN` in the Windows system environment, then restart Apache so PHP can read it. `IPROG_SMS_API_TOKEN` is also supported for existing deployments. For XAMPP Apache services that run under `LocalSystem`, a local `application/config/sms_credentials.php` can provide the token instead; that file is Git-ignored and must never be committed. The **Test iProg API connection** control checks the token and available credits without sending an SMS.
 
 Because the previous implementation stored the token in source, revoke that token with iProg and configure a replacement before using SMS.
 
-The admin page can broadcast to all resident accounts with registered phone numbers or send the current message to one resident. The recipient list also lets an admin remove a phone number without deleting its resident account; that change is queued for cloud sync. Confirm the recipient and message before sending. The result shows the exact destination, iProg message reference, and submission outcome. A successful gateway response means iProg accepted/submitted the request; it does not prove delivery to each handset. Use the iProg dashboard's delivery reports to confirm final delivery.
+The admin page can broadcast to all resident accounts with valid Philippine mobile numbers or send the current message to one resident. Single-recipient sends use `POST /sms_messages`; broadcasts use iProg's bulk endpoint with the validated numbers in one request. The recipient list also lets an admin remove a phone number without deleting its resident account; that change is queued for cloud sync. Confirm the recipient and message before sending. The result shows each destination, available iProg message references, and the submission outcome. A successful gateway response means iProg accepted/submitted the request; it does not prove delivery to each handset. Use the iProg dashboard's delivery reports to confirm final delivery. See the [official iProg API documentation](https://www.iprogsms.com/api/v1/documentation).
 
 ---
 
@@ -394,7 +394,21 @@ Create the cloud database/schema with the hosting provider first and allow conne
 
 For automatic retries even when no new sensor packet or admin request arrives, schedule the CLI worker `php index.php sync_job run` to run once per minute. On Windows, create a Task Scheduler task with the XAMPP PHP executable (for example, `C:\xampp\php\php.exe`) as the program and `index.php sync_job run` as the arguments; set the repository root as the task's working directory. The worker only runs from CLI, copies pending/failed rows when internet is reachable, and returns a non-zero exit code if the cloud connection or copy fails.
 
-The ESP32 firmware stores its unsent queue in Preferences/NVS flash, restores it after restart, and retries every 30 seconds while backlog remains. The queue is bounded to 24 readings; when full, the firmware keeps its existing policy of dropping the oldest unsent entry and reports this over Serial. For local-first operation during an internet outage, the ESP32 must still be able to reach the XAMPP PC's LAN IP over the station's Wi-Fi; the local network, PC, and Apache service must remain available.
+The ESP32 keeps up to 24 unsent readings in volatile RAM and retries every 30 seconds while backlog remains. It preserves the oldest queued readings when full, skips newer samples, and reports/counts the overflow over Serial. A restart or power loss clears this queue; no microSD or other persistent queue storage is installed, so the firmware cannot guarantee retention through an outage or power loss. For local-first operation during an internet outage, the ESP32 must still be able to reach the XAMPP PC's LAN IP over the station's Wi-Fi; the local network, PC, and Apache service must remain available.
+
+Each reading receives a unique `record_uid` before it is queued, and retries reuse that ID. The ingest endpoint requires a valid ID and the database unique index prevents a retry from inserting the same event twice. Historical readings are not deleted or merged; if the schema migration finds duplicate IDs, it leaves those rows untouched and skips adding the unique index so they can be reviewed safely.
+
+To inspect existing repeated event IDs without changing any data, run this read-only query in phpMyAdmin:
+
+```sql
+SELECT record_uid, COUNT(*) AS copies, MIN(received_at) AS first_seen, MAX(received_at) AS last_seen
+FROM water_readings
+WHERE record_uid IS NOT NULL AND record_uid <> ''
+GROUP BY record_uid
+HAVING COUNT(*) > 1;
+```
+
+Do not delete rows just because their measured water level or timestamp looks similar: separate sensor samples can legitimately have the same values. Review repeated IDs and verified backups before any manual cleanup.
 
 ### Table reference
 

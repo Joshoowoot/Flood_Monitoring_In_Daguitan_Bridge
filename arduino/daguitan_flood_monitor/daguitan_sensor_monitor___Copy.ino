@@ -32,6 +32,9 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <esp_system.h>
+#include <esp_timer.h>
+#include <math.h>
 
 
 // ======================================================
@@ -76,7 +79,7 @@ const char* WIFI_PASSWORD = "ayawdireako";
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "172.16.0.102";
+const char* PC_IP = "192.168.43.69";
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -133,8 +136,10 @@ const float CONFIRMATION_TOLERANCE_CM = 2.0;
 // TRANSMISSION CONFIGURATION
 // ======================================================
 
-// Send a reading every 10 seconds.
-const unsigned long POST_EVERY_MS = 10000;
+// Sample frequently, but limit routine server writes.
+const unsigned long SAMPLE_EVERY_MS = 1000;
+const unsigned long POST_EVERY_MS = 5000;
+const unsigned long WIFI_CONNECT_TIMEOUT_MS = 20000;
 
 
 // Retry Wi-Fi connection every 5 seconds.
@@ -160,7 +165,9 @@ struct QueuedReading {
 
   float waterLevel;
 
-  char uid[32];
+  uint64_t sampledAtUs;
+
+  char uid[37];
 };
 
 
@@ -170,11 +177,19 @@ struct QueuedReading {
 
 WiFiClient wifiClient;
 
+bool wifiStarted = false;
+bool wifiWasConnected = false;
+unsigned long lastWifiAttemptAt = 0;
+unsigned long lastQueuedAt = 0;
+unsigned long lastQueueAttemptAt = 0;
+bool hasQueuedFirstReading = false;
 
 // Temporary local queue
 QueuedReading queue[QUEUE_MAX];
 
 int queueCount = 0;
+uint32_t queueOverflowReadings = 0;
+bool queueOverflowWarned = false;
 
 
 // ======================================================
@@ -208,8 +223,6 @@ void setup() {
   // Make sure trigger starts LOW
   digitalWrite(TRIG_PIN, LOW);
 
-  delay(1000);
-
   Serial.println();
   Serial.println("========================================");
   Serial.println(" DAGUITAN BRIDGE WATER MONITOR");
@@ -229,58 +242,41 @@ void setup() {
 void connectWifi() {
 
   if (WiFi.status() == WL_CONNECTED) {
-
+    if (!wifiWasConnected) {
+      Serial.println("Wi-Fi OK");
+      Serial.print("ESP32 IP: ");
+      Serial.println(WiFi.localIP());
+      Serial.print("Server URL: ");
+      Serial.println(ingestUrl());
+    }
+    wifiWasConnected = true;
     return;
   }
 
+  wifiWasConnected = false;
+  unsigned long now = millis();
+  if (wifiStarted) {
+    unsigned long retryAfter =
+      WiFi.status() == WL_IDLE_STATUS
+        ? WIFI_CONNECT_TIMEOUT_MS
+        : WIFI_RETRY_MS;
+    if (now - lastWifiAttemptAt < retryAfter) {
+      return;
+    }
+  }
 
   WiFi.mode(WIFI_STA);
-
   WiFi.setSleep(false);
-
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-
-  Serial.print("Connecting to Wi-Fi");
-
-
-  unsigned long start = millis();
-
-
-  while (
-    WiFi.status() != WL_CONNECTED &&
-    millis() - start < 20000
-  ) {
-
-    delay(400);
-
-    Serial.print(".");
+  WiFi.setAutoReconnect(true);
+  if (wifiStarted) {
+    WiFi.reconnect();
+  } else {
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    wifiStarted = true;
   }
 
-
-  Serial.println();
-
-
-  if (WiFi.status() == WL_CONNECTED) {
-
-    Serial.println("Wi-Fi OK");
-
-    Serial.print("ESP32 IP: ");
-    Serial.println(WiFi.localIP());
-
-    Serial.print("Server URL: ");
-    Serial.println(ingestUrl());
-
-  }
-
-  else {
-
-    Serial.println("Wi-Fi connection failed.");
-
-    Serial.println(
-      "Check SSID/password and network connectivity."
-    );
-  }
+  lastWifiAttemptAt = now;
+  Serial.println("Connecting to Wi-Fi...");
 }
 
 
@@ -477,15 +473,27 @@ void makeUid(
   char* dest,
   size_t n
 ) {
+  const uint32_t randomA = esp_random();
+  const uint32_t randomB = esp_random();
+  const uint32_t randomC = esp_random();
+  const uint32_t randomD = esp_random();
+  const uint32_t randomE = esp_random();
+  const uint32_t randomF = esp_random();
+  const uint16_t version = (uint16_t)((randomC & 0x0FFF) | 0x4000);
+  const uint16_t variant = (uint16_t)((randomD & 0x3FFF) | 0x8000);
+  const uint64_t suffix =
+    (((uint64_t)randomE << 16) | (uint64_t)(randomF & 0xFFFF))
+    & 0xFFFFFFFFFFFFULL;
 
   snprintf(
     dest,
     n,
-    "esp-%04X-%lu",
-    (unsigned)(
-      ESP.getEfuseMac() & 0xFFFF
-    ),
-    (unsigned long)millis()
+    "%08lX-%04X-%04X-%04X-%012llX",
+    (unsigned long)randomA,
+    (unsigned int)(randomB & 0xFFFF),
+    (unsigned int)version,
+    (unsigned int)variant,
+    (unsigned long long)suffix
   );
 }
 
@@ -497,7 +505,8 @@ void makeUid(
 bool postReading(
   float distanceCm,
   float waterLevelCm,
-  const char* uid
+  const char* uid,
+  uint64_t sampledAtUs
 ) {
 
   // Make sure Wi-Fi is connected
@@ -540,7 +549,7 @@ bool postReading(
   }
 
 
-  http.setTimeout(8000);
+  http.setTimeout(3000);
 
 
   http.addHeader(
@@ -615,6 +624,20 @@ bool postReading(
       3
     );
 
+  const uint64_t nowUs = (uint64_t)esp_timer_get_time();
+  const uint64_t ageSeconds = nowUs >= sampledAtUs
+    ? (nowUs - sampledAtUs) / 1000000ULL
+    : 0;
+  char readingAge[24];
+  snprintf(
+    readingAge,
+    sizeof(readingAge),
+    "%llu",
+    (unsigned long long)ageSeconds
+  );
+  body += "&reading_age_seconds=";
+  body += readingAge;
+
 
   if (
     uid != NULL &&
@@ -671,44 +694,35 @@ void enqueueReading(
   float waterLevelCm
 ) {
 
-  if (
-    queueCount >= QUEUE_MAX
-  ) {
-
-    // Drop oldest unread packet
-
-    for (
-      int i = 1;
-      i < QUEUE_MAX;
-      i++
-    ) {
-
-      queue[i - 1] =
-        queue[i];
+  if (queueCount >= QUEUE_MAX) {
+    if (queueOverflowReadings < 0xFFFFFFFFUL) {
+      queueOverflowReadings++;
     }
-
-
-    queueCount =
-      QUEUE_MAX - 1;
-
-
-    Serial.println(
-      "Local queue full - dropped oldest unread packet"
-    );
+    if (!queueOverflowWarned) {
+      Serial.println(
+        "WARNING: local queue full; preserving older readings and skipping new samples."
+      );
+      queueOverflowWarned = true;
+    }
+    return;
   }
 
+  if (queueOverflowReadings > 0) {
+    Serial.print("Queue recovered; ");
+    Serial.print(queueOverflowReadings);
+    Serial.println(" new samples could not be queued while it was full.");
+    queueOverflowReadings = 0;
+    queueOverflowWarned = false;
+  }
 
-  makeUid(
-    queue[queueCount].uid,
-    sizeof(queue[queueCount].uid)
-  );
-
-
-  queue[queueCount].distance =
+  int insertAt = queueCount;
+  makeUid(queue[insertAt].uid, sizeof(queue[insertAt].uid));
+  queue[insertAt].sampledAtUs = (uint64_t)esp_timer_get_time();
+  queue[insertAt].distance =
     distanceCm;
 
 
-  queue[queueCount].waterLevel =
+  queue[insertAt].waterLevel =
     waterLevelCm;
 
 
@@ -731,43 +745,42 @@ void enqueueReading(
 // SEND QUEUED READINGS
 // ======================================================
 
-void flushQueue() {
+void flushQueue(bool priority = false) {
 
-  while (
-    queueCount > 0
-  ) {
+  if (queueCount <= 0) {
+    return;
+  }
 
-    if (
-      !postReading(
+  if (WiFi.status() != WL_CONNECTED) {
+    connectWifi();
+    return;
+  }
+
+  if (lastQueueAttemptAt > 0 &&
+      millis() - lastQueueAttemptAt < POST_EVERY_MS &&
+      !priority) {
+    return;
+  }
+
+  lastQueueAttemptAt = millis();
+  if (!postReading(
         queue[0].distance,
         queue[0].waterLevel,
-        queue[0].uid
-      )
-    ) {
-
-      Serial.println(
-        "Server unreachable - keeping remaining packets"
-      );
-
-      return;
-    }
-
-
-    // Remove successfully sent packet
-
-    for (
-      int i = 1;
-      i < queueCount;
-      i++
-    ) {
-
-      queue[i - 1] =
-        queue[i];
-    }
-
-
-    queueCount--;
+        queue[0].uid,
+        queue[0].sampledAtUs
+      )) {
+    Serial.println(
+      "Server unreachable - keeping queued readings"
+    );
+    return;
   }
+
+  // Remove one successful packet per loop so sensor sampling can continue.
+  for (int i = 1; i < queueCount; i++) {
+    queue[i - 1] = queue[i];
+  }
+  queueCount--;
+  lastQueueAttemptAt = 0;
 }
 
 
@@ -776,6 +789,8 @@ void flushQueue() {
 // ======================================================
 
 void loop() {
+
+  connectWifi();
 
   // ----------------------------------------------------
   // 1. READ SENSOR
@@ -808,8 +823,8 @@ void loop() {
     );
 
 
-    delay(1000);
-
+    flushQueue();
+    delay(SAMPLE_EVERY_MS);
     return;
   }
 
@@ -872,6 +887,8 @@ void loop() {
   // 5. PROCESS VALIDATION
   // ----------------------------------------------------
 
+  float priorValidatedLevel = previousValidatedLevel;
+  bool urgentReading = false;
   bool validReading =
     processValidation(
       rawWaterLevel
@@ -911,20 +928,19 @@ void loop() {
 
 
     // --------------------------------------------------
-    // Add validated reading to transmission queue
-    // --------------------------------------------------
+    urgentReading =
+      priorValidatedLevel >= 0 &&
+      fabs(rawWaterLevel - priorValidatedLevel) > MAX_CHANGE_CM;
+    bool postDue =
+      !hasQueuedFirstReading ||
+      millis() - lastQueuedAt >= POST_EVERY_MS ||
+      urgentReading;
 
-    enqueueReading(
-      distance,
-      previousValidatedLevel
-    );
-
-
-    // --------------------------------------------------
-    // Try sending to server
-    // --------------------------------------------------
-
-    flushQueue();
+    if (postDue) {
+      enqueueReading(distance, previousValidatedLevel);
+      lastQueuedAt = millis();
+      hasQueuedFirstReading = true;
+    }
   }
 
 
@@ -1008,7 +1024,6 @@ void loop() {
   // 9. WAIT
   // ----------------------------------------------------
 
-  delay(
-    POST_EVERY_MS
-  );
+  flushQueue(urgentReading);
+  delay(SAMPLE_EVERY_MS);
 }

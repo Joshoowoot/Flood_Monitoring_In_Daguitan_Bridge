@@ -8,6 +8,12 @@ class Portal extends CI_Controller {
 	{
 		parent::__construct();
 		$this->load->helper('url');
+		$this->load->helper('auth_session');
+		if ( ! maintain_resident_session($this))
+		{
+			redirect('login');
+			return;
+		}
 		$this->load->model('Monitor_model');
 		if ($this->session->userdata('auth_role') !== 'user')
 		{
@@ -369,6 +375,101 @@ class Portal extends CI_Controller {
 			->set_output(file_get_contents($path));
 	}
 
+	public function profile_image()
+	{
+		if ($this->session->userdata('auth_role') !== 'user')
+		{
+			show_404();
+			return;
+		}
+
+		$this->load->model('Auth_model');
+		$filename = $this->Auth_model->resident_profile_image((int) $this->session->userdata('auth_id'));
+		$avatars = $this->Auth_model->resident_profile_avatars();
+		$avatar_keys = array_keys($avatars);
+		$default_avatar_file = $avatars[$avatar_keys[0]]['file'];
+		if (isset($avatars[$filename]))
+		{
+			return $this->output_resident_profile_avatar($avatars[$filename]['file']);
+		}
+
+		$upload_dir = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'profile_uploads' . DIRECTORY_SEPARATOR;
+		if ( ! is_string($filename) || ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename))
+		{
+			return $this->output_resident_profile_avatar($default_avatar_file);
+		}
+		$path = $upload_dir . $filename;
+
+		if ( ! is_file($path))
+		{
+			log_message('error', 'A resident profile picture referenced by the database is missing from storage.');
+			return $this->output_resident_profile_avatar($default_avatar_file);
+		}
+
+		$image_info = @getimagesize($path);
+		$allowed_mimes = array('image/jpeg', 'image/png', 'image/webp');
+		if ($image_info === FALSE || ! isset($image_info['mime']) || ! in_array($image_info['mime'], $allowed_mimes, TRUE))
+		{
+			log_message('error', 'Resident profile image could not be served because its file is invalid.');
+			return $this->output_resident_profile_avatar($default_avatar_file);
+		}
+
+		$image = file_get_contents($path);
+		if ($image === FALSE)
+		{
+			log_message('error', 'Could not read the resident profile image from storage.');
+			show_error('The profile picture is temporarily unavailable.', 500);
+			return;
+		}
+
+		$this->output
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_content_type($image_info['mime'])
+			->set_output($image);
+	}
+
+	protected function output_resident_profile_avatar($filename)
+	{
+		$known_avatar = FALSE;
+		foreach ($this->Auth_model->resident_profile_avatars() as $avatar)
+		{
+			if (isset($avatar['file']) && $avatar['file'] === $filename)
+			{
+				$known_avatar = TRUE;
+				break;
+			}
+		}
+		if ( ! $known_avatar)
+		{
+			show_404();
+			return;
+		}
+
+		$path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR
+			. 'resident-avatars' . DIRECTORY_SEPARATOR . $filename;
+		if ( ! is_file($path))
+		{
+			log_message('error', 'A resident profile avatar asset is missing.');
+			show_error('The profile avatar is temporarily unavailable.', 500);
+			return;
+		}
+
+		$image = file_get_contents($path);
+		if ($image === FALSE)
+		{
+			log_message('error', 'Could not read the resident profile avatar asset.');
+			show_error('The profile avatar is temporarily unavailable.', 500);
+			return;
+		}
+
+		$this->output
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_content_type('image/svg+xml')
+			->set_output($image);
+	}
+
 	public function profile()
 	{
 		$this->load->model('Auth_model');
@@ -384,6 +485,12 @@ class Portal extends CI_Controller {
 
 		$notice = $this->session->flashdata('profile_notice');
 		$error = '';
+		$profile_avatars = $this->Auth_model->resident_profile_avatars();
+		$profile_image = $this->Auth_model->resident_profile_image($user_id);
+		$profile_avatar_keys = array_keys($profile_avatars);
+		$selected_profile_avatar = isset($profile_avatars[$profile_image])
+			? $profile_image
+			: (empty($profile_image) ? $profile_avatar_keys[0] : '');
 		$form_values = array(
 			'name' => (string) $this->session->userdata('auth_name'),
 			'phone' => (string) $this->session->userdata('auth_phone'),
@@ -406,7 +513,38 @@ class Portal extends CI_Controller {
 			else
 			{
 				$action = (string) $this->input->post('action', TRUE);
-				if ($action === 'profile')
+				if ($action === 'profile_avatar')
+				{
+					$existing_image = $this->Auth_model->resident_profile_image($user_id);
+					$avatar = (string) $this->input->post('profile_avatar', TRUE);
+					if (isset($profile_avatars[$avatar]))
+					{
+						$selected_profile_avatar = $avatar;
+					}
+					$result = $this->Auth_model->save_resident_profile_avatar($user_id, $avatar);
+					if (empty($result['ok']))
+					{
+						$error = isset($result['error']) ? $result['error'] : 'Could not save your profile avatar.';
+					}
+					else
+					{
+						if (is_string($existing_image)
+							&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $existing_image))
+						{
+							$old_image_path = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'profile_uploads'
+								. DIRECTORY_SEPARATOR . $existing_image;
+							if (is_file($old_image_path) && ! @unlink($old_image_path))
+							{
+								log_message('error', 'Could not remove a previous resident profile picture after avatar selection.');
+							}
+						}
+						$this->session->set_flashdata('profile_notice', 'Your avatar has been saved to your account.');
+						$this->session->unset_userdata('profile_form_token');
+						redirect('portal/profile');
+						return;
+					}
+				}
+				elseif ($action === 'profile')
 				{
 					$form_values['name'] = trim((string) $this->input->post('name', TRUE));
 					$form_values['phone'] = trim((string) $this->input->post('phone', TRUE));
@@ -481,6 +619,8 @@ class Portal extends CI_Controller {
 			'profile_error' => $error,
 			'profile_form_token' => $form_token,
 			'profile_form_values' => $form_values,
+			'profile_avatars' => $profile_avatars,
+			'selected_profile_avatar' => $selected_profile_avatar,
 			'logout_url' => site_url('auth/logout'),
 			'portal_url' => site_url('portal'),
 		), $this->notification_view_data()));
@@ -523,6 +663,10 @@ class Portal extends CI_Controller {
 		foreach ($this->Evacuation_center_model->all() as $center)
 		{
 			if (empty($center['active'])) continue;
+			$center['image_url'] = (isset($center['image']) && is_string($center['image'])
+				&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $center['image']))
+				? site_url('evacuation-center-image/' . $center['image'])
+				: '';
 			$phone = isset($center['phone']) ? preg_replace('/[^0-9+]/', '', (string) $center['phone']) : '';
 			$center['phone_link'] = ($phone !== '') ? 'tel:' . $phone : '';
 			$center['maps'] = 'https://www.google.com/maps/dir/?api=1&destination='
@@ -538,6 +682,8 @@ class Portal extends CI_Controller {
 			'logout_url' => site_url('auth/logout'),
 			'portal_url' => site_url('portal'),
 			'centers' => $centers,
+			'barangays' => $this->Hazard_model->barangays(),
+			'resident_barangay' => (string) $this->session->userdata('auth_barangay'),
 			'hazards' => array_values(array_filter($this->Hazard_model->all(), function ($hazard) {
 				return ! empty($hazard['active']);
 			})),

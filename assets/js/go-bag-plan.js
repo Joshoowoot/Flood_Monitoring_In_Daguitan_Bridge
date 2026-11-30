@@ -74,6 +74,9 @@
   const request = async (url, values) => {
     const body = new URLSearchParams();
     body.set("family_plan_token", form.dataset.shareToken || "");
+    const csrfName = document.querySelector('meta[name="csrf-token-name"]');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]');
+    if (csrfName && csrfToken) body.set(csrfName.content, csrfToken.content);
     Object.entries(values).forEach(([key, value]) => {
       if (Array.isArray(value)) {
         value.forEach((item) => body.append(`${key}[]`, item));
