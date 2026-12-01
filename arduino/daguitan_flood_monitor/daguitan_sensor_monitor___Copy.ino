@@ -79,7 +79,7 @@ const char* WIFI_PASSWORD = "ayawdireako";
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "192.168.43.69";
+const char* PC_IP = "192.168.0.101";
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -93,7 +93,7 @@ String ingestUrl() {
 
   String url = "http://";
   url += PC_IP;
-  url += "/daguitan/ingest.php";
+  url += "/ONE_DULAG_MDRRMO/index.php/api/ingest";
 
   return url;
 }
