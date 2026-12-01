@@ -175,6 +175,8 @@ class Portal extends CI_Controller {
 			'evacuationPlace' => $this->input->post('evacuationPlace', TRUE),
 			'contactName' => $this->input->post('contactName', TRUE),
 			'contactPhone' => $this->input->post('contactPhone', TRUE),
+			'householdCount' => $this->input->post('householdCount', TRUE),
+			'transportAssistance' => $this->input->post('transportAssistance', TRUE),
 			'supportNeeds' => $this->input->post('supportNeeds'),
 			'lastReviewedAt' => $this->input->post('lastReviewedAt', TRUE),
 		));
@@ -513,7 +515,80 @@ class Portal extends CI_Controller {
 			else
 			{
 				$action = (string) $this->input->post('action', TRUE);
-				if ($action === 'profile_avatar')
+				if ($action === 'profile_photo')
+				{
+					if ( ! isset($_FILES['profile_photo']) || (int) $_FILES['profile_photo']['error'] === UPLOAD_ERR_NO_FILE)
+					{
+						$error = 'Choose a photo to upload.';
+					}
+					else
+					{
+						$upload_dir = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'profile_uploads';
+						if ( ! is_dir($upload_dir) && ! @mkdir($upload_dir, 0750, TRUE))
+						{
+							$error = 'Photo storage is unavailable. Please try again later.';
+						}
+						else
+						{
+							$config = array(
+								'upload_path' => $upload_dir . DIRECTORY_SEPARATOR,
+								'allowed_types' => 'jpg|jpeg|png|webp',
+								'max_size' => 3072,
+								'max_width' => 6000,
+								'max_height' => 6000,
+								'encrypt_name' => TRUE,
+								'detect_mime' => TRUE,
+								'remove_spaces' => TRUE,
+								'file_ext_tolower' => TRUE,
+							);
+							$this->load->library('upload', $config);
+							if ( ! $this->upload->do_upload('profile_photo'))
+							{
+								$error = trim(strip_tags($this->upload->display_errors('', ' ')));
+							}
+							else
+							{
+								$uploaded = $this->upload->data();
+								$image_info = @getimagesize($uploaded['full_path']);
+								$allowed_mimes = array('image/jpeg', 'image/png', 'image/webp');
+								if ($image_info === FALSE || ! isset($image_info['mime'])
+									|| ! in_array($image_info['mime'], $allowed_mimes, TRUE)
+									|| ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $uploaded['file_name']))
+								{
+									@unlink($uploaded['full_path']);
+									$error = 'The uploaded file is not a supported image. Use a JPEG, PNG, or WebP photo.';
+								}
+								else
+								{
+									$existing_image = $this->Auth_model->resident_profile_image($user_id);
+									$result = $this->Auth_model->save_resident_profile_photo($user_id, $uploaded['file_name']);
+									if (empty($result['ok']))
+									{
+										@unlink($uploaded['full_path']);
+										$error = isset($result['error']) ? $result['error'] : 'Could not save your profile photo.';
+									}
+									else
+									{
+										if (is_string($existing_image)
+											&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $existing_image))
+										{
+											$old_image_path = $upload_dir . DIRECTORY_SEPARATOR . $existing_image;
+											if (is_file($old_image_path) && ! @unlink($old_image_path))
+											{
+												log_message('error', 'Could not remove a previous resident profile picture after photo upload.');
+											}
+										}
+										$this->session->set_flashdata('profile_notice', 'Your profile photo has been saved to your account.');
+										$this->session->unset_userdata('profile_form_token');
+										redirect('portal/profile');
+										return;
+									}
+								}
+							}
+						}
+					}
+				}
+				elseif ($action === 'profile_avatar')
 				{
 					$existing_image = $this->Auth_model->resident_profile_image($user_id);
 					$avatar = (string) $this->input->post('profile_avatar', TRUE);

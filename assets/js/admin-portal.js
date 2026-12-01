@@ -612,19 +612,15 @@
           var status = card.querySelector('.admin-sensor-status');
           var detail = card.querySelector('p:not(.admin-sensor-status)');
           if (!status || !detail) return;
-          if (key === 'esp32' || key === 'ultrasonic' || key === 'power') {
+          if (key === 'esp32' || key === 'ultrasonic') {
             var sensorState = m.sensor_status === 'online' ? 'online' : 'offline';
             status.textContent = sensorState === 'online' ? 'Online' : 'Offline';
             status.className = 'admin-sensor-status admin-sensor-status--' + sensorState;
             card.classList.remove('admin-sensor-card--online', 'admin-sensor-card--offline', 'admin-sensor-card--warning');
             card.classList.add('admin-sensor-card--' + sensorState);
-            detail.textContent = sensorState === 'online' ? 'Telemetry connected; source not reported' : 'No recent telemetry available';
-          } else if (key === 'solar' || key === 'battery') {
-            status.textContent = 'Telemetry unavailable';
-            status.className = 'admin-sensor-status admin-sensor-status--warning';
-            card.classList.remove('admin-sensor-card--online', 'admin-sensor-card--offline', 'admin-sensor-card--warning');
-            card.classList.add('admin-sensor-card--warning');
-            detail.textContent = 'Waiting for ESP power telemetry';
+            detail.textContent = sensorState === 'online'
+              ? (key === 'esp32' ? 'Receiving packets' : 'Distance readings OK')
+              : (key === 'esp32' ? 'No recent telemetry' : 'Check sensor wiring & face');
           }
         });
         var sensorCards = document.querySelectorAll('[data-infra-key]');

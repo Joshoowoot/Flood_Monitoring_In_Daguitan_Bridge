@@ -346,10 +346,15 @@
 }
 
 .auth-body--admin .auth-form .auth-field .auth-code-input {
-	padding-left: 3.25rem;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: 0.7rem 0.9rem;
+	text-align: center;
+	font-size: 1.1rem;
 	font-variant-numeric: tabular-nums;
 	font-weight: 700;
-	letter-spacing: 0.28em;
+	letter-spacing: 0.32em;
 }
 
 .auth-body--admin .auth-form .auth-code-input::placeholder {
@@ -955,5 +960,93 @@
 	.admin-ops-carousel__track {
 		animation: none;
 		transition: none;
+	}
+}
+
+.auth-body--admin-code {
+	grid-template-rows: auto auto auto;
+}
+
+.auth-body--admin-code .auth-shell {
+	align-items: flex-start;
+}
+
+.auth-body--admin-code .auth-panel {
+	height: auto;
+	overflow: visible;
+}
+
+.auth-body--admin-code .auth-card {
+	overflow: visible;
+}
+
+.auth-body--admin-code .auth-card__inner,
+.auth-body--admin-code .auth-form,
+.auth-body--admin-code .auth-field,
+.auth-body--admin-code .auth-field__control {
+	min-width: 0;
+}
+
+.auth-body--admin-code .auth-field__hint {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.auth-body--admin-code .auth-form > .btn {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+}
+
+@media (min-width: 1025px) {
+	.auth-body--admin-code .auth-panel {
+		min-height: min(585px, calc(100dvh - 150px));
+	}
+}
+
+@media (max-width: 1024px) {
+	.auth-body--admin-code .auth-panel {
+		min-height: 0;
+	}
+}
+
+@media (max-width: 420px) {
+	.auth-body--admin-code .auth-form .auth-code-input {
+		padding: 0.65rem 0.7rem;
+		font-size: 1rem;
+		letter-spacing: 0.24em;
+	}
+}
+
+@media (max-height: 700px) {
+	.auth-body--admin-code .auth-top {
+		min-height: 72px;
+		padding-top: 0.45rem;
+		padding-bottom: 0.45rem;
+	}
+
+	.auth-body--admin-code .auth-secure-note {
+		display: none;
+	}
+
+	.auth-body--admin-code .auth-card {
+		padding-top: 0.7rem;
+		padding-bottom: 0.7rem;
+	}
+
+	.auth-body--admin-code .auth-card__inner {
+		gap: 0.55rem;
+	}
+
+	.auth-body--admin-code .auth-form {
+		gap: 0.5rem;
+	}
+
+	.auth-body--admin-code .auth-welcome::after {
+		margin-top: 0.5rem;
+	}
+
+	.auth-body--admin-code .auth-lead {
+		margin-top: 0.25rem;
 	}
 }

@@ -420,19 +420,29 @@ class Auth extends CI_Controller {
 			'smtp_pass' => $smtp['password'],
 			'smtp_crypto' => 'tls',
 			'smtp_timeout' => 15,
-			'mailtype' => 'text',
+			'mailtype' => 'html',
 			'charset' => 'utf-8',
 			'newline' => "\r\n",
 			'crlf' => "\r\n",
 		));
-		$this->email->from($sender, 'MDRRMO Dulag');
+		$this->email->from($sender, 'Daguitan Flood Monitor');
 		$this->email->to($issued['email']);
 		$this->email->subject('Your Daguitan Flood Monitor verification code');
-		$this->email->message(
-			"Hello,\n\nYour six-digit code to verify your Daguitan Flood Monitor resident account is:\n\n"
-			. $issued['code']
-			. "\n\nThis one-time code expires in 10 minutes. If you did not create this account, you can ignore this message."
+		$this->email->set_alt_message(
+			"Your resident account verification code is: " . $issued['code']
+			. "\n\nEnter this code on the resident verification page to activate your account."
+			. "\n\nThis code expires in 10 minutes. Never share it with anyone."
+			. "\n\nIf you did not start account verification, you can ignore this email."
 		);
+		$this->email->message($this->load->view('emails/security_code', array(
+			'eyebrow' => 'Resident account verification',
+			'heading' => 'Verify your email address',
+			'intro' => 'Enter this code on the resident verification page to activate your account.',
+			'code' => $issued['code'],
+			'expiry_notice' => 'This code expires in 10 minutes.',
+			'expiry_detail' => 'If it expires, request a new code from the verification page.',
+			'closing_note' => 'If you did not start resident account verification, you can ignore this email. No action is needed.',
+		), TRUE));
 		$sent = $this->email->send();
 		if ( ! $sent)
 		{

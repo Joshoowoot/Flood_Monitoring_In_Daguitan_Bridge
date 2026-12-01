@@ -355,63 +355,21 @@ class Auth_model extends CI_Model {
 		}
 	}
 
-	public function is_admin_trusted_device($user_id, $auth_version, $token)
+	public function admin_password_failures_require_email_code($username, $ip_address)
 	{
-		if ((int) $user_id < 1 || ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
-		{
-			return FALSE;
-		}
-
 		$query = $this->db
-			->select('token_hash')
-			->where('token_hash', hash('sha256', $token))
-			->where('user_id', (int) $user_id)
-			->where('auth_version', (int) $auth_version)
-			->where('expires_at >=', time())
+			->where('throttle_key', $this->admin_password_failure_key($username, $ip_address))
 			->limit(1)
-			->get('admin_trusted_devices');
+			->get('auth_login_throttles');
 		if ( ! $query)
 		{
-			$this->security_storage_error('Could not check the administrator trusted-device state.');
+			$this->security_storage_error('Could not read the administrator password-failure state.');
 		}
 
-		return (bool) $query->row_array();
-	}
-
-	public function remember_admin_trusted_device($user_id, $auth_version, $token, $expires_at)
-	{
-		if ((int) $user_id < 1 || ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token)
-			|| (int) $expires_at <= time())
-		{
-			$this->security_storage_error('Invalid administrator trusted-device data.');
-		}
-
-		$ok = $this->db->insert('admin_trusted_devices', array(
-			'token_hash' => hash('sha256', $token),
-			'user_id' => (int) $user_id,
-			'auth_version' => (int) $auth_version,
-			'expires_at' => (int) $expires_at,
-		));
-		if ( ! $ok)
-		{
-			$this->security_storage_error('Could not save the administrator trusted-device state.');
-		}
-	}
-
-	public function forget_admin_trusted_device($token)
-	{
-		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
-		{
-			return;
-		}
-
-		$ok = $this->db
-			->where('token_hash', hash('sha256', $token))
-			->delete('admin_trusted_devices');
-		if ( ! $ok)
-		{
-			$this->security_storage_error('Could not remove the administrator trusted-device state.');
-		}
+		$row = $query->row_array();
+		return $row
+			&& (time() - (int) $row['window_started_at']) < 900
+			&& (int) $row['attempt_count'] >= 3;
 	}
 
 	public function revoke_admin_trusted_devices($user_id)
@@ -1031,6 +989,28 @@ class Auth_model extends CI_Model {
 			$error = $this->db->error();
 			log_message('error', 'Could not save resident profile avatar: ' . (isset($error['message']) ? $error['message'] : 'database update failed'));
 			return array('ok' => FALSE, 'error' => 'Could not save your profile avatar. Please try again.');
+		}
+
+		return array('ok' => TRUE);
+	}
+
+	public function save_resident_profile_photo($user_id, $filename)
+	{
+		if ((int) $user_id < 1 || ! is_string($filename)
+			|| ! preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename))
+		{
+			return array('ok' => FALSE, 'error' => 'Choose a valid profile photo and try again.');
+		}
+
+		$ok = $this->db
+			->where('id', (int) $user_id)
+			->where('role', 'user')
+			->update('users', array('profile_image' => $filename));
+		if ( ! $ok)
+		{
+			$error = $this->db->error();
+			log_message('error', 'Could not save resident profile photo: ' . (isset($error['message']) ? $error['message'] : 'database update failed'));
+			return array('ok' => FALSE, 'error' => 'Could not save your profile photo. Please try again.');
 		}
 
 		return array('ok' => TRUE);

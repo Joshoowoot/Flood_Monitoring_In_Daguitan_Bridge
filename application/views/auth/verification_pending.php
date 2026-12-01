@@ -172,5 +172,6 @@ $asset_v = '20261201-resident-email-code-v4';
 			})();
 		</script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape(base_url('assets/js/error-feedback-sound.js?v=20261201-error-sound-v1')); ?>"></script>
 </body>
 </html>

@@ -2,10 +2,30 @@
 $reports = isset($reports) && is_array($reports) ? $reports : array();
 $report_statuses = isset($report_statuses) && is_array($report_statuses) ? $report_statuses : array();
 $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
+$report_trend = isset($report_trend) && is_array($report_trend) ? $report_trend : array();
+$report_trend_error = isset($report_trend_error) ? (string) $report_trend_error : '';
+$report_export_query = http_build_query(array_filter(array(
+	'status' => isset($status_filter) ? $status_filter : '',
+	'barangay' => isset($barangay_filter) ? $barangay_filter : '',
+), function ($value) {
+	return $value !== '';
+}));
+$report_export_url = site_url('admin/community-reports-export-pdf') . ($report_export_query !== '' ? '?' . $report_export_query : '');
 $status_counts = array_fill_keys(array_keys($report_statuses), 0);
 foreach ($reports as $report)
 {
 	if (isset($report['status']) && isset($status_counts[$report['status']])) $status_counts[$report['status']]++;
+}
+$top_report_label = 'No reports in this period';
+$top_report_count = 0;
+$report_trend_totals = isset($report_trend['totals']) && is_array($report_trend['totals']) ? $report_trend['totals'] : array();
+foreach ($report_trend_totals as $type => $count)
+{
+	if ((int) $count > $top_report_count)
+	{
+		$top_report_label = isset($report_trend['types'][$type]) ? $report_trend['types'][$type] : 'Community report';
+		$top_report_count = (int) $count;
+	}
 }
 ?>
 <div class="admin-community-reports">
@@ -31,6 +51,30 @@ foreach ($reports as $report)
 				</div>
 			<?php endforeach; ?>
 		</div>
+	</section>
+	<section class="admin-community-reports__trend" aria-labelledby="communityReportTrendTitle">
+		<header class="admin-community-reports__trend-head">
+			<div>
+				<p class="admin-kicker">Issue activity</p>
+				<h2 id="communityReportTrendTitle">Community report trends</h2>
+				<p>Daily reports by issue type over the last 90 days.</p>
+			</div>
+			<div class="admin-community-reports__top-issue" role="status" aria-live="polite">
+				<span>Most reported issue</span>
+				<strong><?php echo html_escape($top_report_label); ?></strong>
+				<small><?php echo number_format($top_report_count); ?> <?php echo $top_report_count === 1 ? 'report' : 'reports'; ?></small>
+			</div>
+		</header>
+		<?php if ($report_trend_error !== ''): ?>
+			<p class="admin-community-reports__trend-error" role="alert"><?php echo html_escape($report_trend_error); ?></p>
+		<?php else: ?>
+			<div class="admin-community-reports__chart" data-community-report-chart>
+				<svg viewBox="0 0 820 300" role="img" aria-label="Daily community reports by type over the last 90 days"></svg>
+			</div>
+			<ul class="admin-community-reports__trend-legend" data-community-report-legend aria-label="Report type totals"></ul>
+			<p class="admin-community-reports__trend-note">The chart follows the selected status and barangay filters.</p>
+			<script type="application/json" id="communityReportTrendData"><?php echo json_encode($report_trend, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+		<?php endif; ?>
 	</section>
 	<section class="admin-community-reports__filter-panel" aria-labelledby="communityReportFiltersTitle">
 		<div class="admin-community-reports__filter-head">
@@ -67,7 +111,13 @@ foreach ($reports as $report)
 			<p class="admin-kicker">Resident submissions</p>
 			<h2 id="communityReportQueueTitle">Report queue</h2>
 		</div>
-		<p>Open a report to review the full submission and follow-up options.</p>
+		<div class="admin-community-reports__queue-actions">
+			<p>Open a report to review the full submission and follow-up options.</p>
+			<a class="btn btn--ghost btn--compact admin-community-reports__download" href="<?php echo html_escape($report_export_url); ?>">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20v-16.5Z"/><path d="M14 3.5v4h4M8.5 13h7M8.5 16h7"/></svg>
+				<span>Download formal PDF</span>
+			</a>
+		</div>
 	</div>
 	<?php if (empty($reports)): ?>
 		<div class="admin-community-reports__empty">

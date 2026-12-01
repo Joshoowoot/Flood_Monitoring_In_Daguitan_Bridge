@@ -16,7 +16,14 @@
 
   const storageKey = "daguitanFamilyEvacuationPlan";
   const reviewIntervalMs = 90 * 24 * 60 * 60 * 1000;
-  const textFields = ["meetingPoint", "evacuationPlace", "contactName", "contactPhone"];
+  const fieldNames = [
+    "meetingPoint",
+    "evacuationPlace",
+    "contactName",
+    "contactPhone",
+    "householdCount",
+    "transportAssistance",
+  ];
   const supportOptions = [...form.querySelectorAll('input[name="supportNeeds"]')];
   let lastReviewedAt = "";
 
@@ -29,7 +36,7 @@
   const renderReviewReminder = () => {
     review.dataset.state = "current";
     if (!lastReviewedAt) {
-      review.textContent = "Save your plan after reviewing it with your household to start the 90-day review reminder. Update it sooner whenever contacts, destinations, or support needs change.";
+      review.textContent = "Save your plan after reviewing it with your household to start the 90-day review reminder. Update it sooner whenever household size, transport needs, contacts, destinations, or support needs change.";
       return;
     }
 
@@ -44,14 +51,17 @@
     const due = Date.now() >= dueDate.getTime();
     review.dataset.state = due ? "due" : "current";
     review.textContent = due
-      ? `Plan review is due. It was last reviewed ${formatDate(reviewedDate)}; review and save it again. Update sooner whenever contacts, destinations, or support needs change.`
-      : `Last reviewed ${formatDate(reviewedDate)}. Review again by ${formatDate(dueDate)}, or sooner whenever contacts, destinations, or support needs change.`;
+      ? `Plan review is due. It was last reviewed ${formatDate(reviewedDate)}; review and save it again. Update sooner whenever household size, transport needs, contacts, destinations, or support needs change.`
+      : `Last reviewed ${formatDate(reviewedDate)}. Review again by ${formatDate(dueDate)}, or sooner whenever household size, transport needs, contacts, destinations, or support needs change.`;
   };
 
   const setPlan = (plan) => {
-    textFields.forEach((name) => {
+    fieldNames.forEach((name) => {
       const field = form.elements.namedItem(name);
-      field.value = typeof plan[name] === "string" ? plan[name].slice(0, field.maxLength) : "";
+      const savedValue = typeof plan[name] === "string" || typeof plan[name] === "number"
+        ? String(plan[name])
+        : "";
+      field.value = field.maxLength >= 0 ? savedValue.slice(0, field.maxLength) : savedValue;
     });
     const selected = Array.isArray(plan.supportNeeds) ? plan.supportNeeds : [];
     supportOptions.forEach((option) => {
@@ -63,7 +73,7 @@
 
   const readPlan = () => {
     const plan = {};
-    textFields.forEach((name) => {
+    fieldNames.forEach((name) => {
       plan[name] = form.elements.namedItem(name).value.trim();
     });
     plan.supportNeeds = supportOptions.filter((option) => option.checked).map((option) => option.value);
@@ -177,6 +187,8 @@
         evacuationPlace: plan.evacuationPlace,
         contactName: plan.contactName,
         contactPhone: plan.contactPhone,
+        householdCount: plan.householdCount,
+        transportAssistance: plan.transportAssistance,
         supportNeeds: plan.supportNeeds,
         lastReviewedAt: plan.lastReviewedAt,
       });
@@ -237,6 +249,12 @@
         "",
         `Family meeting point: ${plan.meetingPoint || "Not set"}`,
         `Evacuation destination: ${plan.evacuationPlace || "Not set"}`,
+        `People expected to evacuate: ${plan.householdCount || "Not provided"}`,
+        `Transport assistance: ${{
+          needed: "Assistance is needed",
+          not_needed: "No assistance needed",
+          unsure: "Not sure yet",
+        }[plan.transportAssistance] || "Not provided"}`,
         `Out-of-area contact: ${plan.contactName || "Not set"}`,
         `Contact phone: ${plan.contactPhone || "Not set"}`,
         "",

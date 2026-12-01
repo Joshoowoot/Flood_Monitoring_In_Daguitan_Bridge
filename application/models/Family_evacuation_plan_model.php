@@ -12,6 +12,8 @@ class Family_evacuation_plan_model extends CI_Model {
 		'Pets or service animals',
 	);
 
+	protected $transport_options = array('needed', 'not_needed', 'unsure');
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -57,6 +59,26 @@ class Family_evacuation_plan_model extends CI_Model {
 			return array('ok' => FALSE, 'error' => 'Add the evacuation destination assigned by your barangay before sharing your plan.');
 		}
 
+		$household_count_value = isset($input['householdCount']) && is_scalar($input['householdCount'])
+			? trim((string) $input['householdCount'])
+			: '';
+		$household_count = NULL;
+		if ($household_count_value !== '')
+		{
+			if ( ! preg_match('/^\d+$/D', $household_count_value) || (int) $household_count_value < 1 || (int) $household_count_value > 50)
+			{
+				return array('ok' => FALSE, 'error' => 'Enter a whole number from 1 to 50 for people expected to evacuate.');
+			}
+			$household_count = (int) $household_count_value;
+		}
+		$transport_assistance = isset($input['transportAssistance']) && is_scalar($input['transportAssistance'])
+			? trim((string) $input['transportAssistance'])
+			: '';
+		if ($transport_assistance !== '' && ! in_array($transport_assistance, $this->transport_options, TRUE))
+		{
+			return array('ok' => FALSE, 'error' => 'Select a valid transport-assistance option or leave it blank.');
+		}
+
 		$support_needs = isset($input['supportNeeds']) && is_array($input['supportNeeds']) ? $input['supportNeeds'] : array();
 		$support_needs = array_values(array_unique(array_map('strval', $support_needs)));
 		if (count(array_diff($support_needs, $this->support_options)) > 0)
@@ -89,6 +111,8 @@ class Family_evacuation_plan_model extends CI_Model {
 			'evacuation_place' => $plan['evacuationPlace'],
 			'contact_name' => $plan['contactName'],
 			'contact_phone' => $plan['contactPhone'],
+			'household_count' => $household_count,
+			'transport_assistance' => $transport_assistance,
 			'support_needs' => $support_json,
 			'last_reviewed_at' => $reviewed_timestamp === FALSE ? NULL : date('Y-m-d H:i:s', $reviewed_timestamp),
 			'consented_at' => $now,
@@ -125,14 +149,19 @@ class Family_evacuation_plan_model extends CI_Model {
 		return TRUE;
 	}
 
-	public function all_shared($search = '')
+	public function all_shared($search = '', $barangay = '')
 	{
 		$this->db
-			->select('p.meeting_point, p.evacuation_place, p.contact_name, p.contact_phone, p.support_needs, p.last_reviewed_at, p.consented_at, p.shared_at, p.updated_at, u.name, u.barangay')
+			->select('p.meeting_point, p.evacuation_place, p.contact_name, p.contact_phone, p.household_count, p.transport_assistance, p.support_needs, p.last_reviewed_at, p.consented_at, p.shared_at, p.updated_at, u.name, u.barangay')
 			->from('family_evacuation_plans p')
 			->join('users u', 'u.id = p.user_id', 'inner')
 			->where('u.role', 'user')
 			->order_by('p.updated_at', 'DESC');
+		$barangay = trim((string) $barangay);
+		if ($barangay !== '')
+		{
+			$this->db->where('u.barangay', $barangay);
+		}
 		$search = trim((string) $search);
 		if ($search !== '')
 		{
@@ -165,6 +194,8 @@ class Family_evacuation_plan_model extends CI_Model {
 			`evacuation_place` VARCHAR(120) NOT NULL,
 			`contact_name` VARCHAR(80) NOT NULL DEFAULT \'\',
 			`contact_phone` VARCHAR(32) NOT NULL DEFAULT \'\',
+			`household_count` SMALLINT UNSIGNED NULL,
+			`transport_assistance` VARCHAR(16) NOT NULL DEFAULT \'\',
 			`support_needs` TEXT NOT NULL,
 			`last_reviewed_at` DATETIME NULL,
 			`consented_at` DATETIME NOT NULL,
@@ -176,6 +207,18 @@ class Family_evacuation_plan_model extends CI_Model {
 		if ( ! $this->db->query($sql))
 		{
 			log_message('error', 'Could not create family evacuation plan sharing storage.');
+			return;
+		}
+		foreach (array(
+			'household_count' => 'SMALLINT UNSIGNED NULL',
+			'transport_assistance' => 'VARCHAR(16) NOT NULL DEFAULT \'\'',
+		) as $column => $definition)
+		{
+			if ( ! $this->db->field_exists($column, 'family_evacuation_plans')
+				&& ! $this->db->query('ALTER TABLE `family_evacuation_plans` ADD COLUMN `' . $column . '` ' . $definition))
+			{
+				log_message('error', 'Could not add the ' . $column . ' field to family evacuation plan storage.');
+			}
 		}
 	}
 }

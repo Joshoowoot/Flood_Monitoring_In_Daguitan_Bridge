@@ -55,7 +55,21 @@ $recipient_count = count($recipients);
 		</form>
 	</div>
 	<?php if (! empty($sms_error)): ?><p class="admin-notice admin-notice--error" role="alert"><?php echo html_escape($sms_error); ?></p><?php endif; ?>
-	<?php if (! empty($sms_success)): ?><div class="admin-notice admin-notice--sms-toast" role="status" aria-live="polite" aria-atomic="true" data-sms-success-toast><?php echo html_escape($sms_success); ?></div><?php endif; ?>
+	<?php if (! empty($sms_success)): ?>
+		<div class="admin-notice admin-notice--sms-toast" role="status" aria-live="polite" aria-atomic="true" data-sms-success-toast>
+			<span class="admin-sms-toast__icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="m6 12 4 4 8-8"/></svg>
+			</span>
+			<div class="admin-sms-toast__content">
+				<strong class="admin-sms-toast__eyebrow">Request accepted by iProg</strong>
+				<p class="admin-sms-toast__message"><?php echo html_escape($sms_success); ?></p>
+				<p class="admin-sms-toast__delivery">Queue acceptance does not confirm delivery to the recipient's handset.</p>
+			</div>
+			<button class="admin-sms-toast__close" type="button" data-sms-toast-close aria-label="Dismiss SMS status">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+			</button>
+		</div>
+	<?php endif; ?>
 	<?php if ($sms_auto_last_result !== NULL): ?>
 		<?php
 		$auto_sent = isset($sms_auto_last_result['sent']) ? (int) $sms_auto_last_result['sent'] : 0;
@@ -188,12 +202,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
 	const successToast = document.querySelector('[data-sms-success-toast]');
 	if (successToast) {
-		window.setTimeout(function () {
+		const dismissSuccessToast = function () {
+			if (!successToast.isConnected || successToast.classList.contains('is-dismissing')) return;
 			successToast.classList.add('is-dismissing');
 			window.setTimeout(function () {
 				successToast.remove();
 			}, 300);
-		}, 5000);
+		};
+		const closeSuccessToast = successToast.querySelector('[data-sms-toast-close]');
+		if (closeSuccessToast) closeSuccessToast.addEventListener('click', dismissSuccessToast);
+		window.setTimeout(function () {
+			if (successToast.isConnected) dismissSuccessToast();
+		}, 8000);
 	}
 
     const form = document.querySelector('.admin-sms-form');

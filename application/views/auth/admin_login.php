@@ -18,9 +18,9 @@
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-login.css?v=20261127-admin-login-v15">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-login.css?v=20261201-code-layout-v1">
 </head>
-<body class="auth-body auth-body--admin">
+<body class="auth-body auth-body--admin<?php echo $email_challenge_active ? ' auth-body--admin-code' : ''; ?>">
 	<div class="auth-bg" aria-hidden="true"></div>
 
 	<header class="auth-top">
@@ -47,7 +47,7 @@
 							Secure access
 						</p>
 						<h1>Administrator Sign In</h1>
-						<p class="auth-lead">Enter your credentials to access the MDRRMO operations console.</p>
+						<p class="auth-lead"><?php echo $email_challenge_active ? 'Enter the email code to finish secure sign-in.' : 'Enter your credentials to access the MDRRMO operations console.'; ?></p>
 					</header>
 					<div class="auth-secure-note auth-secure-note--<?php echo html_escape($station_health['status']); ?>" role="status">
 						<span class="auth-secure-note__icon" aria-hidden="true">
@@ -63,7 +63,7 @@
 					<form method="post" action="<?php echo site_url('admin'); ?>" class="auth-form" id="adminLoginForm" autocomplete="on">
 						<?php echo csrf_field(); ?>
 						<?php if ($email_challenge_active): ?>
-							<p class="auth-field__hint">A 6-digit sign-in code was sent to the MDRRMO email address. It expires in 5 minutes. After verification, this browser is remembered for 89 days. Three incorrect password attempts within 15 minutes will require email verification again on your next successful sign-in.</p>
+							<p class="auth-field__hint">Password accepted. Three recent failed attempts require the emailed 6-digit code. It expires in 5 minutes.</p>
 							<label class="auth-field">
 								<span class="auth-field__label">Email verification code</span>
 								<span class="auth-field__control">
@@ -288,6 +288,7 @@
 			startRotation();
 		})();
 	</script>
+	<script src="<?php echo html_escape(base_url('assets/js/error-feedback-sound.js?v=20261201-error-sound-v1')); ?>"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

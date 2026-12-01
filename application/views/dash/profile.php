@@ -21,7 +21,7 @@ $selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261201-inclusive-avatars-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261201-profile-picture-layout-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
@@ -37,7 +37,7 @@ $selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_
 				<div class="hero__copy">
 					<p class="eyebrow">Resident account</p>
 					<h1>My Profile</h1>
-					<p class="lede">Manage your resident account details, contact number, avatar, and password in one place.</p>
+					<p class="lede">Manage your resident account details, profile photo or avatar, contact number, and password in one place.</p>
 				</div>
 			</section>
 			<?php if ( ! empty($profile_notice)): ?>
@@ -63,38 +63,60 @@ $selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_
 							<img class="profile-picture-card__image" src="<?php echo html_escape(site_url('portal/profile-image')); ?>" alt="Your profile picture">
 							<div>
 								<p class="card-kicker">Your account</p>
-								<h2>Profile avatar</h2>
-								<p class="profile-card__intro">Pick an original, inclusive illustration. Your choice stays with your account after you sign out.</p>
+								<h2>Profile picture</h2>
+								<p class="profile-card__intro">Choose an illustrated avatar or upload a personal photo. Your profile picture appears throughout the resident portal.</p>
 							</div>
 						</div>
-						<form class="profile-picture-form" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>">
-							<?php echo csrf_field(); ?>
-							<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
-							<input type="hidden" name="action" value="profile_avatar">
-							<fieldset class="profile-avatar-picker">
-								<legend>Choose an avatar</legend>
-								<p class="profile-avatar-picker__hint">A welcoming collection of illustrated portraits for every resident.</p>
-								<div class="profile-avatar-picker__grid">
-									<?php foreach ($profile_avatars as $avatar_key => $avatar): ?>
-										<label class="profile-avatar-choice">
-											<input
-												type="radio"
-												name="profile_avatar"
-												value="<?php echo html_escape($avatar_key); ?>"
-												data-avatar-preview="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>"
-												<?php echo $selected_profile_avatar === $avatar_key ? 'checked' : ''; ?>
-												required
-											>
-											<span class="profile-avatar-choice__art">
-												<img src="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>" alt="" loading="lazy">
-											</span>
-											<span class="profile-avatar-choice__name"><?php echo html_escape($avatar['label']); ?></span>
-										</label>
-									<?php endforeach; ?>
+						<div class="profile-picture-options">
+							<form class="profile-picture-form profile-picture-mode" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>">
+								<?php echo csrf_field(); ?>
+								<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
+								<input type="hidden" name="action" value="profile_avatar">
+								<fieldset class="profile-avatar-picker">
+									<legend>Illustrated avatars</legend>
+									<p class="profile-avatar-picker__hint">Select a portrait for your resident account.</p>
+									<div class="profile-avatar-picker__grid">
+										<?php foreach ($profile_avatars as $avatar_key => $avatar): ?>
+											<label class="profile-avatar-choice">
+												<input
+													type="radio"
+													name="profile_avatar"
+													value="<?php echo html_escape($avatar_key); ?>"
+													data-avatar-preview="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>"
+													<?php echo $selected_profile_avatar === $avatar_key ? 'checked' : ''; ?>
+													required
+												>
+												<span class="profile-avatar-choice__art">
+													<img src="<?php echo html_escape($asset_url . 'img/resident-avatars/' . $avatar['file']); ?>" alt="" loading="lazy">
+												</span>
+												<span class="profile-avatar-choice__name"><?php echo html_escape($avatar['label']); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
+								</fieldset>
+								<button class="btn btn--primary profile-avatar-picker__save" type="submit">Save avatar</button>
+							</form>
+							<form class="profile-photo-form profile-picture-mode" method="post" action="<?php echo html_escape(site_url('portal/profile')); ?>" enctype="multipart/form-data">
+								<?php echo csrf_field(); ?>
+								<input type="hidden" name="profile_form_token" value="<?php echo html_escape($profile_form_token); ?>">
+								<input type="hidden" name="action" value="profile_photo">
+								<div class="profile-photo-form__heading">
+									<p class="profile-photo-form__eyebrow">Personal photo</p>
+									<h3>Upload your own</h3>
+									<p>Use a clear, recognizable photo of yourself.</p>
 								</div>
-							</fieldset>
-							<button class="btn btn--primary profile-avatar-picker__save" type="submit">Save avatar</button>
-						</form>
+								<label class="profile-photo-form__field" for="profilePhoto">
+									<span class="profile-photo-form__icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+									</span>
+									<span class="profile-photo-form__choose">Choose a photo</span>
+									<input id="profilePhoto" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="profilePhotoHelp" required>
+									<small id="profilePhotoHelp">JPG, PNG, or WebP · Up to 3 MB</small>
+								</label>
+								<button class="btn btn--primary" type="submit">Save photo</button>
+								<p class="profile-photo-form__note">Your original image is kept as-is and can be changed anytime.</p>
+							</form>
+						</div>
 					</article>
 					<article class="glass-card profile-card">
 						<p class="card-kicker">Personal information</p>
@@ -191,7 +213,7 @@ $selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_
 		</a>
 	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-profile.js?v=20261201-inclusive-avatars-v1"></script>

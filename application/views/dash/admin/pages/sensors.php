@@ -24,15 +24,12 @@ if ($m['age_seconds'] !== NULL)
 }
 $sensor_groups = array(
 	'Bridge station' => array('esp32' => 'ESP32 controller', 'ultrasonic' => 'JSN-SR04T ultrasonic'),
-	'Connectivity and power' => array('internet' => 'Internet / cloud sync', 'power' => 'Power supply', 'solar' => 'Solar panel', 'battery' => 'Battery'),
+	'Connectivity' => array('internet' => 'Internet / cloud sync'),
 );
 $sensor_codes = array(
 	'esp32' => 'MCU',
 	'ultrasonic' => 'US',
 	'internet' => 'NET',
-	'power' => 'PWR',
-	'solar' => 'SOL',
-	'battery' => 'BAT',
 );
 $sensor_count = 0;
 $online_count = 0;
@@ -95,15 +92,6 @@ foreach ($sensor_groups as $group_sensors)
 							</div>
 							<h3><?php echo html_escape($title); ?></h3>
 							<p class="admin-sensor-card__detail"><?php echo html_escape($d['detail']); ?></p>
-							<?php if ($key === 'battery' && isset($d['pct'])): ?>
-								<?php $battery_pct = max(0, min(100, (int) $d['pct'])); ?>
-								<div class="admin-sensor-battery">
-									<div><span>Battery charge</span><strong><?php echo $battery_pct; ?>%</strong></div>
-									<div class="gauge gauge--green" role="progressbar" aria-label="Battery charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo $battery_pct; ?>">
-										<div class="gauge__fill" style="width:<?php echo $battery_pct; ?>%"></div>
-									</div>
-								</div>
-							<?php endif; ?>
 						</article>
 					<?php endforeach; ?>
 				</div>

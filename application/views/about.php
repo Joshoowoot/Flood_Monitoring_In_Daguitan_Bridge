@@ -448,7 +448,7 @@ foreach ($about_slide_groups as $about_slide_group) {
 	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261127-csrf-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
 	<?php endif; ?>
 	<script>
 		(function () {

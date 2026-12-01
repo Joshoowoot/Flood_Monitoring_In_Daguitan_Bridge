@@ -257,6 +257,7 @@ $asset_v = '20261127-csrf-auth-v1';
 			checkUsernameUrl: <?php echo json_encode(site_url('signup/check-username')); ?>
 		};
 	</script>
+	<script src="<?php echo html_escape(base_url('assets/js/error-feedback-sound.js?v=20261201-error-sound-v1')); ?>"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/auth.js?v=<?php echo $asset_v; ?>"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>

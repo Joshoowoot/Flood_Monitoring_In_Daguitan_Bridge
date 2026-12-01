@@ -80,6 +80,7 @@ $route['admin/reports_export'] = 'admin/reports_export';
 $route['admin/residents_export'] = 'admin/residents_export';
 $route['admin/residents_export_pdf'] = 'admin/residents_export_pdf';
 $route['admin/community-reports'] = 'admin/community_reports';
+$route['admin/community-reports-export-pdf'] = 'admin/community_reports_export_pdf';
 $route['admin/family-plans'] = 'admin/family_plans';
 $route['admin/community-report-photo/(:num)'] = 'admin/community_report_photo/$1';
 $route['admin/alert_acknowledge_all'] = 'admin/alert_acknowledge_all';

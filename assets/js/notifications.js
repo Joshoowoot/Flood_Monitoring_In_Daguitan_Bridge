@@ -25,9 +25,15 @@
   var knownNotificationIds = Object.create(null);
   var notificationListInitialized = false;
   var alertedNotificationIds = Object.create(null);
-  var alertAudioContext = null;
+  var notificationScript = document.currentScript || document.querySelector('script[src*="notifications.js"]');
+  var notificationAudioUrl = new URL('../audio/ding_ding.mp3', notificationScript ? notificationScript.src : window.location.href);
+  var notificationAudio = new Audio(notificationAudioUrl.href);
+  var notificationAudioUnlocked = false;
+  var notificationAudioUnlocking = false;
   var soundPreferenceKey = 'daguitanNotificationSound';
   var soundEnabled = true;
+  notificationAudio.preload = 'auto';
+  notificationAudio.volume = 0.75;
 
   try {
     soundEnabled = window.localStorage.getItem(soundPreferenceKey) !== 'off';
@@ -38,70 +44,76 @@
   function updateSoundButton() {
     if (!soundButton) return;
     soundButton.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
-    soundButton.setAttribute('aria-label', soundEnabled ? 'Turn notification alarm off' : 'Turn notification alarm on');
-    if (soundLabel) soundLabel.textContent = soundEnabled ? 'Alert sound on' : 'Alert sound off';
+    soundButton.setAttribute('aria-label', soundEnabled ? 'Turn notification sound off' : 'Turn notification sound on');
+    if (soundLabel) soundLabel.textContent = soundEnabled ? 'Notification sound on' : 'Notification sound off';
   }
 
-  function playAlertTone() {
-    var AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-    if (!soundEnabled || !AudioContextConstructor) return;
+  function playNotificationSound() {
+    if (!soundEnabled) return;
 
     try {
-      if (!alertAudioContext) alertAudioContext = new AudioContextConstructor();
-      var context = alertAudioContext;
-      var playChime = function () {
-        if (context.state !== 'running') return;
-        var notes = [880, 1175, 880, 1568, 1175, 1568];
-        notes.concat(notes).forEach(function (frequency, index) {
-          var start = context.currentTime + 0.025 + index * 0.22;
-          var oscillator = context.createOscillator();
-          var gain = context.createGain();
-          oscillator.type = 'triangle';
-          oscillator.frequency.setValueAtTime(frequency, start);
-          gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.exponentialRampToValueAtTime(0.38, start + 0.02);
-          gain.gain.setValueAtTime(0.38, start + 0.12);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
-          oscillator.connect(gain);
-          gain.connect(context.destination);
-          oscillator.start(start);
-          oscillator.stop(start + 0.21);
-        });
-      };
-
-      if (context.state === 'running') {
-        playChime();
-      } else {
-        context.resume().then(playChime).catch(function (error) {
+      notificationAudio.muted = false;
+      notificationAudio.pause();
+      notificationAudio.currentTime = 0;
+      var playback = notificationAudio.play();
+      if (playback && typeof playback.then === 'function') {
+        playback.then(function () {
+          notificationAudioUnlocked = true;
+        }).catch(function (error) {
           console.warn('Notification sound could not be played.', error);
         });
+      } else {
+        notificationAudioUnlocked = true;
       }
     } catch (error) {
       console.warn('Notification sound could not be played.', error);
     }
   }
 
+  notificationAudio.addEventListener('error', function () {
+    if (notificationAudio.error) {
+      console.warn('The notification sound file could not be loaded.', notificationAudio.error);
+    }
+  });
+
   function alertNewNotification(id, playSound) {
     var key = String(id || '');
     if (!key || alertedNotificationIds[key]) return false;
     alertedNotificationIds[key] = true;
-    if (playSound !== false && !document.hidden) playAlertTone();
+    if (playSound !== false && !document.hidden) playNotificationSound();
     return true;
   }
 
-  function unlockAlertAudio() {
-    if (!soundEnabled || !window.AudioContext && !window.webkitAudioContext) return;
+  function unlockNotificationAudio() {
+    if (!soundEnabled || notificationAudioUnlocked || notificationAudioUnlocking) return;
+    notificationAudioUnlocking = true;
     try {
-      if (!alertAudioContext) {
-        var AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-        alertAudioContext = new AudioContextConstructor();
-      }
-      if (alertAudioContext.state === 'suspended') {
-        alertAudioContext.resume().catch(function (error) {
-          console.warn('Notification audio could not be enabled.', error);
+      notificationAudio.muted = true;
+      var unlock = notificationAudio.play();
+      if (unlock && typeof unlock.then === 'function') {
+        unlock.then(function () {
+          notificationAudio.pause();
+          notificationAudio.currentTime = 0;
+          notificationAudio.muted = false;
+          notificationAudioUnlocked = true;
+          notificationAudioUnlocking = false;
+        }).catch(function (error) {
+          notificationAudio.muted = false;
+          notificationAudioUnlocking = false;
+          if (error.name !== 'AbortError') {
+            console.warn('Notification audio could not be enabled.', error);
+          }
         });
+      } else {
+        notificationAudio.pause();
+        notificationAudio.currentTime = 0;
+        notificationAudio.muted = false;
+        notificationAudioUnlocked = true;
+        notificationAudioUnlocking = false;
       }
     } catch (error) {
+      notificationAudio.muted = false;
+      notificationAudioUnlocking = false;
       console.warn('Notification audio could not be enabled.', error);
     }
   }
@@ -276,7 +288,7 @@
         freshUnread.forEach(function (id) {
           shouldPlayAlert = alertNewNotification(id, false) || shouldPlayAlert;
         });
-        if (shouldPlayAlert && !document.hidden) playAlertTone();
+        if (shouldPlayAlert && !document.hidden) playNotificationSound();
         setBadge(data.unread);
         renderItems();
         fetchFailureCount = 0;
@@ -567,7 +579,7 @@
 
   if (btn) {
     btn.addEventListener('click', function (e) {
-      unlockAlertAudio();
+      unlockNotificationAudio();
       e.stopPropagation();
       setOpen(!open);
     });
@@ -583,14 +595,15 @@
       }
       updateSoundButton();
       if (soundEnabled) {
-        unlockAlertAudio();
-        playAlertTone();
+        playNotificationSound();
       }
     });
   }
 
-  document.addEventListener('pointerdown', unlockAlertAudio, { once: true, capture: true });
-  document.addEventListener('keydown', unlockAlertAudio, { once: true, capture: true });
+  document.addEventListener('pointerdown', function (event) {
+    if (!soundButton || !soundButton.contains(event.target)) unlockNotificationAudio();
+  }, { once: true, capture: true });
+  document.addEventListener('keydown', unlockNotificationAudio, { once: true, capture: true });
 
   if (navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener('message', function (event) {
@@ -681,7 +694,6 @@
     if (e.key === 'Escape' && open) setOpen(false);
   });
 
-  if (soundButton) soundButton.addEventListener('pointerdown', unlockAlertAudio, { capture: true });
   fetchList(false);
   setInterval(function () {
     if (!document.hidden && navigator.onLine) fetchList(false);

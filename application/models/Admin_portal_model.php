@@ -270,21 +270,6 @@ class Admin_portal_model extends CI_Model {
 				'status' => $internet ? 'online' : 'offline',
 				'detail' => isset($sync['internet_label']) ? $sync['internet_label'] : ($internet ? 'Online' : 'Offline'),
 			),
-			'power' => array(
-				'label'  => 'Power supply',
-				'status' => $online ? 'online' : 'offline',
-				'detail' => $online ? 'Telemetry connected; source not reported' : 'No telemetry available',
-			),
-			'solar' => array(
-				'label'  => 'Solar panel',
-				'status' => 'warning',
-				'detail' => 'Telemetry unavailable',
-			),
-			'battery' => array(
-				'label'  => 'Battery',
-				'status' => 'warning',
-				'detail' => 'Telemetry unavailable',
-			),
 			'last_reading' => isset($monitor['last_updated']) ? $monitor['last_updated'] : '—',
 			'last_error'   => ($monitor['sensor_status'] === 'offline') ? 'No packet within offline window' : NULL,
 		);

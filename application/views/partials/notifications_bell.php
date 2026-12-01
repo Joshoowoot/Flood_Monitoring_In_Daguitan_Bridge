@@ -28,15 +28,14 @@ $notify_unread = isset($notify_unread) ? (int) $notify_unread : 0;
 				<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
 			</button>
 		</div>
-
 		<div class="notify-panel__toolbar">
 			<div class="notify-tabs" role="tablist" aria-label="Filter notifications">
 				<button class="notify-tabs__btn is-active" type="button" role="tab" aria-selected="true" data-filter="all" id="notifyTabAll">All</button>
 				<button class="notify-tabs__btn" type="button" role="tab" aria-selected="false" data-filter="unread" id="notifyTabUnread">Unread</button>
 			</div>
-			<button class="notify-panel__mark" type="button" id="notifySoundButton" aria-pressed="true" aria-label="Turn notification alarm off" title="In-page alert sound follows your device volume and browser settings">
+			<button class="notify-panel__mark" type="button" id="notifySoundButton" aria-pressed="true" aria-label="Turn notification sound off" title="In-page notification sound follows your device volume and browser settings">
 				<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></svg>
-				<span id="notifySoundLabel">Alert sound on</span>
+				<span id="notifySoundLabel">Notification sound on</span>
 			</button>
 			<button class="notify-panel__mark" type="button" id="notifyMarkAll">
 				<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
@@ -65,3 +64,4 @@ $notify_unread = isset($notify_unread) ? (int) $notify_unread : 0;
 		</div>
 	</div>
 </div>
+<script src="<?php echo html_escape(base_url('assets/js/error-feedback-sound.js?v=20261201-error-sound-v1')); ?>"></script>

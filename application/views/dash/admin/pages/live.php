@@ -21,7 +21,7 @@ $warning_label = $is_waiting
 	? 'Awaiting telemetry'
 	: (($m['warning_level'] === 'green') ? 'Green · Monitor' : (($m['warning_level'] === 'yellow') ? 'Yellow Alert' : 'Red Alert'));
 $warning_class = $is_waiting ? 'waiting' : $m['warning_level'];
-$hardware_keys = array('esp32', 'ultrasonic', 'internet', 'power', 'solar', 'battery');
+$hardware_keys = array('esp32', 'ultrasonic', 'internet');
 $selected_summary = isset($live_summaries['60m']) ? $live_summaries['60m'] : array();
 $has_24h_history = isset($live_summaries['24h']['readings']) && (int) $live_summaries['24h']['readings'] > 0;
 $show_stat = function ($key) use ($selected_summary) {

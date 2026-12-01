@@ -127,6 +127,83 @@ class Community_report_model extends CI_Model {
 		return $this->format_rows($rows);
 	}
 
+	public function report_trend($filters = array())
+	{
+		$type_labels = array(
+			'flooding' => 'Flooding',
+			'blocked_drainage' => 'Blocked drainage',
+			'rising_water' => 'Rising water',
+			'other_hazard' => 'Other hazard',
+		);
+		$start_date = date('Y-m-d', strtotime('-89 days'));
+		$end_date = date('Y-m-d');
+		$this->db
+			->select('DATE(created_at) AS report_date, report_type, COUNT(*) AS report_count', FALSE)
+			->from('community_reports')
+			->where('created_at >=', $start_date . ' 00:00:00')
+			->where('created_at <=', $end_date . ' 23:59:59');
+		if (isset($filters['status']) && isset($this->statuses[$filters['status']]))
+		{
+			$this->db->where('status', $filters['status']);
+		}
+		if (isset($filters['barangay']) && $filters['barangay'] !== '')
+		{
+			$this->db->where('barangay', $filters['barangay']);
+		}
+		$query = $this->db
+			->group_by('DATE(created_at)', FALSE)
+			->group_by('report_type')
+			->order_by('report_date', 'ASC')
+			->get();
+		if ($query === FALSE || (int) $this->db->error()['code'] !== 0)
+		{
+			log_message('error', 'Could not load community report trend data.');
+			return FALSE;
+		}
+		$rows = $query->result_array();
+
+		$counts_by_date = array();
+		$totals = array_fill_keys(array_keys($type_labels), 0);
+		foreach ($rows as $row)
+		{
+			$type = (string) $row['report_type'];
+			$date = (string) $row['report_date'];
+			if ( ! isset($type_labels[$type]) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date))
+			{
+				continue;
+			}
+			if ( ! isset($counts_by_date[$date]))
+			{
+				$counts_by_date[$date] = array_fill_keys(array_keys($type_labels), 0);
+			}
+			$count = (int) $row['report_count'];
+			$counts_by_date[$date][$type] = $count;
+			$totals[$type] += $count;
+		}
+
+		$points = array();
+		$start_timestamp = strtotime($start_date . ' 00:00:00');
+		for ($day = 0; $day < 90; $day++)
+		{
+			$date = date('Y-m-d', $start_timestamp + ($day * 86400));
+			$points[] = array(
+				'date' => $date,
+				'label' => date('M j', strtotime($date)),
+				'counts' => isset($counts_by_date[$date])
+					? $counts_by_date[$date]
+					: array_fill_keys(array_keys($type_labels), 0),
+			);
+		}
+
+		return array(
+			'types' => $type_labels,
+			'points' => $points,
+			'totals' => $totals,
+			'total_reports' => array_sum($totals),
+			'days' => 90,
+		);
+	}
+
 	public function find($id)
 	{
 		if ((int) $id < 1)

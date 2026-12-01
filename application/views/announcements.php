@@ -594,7 +594,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261129-announcement-modal-v3"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
 	<?php endif; ?>
 	<?php if ( ! empty($resident_portal)): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>

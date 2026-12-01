@@ -5,7 +5,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="color-scheme" content="light">
-	<title>Your administrator sign-in code</title>
+	<title><?php echo html_escape((string) $heading); ?></title>
 </head>
 <body style="margin:0;padding:0;background-color:#f5f1ef;font-family:Arial,Helvetica,sans-serif;color:#34282b;">
 	<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;background-color:#f5f1ef;">
@@ -20,9 +20,9 @@
 					</tr>
 					<tr>
 						<td style="padding:32px;">
-							<p style="margin:0 0 8px;color:#8a2637;font-size:12px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;line-height:18px;">Administrator security check</p>
-							<h1 style="margin:0 0 12px;color:#34282b;font-size:25px;line-height:32px;">Your sign-in code</h1>
-							<p style="margin:0;color:#62575a;font-size:15px;line-height:24px;">Enter this code on the administrator sign-in page to continue.</p>
+							<p style="margin:0 0 8px;color:#8a2637;font-size:12px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;line-height:18px;"><?php echo html_escape((string) $eyebrow); ?></p>
+							<h1 style="margin:0 0 12px;color:#34282b;font-size:25px;line-height:32px;"><?php echo html_escape((string) $heading); ?></h1>
+							<p style="margin:0;color:#62575a;font-size:15px;line-height:24px;"><?php echo html_escape((string) $intro); ?></p>
 							<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;margin:24px 0 18px;background-color:#fff8f4;border:1px solid #f0dfd8;border-radius:10px;">
 								<tr>
 									<td align="center" style="padding:22px 12px;">
@@ -31,7 +31,7 @@
 									</td>
 								</tr>
 							</table>
-							<p style="margin:0 0 18px;color:#62575a;font-size:14px;line-height:22px;"><strong style="color:#34282b;">This code expires in 5 minutes.</strong> If it expires, return to sign-in and request a new one.</p>
+							<p style="margin:0 0 18px;color:#62575a;font-size:14px;line-height:22px;"><strong style="color:#34282b;"><?php echo html_escape((string) $expiry_notice); ?></strong> <?php echo html_escape((string) $expiry_detail); ?></p>
 							<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;background-color:#fff8e9;border-left:4px solid #e7b648;">
 								<tr>
 									<td style="padding:13px 15px;color:#5a4730;font-size:13px;line-height:20px;">
@@ -39,7 +39,7 @@
 									</td>
 								</tr>
 							</table>
-							<p style="margin:22px 0 0;color:#716266;font-size:13px;line-height:21px;">If you did not try to sign in, you can ignore this email. No action is needed.</p>
+							<p style="margin:22px 0 0;color:#716266;font-size:13px;line-height:21px;"><?php echo html_escape((string) $closing_note); ?></p>
 						</td>
 					</tr>
 					<tr>

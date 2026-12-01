@@ -17,7 +17,7 @@ $base_url = isset($base_url) ? $base_url : base_url();
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261201-family-plan-fields-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
@@ -173,6 +173,21 @@ $base_url = isset($base_url) ? $base_url : base_url();
 							<small>Share the number with household members.</small>
 							<input id="familyContactPhone" name="contactPhone" type="tel" maxlength="32" autocomplete="off" placeholder="Phone number">
 						</label>
+						<label class="family-plan__field" for="familyHouseholdCount">
+							<span>People expected to evacuate <em>(optional)</em></span>
+							<small>Count everyone leaving together; do not list names.</small>
+							<input id="familyHouseholdCount" name="householdCount" type="number" min="1" max="50" step="1" inputmode="numeric" placeholder="Number of people">
+						</label>
+						<label class="family-plan__field" for="familyTransportAssistance">
+							<span>Transport assistance <em>(optional)</em></span>
+							<small>Will anyone need help getting to the evacuation center?</small>
+							<select id="familyTransportAssistance" name="transportAssistance">
+								<option value="">Select if known</option>
+								<option value="needed">Assistance is needed</option>
+								<option value="not_needed">No assistance needed</option>
+								<option value="unsure">Not sure yet</option>
+							</select>
+						</label>
 					</div>
 					<fieldset class="family-plan__support">
 						<legend>Does anyone need extra help evacuating?</legend>
@@ -187,10 +202,10 @@ $base_url = isset($base_url) ? $base_url : base_url();
 					</fieldset>
 					<div class="family-plan__sharing">
 						<h3>Share a copy with MDRRMO</h3>
-						<p>Sharing is optional and separate from saving this plan on your device. Your evacuation destination is required so officials can use the plan for coordination. Clearing this device's saved plan does not remove a shared copy; use Revoke shared copy. This is not an emergency request or a replacement for official evacuation instructions.</p>
+						<p>Sharing is optional and separate from saving this plan on your device. Your evacuation destination is required; other details are optional. Clearing this device's saved plan does not remove a shared copy; use Revoke shared copy. This is not an emergency request or a replacement for official evacuation instructions.</p>
 						<label class="family-plan__consent">
 							<input id="familyPlanConsent" type="checkbox" value="1">
-							<span>I agree to share my name, barangay, and the plan details above with authorized MDRRMO administrators for evacuation coordination. I have permission to share any contact details I entered and understand I can revoke sharing later.</span>
+							<span>I agree to share my name, barangay, and the plan details above, including optional headcount and transport information, with authorized MDRRMO administrators for evacuation coordination. I have permission to share any contact details I entered and understand I can revoke sharing later.</span>
 						</label>
 						<div class="family-plan__actions family-plan__sharing-actions">
 							<button class="btn btn--primary" id="familyPlanShare" type="button">Share plan with MDRRMO</button>
@@ -204,7 +219,7 @@ $base_url = isset($base_url) ? $base_url : base_url();
 						<button class="btn btn--ghost" id="familyPlanPrint" type="button">Print plan</button>
 						<button class="family-plan__clear" id="familyPlanClear" type="button">Clear this device's saved plan</button>
 					</div>
-					<p class="family-plan__review" id="familyPlanReview" role="status" aria-live="polite">Save your plan after reviewing it with your household to start the 90-day review reminder. Update it sooner whenever contacts, destinations, or support needs change.</p>
+					<p class="family-plan__review" id="familyPlanReview" role="status" aria-live="polite">Save your plan after reviewing it with your household to start the 90-day review reminder. Update it sooner whenever household size, transport needs, contacts, destinations, or support needs change.</p>
 					<p class="family-plan__status" id="familyPlanStatus" role="status" aria-live="polite">Plan details have not been saved on this device.</p>
 				</form>
 			</section>
@@ -236,7 +251,7 @@ $base_url = isset($base_url) ? $base_url : base_url();
 		</a>
 	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script>
@@ -258,7 +273,7 @@ $base_url = isset($base_url) ? $base_url : base_url();
 			});
 		})();
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/go-bag-plan.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/go-bag-plan.js?v=20261201-household-plan-fields-v1"></script>
 	<script>
 		(function () {
 			var cards = document.querySelectorAll('[data-go-bag-card]');

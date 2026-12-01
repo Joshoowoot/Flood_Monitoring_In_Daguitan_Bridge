@@ -5,8 +5,6 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Admin extends CI_Controller {
 
 	protected const ADMIN_TRUST_COOKIE = 'daguitan_admin_trust';
-	protected const ADMIN_TRUST_DAYS = 89;
-
 	protected $nav = array(
 		'dashboard'     => array('label' => 'Dashboard', 'href' => 'admin'),
 		'live'          => array('label' => 'Live Monitoring', 'href' => 'admin/live'),
@@ -98,7 +96,7 @@ class Admin extends CI_Controller {
 					elseif ($valid_code)
 					{
 						$this->session->unset_userdata('admin_email_challenge');
-						$this->finish_admin_login($user, $login_name, $ip_address, TRUE);
+						$this->finish_admin_login($user, $login_name, $ip_address);
 						return;
 					}
 					else
@@ -154,18 +152,17 @@ class Admin extends CI_Controller {
 								$this->clear_admin_trusted_device_cookie();
 							}
 						}
-						$error = 'Unable to sign in. Check your username and password.';
+						$error = $require_email_code_next_login
+							? 'Unable to sign in. After three incorrect attempts, email verification is required after your next valid password.'
+							: 'Unable to sign in. Check your username and password.';
 					}
 					else
 					{
-						$this->Auth_model->clear_admin_password_failures($username, $ip_address);
-						$trusted_token = $this->admin_trusted_device_token();
-						if ($trusted_token !== ''
-							&& $this->Auth_model->is_admin_trusted_device(
-								$user['id'],
-								$user['admin_auth_version'],
-								$trusted_token
-							))
+						$require_email_code = $this->Auth_model->admin_password_failures_require_email_code(
+							$username,
+							$ip_address
+						);
+						if ( ! $require_email_code)
 						{
 							$this->finish_admin_login($user, $username, $ip_address);
 							return;
@@ -241,22 +238,25 @@ class Admin extends CI_Controller {
 			. "\n\nEnter this code on the administrator sign-in page. It expires in 5 minutes."
 			. "\n\nNever share this code. If you did not request it, you can ignore this email."
 		);
-		$this->email->message($this->load->view('emails/admin_signin_code', array('code' => $code), TRUE));
+		$this->email->message($this->load->view('emails/security_code', array(
+			'eyebrow' => 'Administrator security check',
+			'heading' => 'Your sign-in code',
+			'intro' => 'Enter this code on the administrator sign-in page to continue.',
+			'code' => $code,
+			'expiry_notice' => 'This code expires in 5 minutes.',
+			'expiry_detail' => 'If it expires, return to sign-in and request a new one.',
+			'closing_note' => 'If you did not try to sign in, you can ignore this email. No action is needed.',
+		), TRUE));
 
 		return $this->email->send();
 	}
 
-	protected function finish_admin_login($user, $username, $ip_address, $remember_device = FALSE)
+	protected function finish_admin_login($user, $username, $ip_address)
 	{
-		$device_remembered = ! $remember_device || $this->remember_admin_browser($user);
 		$this->Auth_model->record_login($user);
 		$this->Auth_model->clear_admin_login_failures($username, $ip_address);
 		$this->session->sess_regenerate(TRUE);
-		if ($remember_device && ! $device_remembered)
-		{
-			$this->session->set_flashdata('admin_login_notice', 'Sign-in succeeded, but this browser could not be remembered. Email verification will be required next time.');
-		}
-		elseif ( ! empty($user['last_login_at']))
+		if ( ! empty($user['last_login_at']))
 		{
 			$this->session->set_flashdata('admin_login_notice', 'Last successful sign-in: ' . date('M j, Y g:i A', strtotime($user['last_login_at'])));
 		}
@@ -271,34 +271,6 @@ class Admin extends CI_Controller {
 			'auth_last_activity' => time(),
 		));
 		redirect('admin');
-	}
-
-	protected function admin_trusted_device_token()
-	{
-		$token = isset($_COOKIE[self::ADMIN_TRUST_COOKIE]) ? $_COOKIE[self::ADMIN_TRUST_COOKIE] : '';
-		return is_string($token) && preg_match('/^[a-f0-9]{64}$/', $token) ? $token : '';
-	}
-
-	protected function remember_admin_browser($user)
-	{
-		$token = bin2hex(random_bytes(32));
-		$expires_at = time() + (self::ADMIN_TRUST_DAYS * 86400);
-		$this->Auth_model->remember_admin_trusted_device(
-			$user['id'],
-			$user['admin_auth_version'],
-			$token,
-			$expires_at
-		);
-
-		if ( ! setcookie(self::ADMIN_TRUST_COOKIE, $token, $this->admin_trusted_cookie_options($expires_at)))
-		{
-			$this->Auth_model->forget_admin_trusted_device($token);
-			log_message('error', 'Could not set the administrator trusted-device cookie.');
-			return FALSE;
-		}
-
-		$_COOKIE[self::ADMIN_TRUST_COOKIE] = $token;
-		return TRUE;
 	}
 
 	protected function clear_admin_trusted_device_cookie()
@@ -837,15 +809,19 @@ class Admin extends CI_Controller {
 		{
 			$barangay_filter = '';
 		}
+		$report_filters = array(
+			'status' => $status_filter,
+			'barangay' => $barangay_filter,
+		);
+		$report_trend = $this->Community_report_model->report_trend($report_filters);
 
 		$this->render('community_reports', array(
 			'page_title' => 'Community Reports',
 			'page_heading' => 'Community reports',
 			'page_lede' => 'Review resident-submitted flood and hazard reports, update their status, and share follow-up information.',
-			'reports' => $this->Community_report_model->list_all(array(
-				'status' => $status_filter,
-				'barangay' => $barangay_filter,
-			)),
+			'reports' => $this->Community_report_model->list_all($report_filters),
+			'report_trend' => $report_trend,
+			'report_trend_error' => $report_trend === FALSE ? 'Report trends could not be loaded. Please check the database log and try again.' : '',
 			'report_statuses' => $statuses,
 			'report_token' => $this->session->userdata('community_report_admin_token'),
 			'report_error' => $error,
@@ -855,6 +831,47 @@ class Admin extends CI_Controller {
 			'barangay_filter' => $barangay_filter,
 			'sync_notice' => $this->session->flashdata('sync_notice'),
 		));
+	}
+
+	public function community_reports_export_pdf()
+	{
+		$this->require_admin();
+		$this->load->model('Community_report_model');
+		$this->load->model('Hazard_model');
+
+		$status = trim((string) $this->input->get('status'));
+		$barangay = trim((string) $this->input->get('barangay'));
+		$statuses = $this->Community_report_model->statuses();
+		$barangays = $this->Hazard_model->barangays();
+		if ( ! isset($statuses[$status]))
+		{
+			$status = '';
+		}
+		if ( ! isset($barangays[$barangay]))
+		{
+			$barangay = '';
+		}
+
+		$rows = $this->Community_report_model->list_all(array(
+			'status' => $status,
+			'barangay' => $barangay,
+		));
+		$filter_parts = array(
+			'Status: ' . ($status !== '' ? $statuses[$status] : 'All statuses'),
+			'Barangay: ' . ($barangay !== '' ? $barangays[$barangay] : 'All barangays'),
+		);
+		$this->load->library('Residents_report_pdf');
+		$this->load->library('Community_reports_report_pdf');
+		$pdf = $this->community_reports_report_pdf->render($rows, array(
+			'generated' => date('F j, Y g:i:s A'),
+			'filters' => implode(' | ', $filter_parts),
+		));
+
+		$this->output
+			->set_header('Content-Type: application/pdf')
+			->set_header('Content-Disposition: attachment; filename=daguitan-community-reports-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_output($pdf);
 	}
 
 	public function community_report_photo($id = 0)
@@ -1057,8 +1074,8 @@ class Admin extends CI_Controller {
 						if ((int) $result['sent'] > 0)
 						{
 							$success = $action === 'send_one'
-								? 'iProg queued the SMS for ' . $recipient['name'] . '. Handset delivery is not confirmed.'
-								: (int) $result['sent'] . ' of ' . (int) $result['total'] . ' SMS message(s) queued by iProg. Handset delivery is not confirmed.';
+								? 'SMS queued for ' . $recipient['name'] . '.'
+								: (int) $result['sent'] . ' of ' . (int) $result['total'] . ' SMS messages queued.';
 						}
 						if ( ! $result['ok'])
 						{
@@ -1165,8 +1182,15 @@ class Admin extends CI_Controller {
 	{
 		$this->require_admin();
 		$this->load->model('Family_evacuation_plan_model');
+		$this->load->model('Hazard_model');
 		$search = trim((string) $this->input->get('q'));
-		$plans = $this->Family_evacuation_plan_model->all_shared($search);
+		$barangay = trim((string) $this->input->get('barangay'));
+		$barangays = $this->Hazard_model->barangays();
+		if ($barangay !== '' && ! isset($barangays[$barangay]))
+		{
+			$barangay = '';
+		}
+		$plans = $this->Family_evacuation_plan_model->all_shared($search, $barangay);
 		$this->render('family_plans', array(
 			'page_title' => 'Shared Family Plans',
 			'page_heading' => 'Shared family evacuation plans',
@@ -1174,6 +1198,8 @@ class Admin extends CI_Controller {
 			'family_plans' => is_array($plans) ? $plans : array(),
 			'family_plans_error' => $plans === FALSE ? 'Shared plans could not be loaded. Please check the database log and try again.' : '',
 			'family_plans_search' => $search,
+			'family_plans_barangay' => $barangay,
+			'family_plans_barangays' => $barangays,
 		));
 	}
 
