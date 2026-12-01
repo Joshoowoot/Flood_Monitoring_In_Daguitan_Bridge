@@ -98,9 +98,9 @@ $db['default'] = array(
 /*
 | Cloud / remote copy. Used only when the internet probe succeeds.
 | Set FLOOD_CLOUD_DB_HOST, FLOOD_CLOUD_DB_PORT, FLOOD_CLOUD_DB_NAME,
-| FLOOD_CLOUD_DB_USERNAME, and FLOOD_CLOUD_DB_PASSWORD in the server
-| environment to use a hosted MySQL database. Remote hosts use verified TLS;
-| defaults preserve the local XAMPP development copy.
+| FLOOD_CLOUD_DB_USERNAME, FLOOD_CLOUD_DB_PASSWORD, and FLOOD_CLOUD_DB_SSL_CA
+| in the server environment to use a hosted MySQL-compatible database.
+| Remote hosts use verified TLS; local XAMPP defaults remain unchanged.
 */
 $cloud_env = function ($name, $default) {
 	$value = getenv($name);

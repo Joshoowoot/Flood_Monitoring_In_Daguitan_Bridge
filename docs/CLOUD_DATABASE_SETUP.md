@@ -1,69 +1,54 @@
-# Google Cloud SQL setup
+# TiDB Cloud Starter setup
 
-The application keeps local MySQL as its source of truth. Google Cloud SQL for MySQL receives queued resident-account changes and water readings; it is not the database that serves page requests. The cloud copy is intentionally one-way.
+The application keeps local MySQL as its source of truth. TiDB Cloud Starter receives queued resident-account changes and water readings; it does not serve normal page requests. Sync is one-way from local to cloud. This setup uses TiDB's MySQL-compatible endpoint.
 
-For a Windows/XAMPP deployment, use the [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/mysql/connect-auth-proxy). It authenticates the application server to Cloud SQL and encrypts the network connection, while the PHP app connects to a loopback port. Do not expose the Cloud SQL instance to the public internet for this setup.
+## 1. Create the TiDB instance
 
-## 1. Create the Cloud SQL instance
+Create a TiDB Cloud Starter instance with MySQL-compatible mode and enable its public endpoint. Add the XAMPP machine's current public outbound IP address to the instance IP access list. Do not allow connections from all IP addresses. If the machine's public IP changes, update the list. TiDB requires TLS for public endpoint connections.
 
-Create a Cloud SQL for MySQL instance in a region near the application server. Enable automated backups and point-in-time recovery. Record the instance connection name in `PROJECT_ID:REGION:INSTANCE_ID`, and enable the Cloud SQL Admin API for the project.
+## 2. Create the cloud schema and sync user
 
-Create a database/schema for the cloud copy. Run [`../database/hybrid_sync.sql`](../database/hybrid_sync.sql) with a database administrator account to create the `users` and `water_readings` tables. If the instance or provider console already created the schema, select it and run the two `CREATE TABLE` statements instead of the `CREATE DATABASE` and `USE` statements.
+Connect using the endpoint details from TiDB Cloud. The Starter endpoint uses port `4000`; the username must include the instance-specific prefix shown by TiDB.
 
-The application checks that all required tables and columns exist before hosted sync. When `FLOOD_CLOUD_DB_HOST` is explicitly set, it does not create or alter schemas—even if the host is `127.0.0.1` for the Auth Proxy.
+Run [`../database/hybrid_sync.sql`](../database/hybrid_sync.sql) as an administrator to create the `MDRRMO_DULAG_CLOUD` schema and its `users` and `water_readings` tables. The current `main` branch sync code expects the email and verification columns in `users`, so use this branch's SQL file rather than an older schema from `test1`.
 
-## 2. Run the Cloud SQL Auth Proxy on the application server
+Create a separate sync database user and grant only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on the synced tables. The application needs `DELETE` to propagate queued resident deletions. Do not use the root credentials in the application. Keep administrator and sync passwords outside the repository and public web folders.
 
-Install the current Cloud SQL Auth Proxy v2 for Windows on the same machine as XAMPP. Give the proxy's Google identity the **Cloud SQL Client** IAM role. Prefer an attached service identity where available; otherwise, store a service-account key outside the web root with restrictive file permissions and configure `GOOGLE_APPLICATION_CREDENTIALS` for the proxy process.
+## 3. Configure TLS for PHP on Windows
 
-Run the proxy as a managed, long-running Windows service (or a Task Scheduler task configured to start at boot and restart on failure). Bind it only to loopback:
+TiDB public connections require TLS. Download the ISRG Root X1 certificate in PEM format and store it outside the public web root. Set `FLOOD_CLOUD_DB_SSL_CA` to its absolute path. The remote MySQL configuration enables certificate verification and passes this CA file to `mysqli`.
 
-```text
-cloud-sql-proxy.exe --address 127.0.0.1 --port 3307 PROJECT_ID:REGION:INSTANCE_ID
-```
+If certificate verification fails, check TiDB's current [TLS connection guidance](https://docs.pingcap.com/tidbcloud/secure-connections-to-serverless/) for the trusted root certificate and connection requirements.
 
-Wait until the proxy reports that it is ready. Keep the proxy's identity and credentials on the server; they are not ESP32 credentials and must never be placed in browser code or firmware.
+## 4. Configure the application environment
 
-## 3. Create a restricted MySQL application user
-
-Create a dedicated MySQL user in Cloud SQL for the application. Grant it only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on the cloud copy's `users` and `water_readings` tables. The application needs `DELETE` to propagate queued resident deletions. The sync user does not need `CREATE`, `ALTER`, or instance-admin privileges because the schema is provisioned separately.
-
-The Auth Proxy handles the encrypted connection to Google. The app still uses the database username and password for MySQL authentication; the proxy's IAM identity does not replace those credentials.
-
-## 4. Configure PHP and the scheduled task
-
-Set these environment variables for both the Apache/PHP process and any scheduled PHP CLI task:
+Set these variables for both Apache/PHP and the Windows Task Scheduler process that runs the sync worker:
 
 | Variable | Value |
 | --- | --- |
-| `FLOOD_CLOUD_DB_HOST` | `127.0.0.1` |
-| `FLOOD_CLOUD_DB_PORT` | `3307` |
-| `FLOOD_CLOUD_DB_NAME` | Cloud SQL database/schema name |
-| `FLOOD_CLOUD_DB_USERNAME` | Restricted MySQL application username |
-| `FLOOD_CLOUD_DB_PASSWORD` | Password for that application user |
+| `FLOOD_CLOUD_DB_HOST` | TiDB endpoint hostname from the console's Connect dialog |
+| `FLOOD_CLOUD_DB_PORT` | `4000` |
+| `FLOOD_CLOUD_DB_NAME` | `MDRRMO_DULAG_CLOUD` |
+| `FLOOD_CLOUD_DB_USERNAME` | Prefixed sync username shown by TiDB |
+| `FLOOD_CLOUD_DB_PASSWORD` | Password for the sync user |
+| `FLOOD_CLOUD_DB_SSL_CA` | Absolute path to the ISRG Root X1 PEM certificate |
 
-Set `GOOGLE_APPLICATION_CREDENTIALS` for the proxy process only if it uses a service-account key; keep the key outside the web root. When using the Auth Proxy, leave `FLOOD_CLOUD_DB_SSL_CA` unset: the proxy secures and verifies its upstream Cloud SQL connection, and the PHP connection is only to loopback. For a direct remote MySQL connection without the proxy, the application requires TLS certificate verification; set `FLOOD_CLOUD_DB_SSL_CA` to the provider CA file and restrict Cloud SQL authorized networks to the application server's fixed public IP. The Auth Proxy is preferred.
-
-Do not put database passwords, service-account keys, or private keys in source files, SQL checked into the repository, or publicly served folders. Configure environment values separately for Apache and the scheduled CLI process; the two processes may not inherit the same environment automatically.
+Configure these values outside source control. Apache and Task Scheduler may run under different Windows accounts and may not inherit the same environment. Restart Apache and the scheduled task process after changing environment variables.
 
 ## 5. Verify connectivity and sync
 
-From the project root, run the sync job using the same PHP installation and environment as the application:
+From the project root, run the sync job with the same PHP installation and environment as the app:
 
 ```text
 php index.php sync_job run
 ```
 
-The command exits successfully only when the sync run succeeds. It validates the hosted schema before attempting to copy data. Check the CodeIgniter application log if the command reports that Cloud SQL or its schema is unavailable; do not treat the cloud copy as working until the sync command succeeds.
+Confirm the command succeeds, a test reading's `record_uid` appears in TiDB's `water_readings` table, and the local pending queue decreases. Run it again and confirm it does not create a duplicate. Test offline/retry behavior before relying on the sync: local writes should continue if TiDB is unreachable, and queued rows should sync when connectivity returns.
 
-To verify data movement, create or receive a test water reading, run the job, and confirm that its `record_uid` appears in Cloud SQL's `water_readings` table and that the local pending queue decreases. Run the job again and confirm that the cloud row is not duplicated. Test outage/retry behavior against staging: local writes should continue while Cloud SQL is unavailable, and a later successful sync should copy pending rows.
+Use Windows Task Scheduler to run `php index.php sync_job run` periodically with the project root as the working directory and the same environment as Apache. Configure retries on failure.
 
-The admin dashboard's **Copy pending to cloud** action also runs a manual sync. “Internet online” only indicates the network probe succeeded; the sync result verifies the database connection, schema, and write permissions.
+## Scope and limitations
 
-## 6. Keep the queue draining
+This integration mirrors only `users` and `water_readings` and applies queued resident deletions. It does not sync announcements, reports, notifications, login history, uploaded files, or application configuration. It is a one-way cloud copy, not a shared database for live reads and writes from multiple app installations. Check TiDB's current plan limits before depending on it for production workloads.
 
-Use Windows Task Scheduler to run `php index.php sync_job run` periodically, with the project root as the working directory and the same database and Google identity environment configured for PHP and the proxy. Configure retries on failure. This drains pending or failed rows even when no new sensor packet or user update triggers a sync.
-
-## Scope and recovery
-
-This integration mirrors only `users` and `water_readings` (and applies queued resident deletions). It does not back up announcements, reports, notifications, login history, uploaded files, or application configuration. Cloud SQL automated backups protect the configured Cloud SQL instance; they do not back up the separate local database. Configure and test a full-system backup/recovery plan for both sides.
+The cloud `users` table contains `password_hash` values. Restrict database access accordingly.
