@@ -15,7 +15,7 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 			<div>
 				<p class="admin-kicker"><?php echo $edit ? 'Update public information' : 'Message composer'; ?></p>
 				<h2><?php echo $edit ? 'Edit announcement' : 'Create announcement'; ?></h2>
-				<p class="admin-muted">Write a clear advisory, choose who should receive it, and decide whether to publish now or save it as a draft.</p>
+				<p class="admin-muted">Announcements are saved locally, and published posts stay visible until deleted. New posts publish immediately by default; uncheck below to save a draft.</p>
 			</div>
 		</div>
 		<form method="post" action="<?php echo site_url('admin/announcements'); ?>" class="admin-form" enctype="multipart/form-data">
@@ -68,8 +68,8 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 					<p class="admin-announcement-help">Municipality-wide reaches all residents.</p>
 				</div>
 				<label class="admin-announcement-publish">
-					<input type="checkbox" name="is_published" value="1"<?php echo ($edit && ! empty($edit['is_published'])) ? ' checked' : ''; ?>>
-					<span><strong>Publish immediately</strong><small>Leave unchecked to save as a draft.</small></span>
+					<input type="checkbox" name="is_published" value="1"<?php echo (!$edit || ! empty($edit['is_published'])) ? ' checked' : ''; ?>>
+					<span><strong>Publish immediately</strong><small>New posts are checked by default. Uncheck to save as a draft.</small></span>
 				</label>
 			</div>
 			<div class="admin-announcement-form-actions">

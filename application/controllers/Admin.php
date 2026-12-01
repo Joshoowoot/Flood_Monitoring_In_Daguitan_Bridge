@@ -568,21 +568,31 @@ class Admin extends CI_Controller {
 			$action = (string) $this->input->post('action');
 			if ($action === 'delete')
 			{
-				$this->Admin_portal_model->delete_announcement((int) $this->input->post('id'));
-				$this->session->set_flashdata('sync_notice', 'Announcement deleted.');
+				$deleted = $this->Admin_portal_model->delete_announcement((int) $this->input->post('id'));
+				$this->session->set_flashdata(
+					'sync_notice',
+					$deleted ? 'Announcement deleted.' : 'The announcement could not be deleted. It may already be gone or local storage may be unavailable.'
+				);
 			}
 			elseif ($action === 'publish' || $action === 'unpublish')
 			{
 				$send_push = ! empty($this->input->post('send_push'));
-				$this->Admin_portal_model->toggle_announcement_publish(
+				$updated = $this->Admin_portal_model->toggle_announcement_publish(
 					(int) $this->input->post('id'),
 					$action === 'publish',
 					$send_push
 				);
-				$msg = ($action === 'publish') ? 'Announcement published.' : 'Announcement unpublished.';
-				if ($send_push)
+				if ( ! $updated)
 				{
-					$msg .= ' Browser push goes to subscribed devices when configured; the in-app advisory remains available to everyone.';
+					$msg = 'The announcement could not be updated. It may already be gone or local storage may be unavailable.';
+				}
+				else
+				{
+					$msg = ($action === 'publish') ? 'Announcement published.' : 'Announcement unpublished.';
+					if ($send_push)
+					{
+						$msg .= ' Browser push goes to subscribed devices when configured; the in-app advisory remains available to everyone.';
+					}
 				}
 				$this->session->set_flashdata('sync_notice', $msg);
 			}
