@@ -396,7 +396,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			'announcement' => $a,
 			'statusUrl' => $status_url,
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 5000,
+			'pollMs' => 2000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=5"></script>

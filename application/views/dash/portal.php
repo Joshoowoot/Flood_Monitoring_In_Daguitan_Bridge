@@ -350,7 +350,7 @@ $red_threshold = isset($m['threshold_red_m']) ? (float) $m['threshold_red_m'] : 
 				'red' => (float) $m['threshold_red_m'],
 			),
 			'statusUrl' => $status_url,
-			'pollMs' => 5000,
+			'pollMs' => 2000,
 			'actions' => $actions_map,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>

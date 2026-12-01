@@ -131,7 +131,7 @@ function admin_nav_icon($key) {
 		window.DAGUITAN_ADMIN = <?php
 		$admin_js = array(
 			'statusUrl'  => isset($status_url) ? $status_url : '',
-			'pollMs'     => 5000,
+			'pollMs'     => 2000,
 			'thresholds' => isset($thresholds) ? $thresholds : array('yellow' => 1.5, 'red' => 2.5),
 		);
 		if (isset($chart))

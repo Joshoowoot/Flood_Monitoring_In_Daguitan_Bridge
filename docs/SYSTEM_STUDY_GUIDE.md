@@ -385,12 +385,13 @@ The cloud database connection defaults to a second local XAMPP schema for develo
 | Variable | Purpose |
 |----------|---------|
 | `FLOOD_CLOUD_DB_HOST` | Hosted MySQL hostname |
-| `FLOOD_CLOUD_DB_PORT` | MySQL port (defaults to `3306`) |
+| `FLOOD_CLOUD_DB_PORT` | MySQL-compatible port (TiDB Starter uses `4000`; default is `3306`) |
 | `FLOOD_CLOUD_DB_NAME` | Existing database/schema name |
 | `FLOOD_CLOUD_DB_USERNAME` | Database user |
 | `FLOOD_CLOUD_DB_PASSWORD` | Database password |
+| `FLOOD_CLOUD_DB_SSL_CA` | Absolute path to the provider's trusted CA PEM bundle for verified TLS |
 
-Create the cloud database/schema with the hosting provider first and allow connections from the web server. The app creates/updates the sync tables after connecting, but does not create a remote database. Then use **Admin → Sync to cloud** and check the sync status and PHP application log if the connection fails. Some providers require additional TLS settings.
+Create the cloud database/schema with the hosting provider first and allow connections from the web server. The app checks that required hosted sync tables already exist; it does not create a remote database or hosted schema. For TiDB Starter setup, IP access, and TLS instructions, see [`CLOUD_DATABASE_SETUP.md`](CLOUD_DATABASE_SETUP.md). Then use **Admin → Sync to cloud** and check the sync status and PHP application log if the connection fails.
 
 For automatic retries even when no new sensor packet or admin request arrives, schedule the CLI worker `php index.php sync_job run` to run once per minute. On Windows, create a Task Scheduler task with the XAMPP PHP executable (for example, `C:\xampp\php\php.exe`) as the program and `index.php sync_job run` as the arguments; set the repository root as the task's working directory. The worker only runs from CLI, copies pending/failed rows when internet is reachable, and returns a non-zero exit code if the cloud connection or copy fails.
 

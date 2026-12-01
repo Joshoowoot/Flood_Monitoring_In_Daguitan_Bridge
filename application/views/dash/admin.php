@@ -120,7 +120,7 @@ $a = $announcement;
 		</section>
 	</main>
 	<script>
-		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 5000), JSON_UNESCAPED_SLASHES); ?>;
+		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 2000), JSON_UNESCAPED_SLASHES); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261016-alert-state2"></script>
 </body>

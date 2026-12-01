@@ -213,7 +213,7 @@ class CI_DB_mysqli_driver extends CI_DB {
 			// Prior to version 5.7.3, MySQL silently downgrades to an unencrypted connection if SSL setup fails
 			if (
 				($client_flags & MYSQLI_CLIENT_SSL)
-				&& version_compare($this->_mysqli->client_info, '5.7.3', '<=')
+				&& version_compare(preg_replace('/^[^0-9]+/', '', $this->_mysqli->client_info), '5.7.3', '<=')
 				&& empty($this->_mysqli->query("SHOW STATUS LIKE 'ssl_cipher'")->fetch_object()->Value)
 			)
 			{
@@ -508,7 +508,7 @@ class CI_DB_mysqli_driver extends CI_DB {
 	 */
 	public function error()
 	{
-		if ( ! empty($this->_mysqli->connect_errno))
+		if ($this->_mysqli instanceof mysqli && ! empty($this->_mysqli->connect_errno))
 		{
 			return array(
 				'code'    => $this->_mysqli->connect_errno,
@@ -516,7 +516,15 @@ class CI_DB_mysqli_driver extends CI_DB {
 			);
 		}
 
-		return array('code' => $this->conn_id->errno, 'message' => $this->conn_id->error);
+		if ($this->conn_id instanceof mysqli)
+		{
+			return array('code' => $this->conn_id->errno, 'message' => $this->conn_id->error);
+		}
+
+		return array(
+			'code'    => function_exists('mysqli_connect_errno') ? mysqli_connect_errno() : 0,
+			'message' => function_exists('mysqli_connect_error') ? mysqli_connect_error() : 'MySQLi connection failed.'
+		);
 	}
 
 	// --------------------------------------------------------------------

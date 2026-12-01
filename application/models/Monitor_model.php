@@ -574,7 +574,6 @@ class Monitor_model extends CI_Model {
 		$existing = $this->db->where('record_uid', $uid)->get('water_readings')->row_array();
 		if ($existing)
 		{
-			$sync = $this->Sync_model->try_copy_now(FALSE);
 			$status = $this->get_status();
 			return array(
 				'ok'       => TRUE,
@@ -582,10 +581,7 @@ class Monitor_model extends CI_Model {
 				'duplicate'=> TRUE,
 				'record_uid' => $uid,
 				'monitor'  => $status['monitor'],
-				'sync'     => array(
-					'internet' => ! empty($sync['online']),
-					'message'  => $sync['message'],
-				),
+				'sync'     => array('message' => 'Cloud copy is handled by the background sync worker.'),
 			);
 		}
 
@@ -603,7 +599,6 @@ class Monitor_model extends CI_Model {
 			return array('ok' => FALSE, 'error' => 'write_failed', 'code' => 500);
 		}
 
-		$sync = $this->Sync_model->try_copy_now(FALSE);
 		$status = $this->get_status();
 		return array(
 			'ok'         => TRUE,
@@ -611,10 +606,7 @@ class Monitor_model extends CI_Model {
 			'record_uid' => $uid,
 			'stored'     => 'local',
 			'monitor'    => $status['monitor'],
-			'sync'       => array(
-				'internet' => ! empty($sync['online']),
-				'message'  => $sync['message'],
-			),
+			'sync'       => array('message' => 'Cloud copy is handled by the background sync worker.'),
 		);
 	}
 

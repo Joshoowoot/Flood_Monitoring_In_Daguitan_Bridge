@@ -67,25 +67,15 @@ const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 // Replace these with your actual Wi-Fi information.
 // DO NOT share your Wi-Fi password with anyone.
 
-<<<<<<< HEAD:arduino/daguitan_flood_monitor/daguitan_sensor_monitor/daguitan_sensor_monitor.ino
-const char* WIFI_SSID     = "Haha";
-const char* WIFI_PASSWORD = "00000001";
-=======
 const char* WIFI_SSID     = "HAHA";
-const char* WIFI_PASSWORD = "ayawdireako";
->>>>>>> 749bcba4f4b372353f52769a046b58ab773623ef:arduino/daguitan_flood_monitor/daguitan_sensor_monitor___Copy.ino
-
+const char* WIFI_PASSWORD = "ExtendCutie";
 
 // ======================================================
 // SERVER CONFIGURATION
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-<<<<<<< HEAD:arduino/daguitan_flood_monitor/daguitan_sensor_monitor/daguitan_sensor_monitor.ino
-const char* PC_IP = "10.81.86.245";
-=======
-const char* PC_IP = "172.16.0.102";
->>>>>>> 749bcba4f4b372353f52769a046b58ab773623ef:arduino/daguitan_flood_monitor/daguitan_sensor_monitor___Copy.ino
+const char* PC_IP = "192.168.0.100";
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -99,7 +89,7 @@ String ingestUrl() {
 
   String url = "http://";
   url += PC_IP;
-  url += "/daguitan/ingest.php";
+  url += "/ONE%20DULAG_MDRRMO/index.php/api/ingest";
 
   return url;
 }
@@ -142,8 +132,8 @@ const float CONFIRMATION_TOLERANCE_CM = 2.0;
 // TRANSMISSION CONFIGURATION
 // ======================================================
 
-// Send a reading every 10 seconds.
-const unsigned long POST_EVERY_MS = 10000;
+// Read and send validated data about every two seconds.
+const unsigned long POST_EVERY_MS = 2000;
 
 
 // Retry Wi-Fi connection every 5 seconds.
@@ -549,7 +539,8 @@ bool postReading(
   }
 
 
-  http.setTimeout(8000);
+  http.setConnectTimeout(1500);
+  http.setTimeout(1500);
 
 
   http.addHeader(
