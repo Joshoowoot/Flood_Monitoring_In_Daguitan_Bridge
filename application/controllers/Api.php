@@ -300,7 +300,11 @@ class Api extends CI_Controller {
 		$this->load->model('Sync_model');
 		$flush = $this->Sync_model->flush();
 		$status = $this->Sync_model->status();
-		return $this->json(array('ok' => TRUE, 'status' => $status, 'flush' => $flush));
+		$ok = ! empty($flush['ok']);
+		return $this->json(
+			array('ok' => $ok, 'status' => $status, 'flush' => $flush),
+			$ok ? 200 : 503
+		);
 	}
 
 	public function ingest()

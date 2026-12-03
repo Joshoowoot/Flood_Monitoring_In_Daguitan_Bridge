@@ -5,6 +5,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Sync_model extends CI_Model {
 
 	protected $cloud = NULL;
+	protected $cloud_connection_error = '';
 	protected $probe_file;
 
 	public function __construct()
@@ -146,7 +147,9 @@ class Sync_model extends CI_Model {
 			if ( ! $cloud)
 			{
 				$result['ok'] = FALSE;
-				$result['message'] = 'Internet is up, but the cloud database could not be reached.';
+				$result['message'] = $this->cloud_connection_error !== ''
+					? $this->cloud_connection_error
+					: 'Internet is up, but the cloud database could not be reached.';
 				return $result;
 			}
 		}
@@ -351,6 +354,7 @@ class Sync_model extends CI_Model {
 
 	protected function cloud_db()
 	{
+		$this->cloud_connection_error = '';
 		if ($this->cloud && $this->cloud->conn_id)
 		{
 			return $this->cloud;
@@ -362,7 +366,7 @@ class Sync_model extends CI_Model {
 		error_reporting($previous & ~E_WARNING);
 		try
 		{
-			$cloud = @$this->load->database('cloud', TRUE);
+			$cloud = @$this->load->database($this->cloud_config(), TRUE);
 		}
 		finally
 		{
@@ -371,13 +375,52 @@ class Sync_model extends CI_Model {
 
 		if ( ! $cloud || empty($cloud->conn_id))
 		{
-			if ($cloud)
+			$connection_errno = function_exists('mysqli_connect_errno')
+				? (int) mysqli_connect_errno()
+				: 0;
+			$connection_error = function_exists('mysqli_connect_error')
+				? mysqli_connect_error()
+				: '';
+			if ($cloud && is_object($cloud))
 			{
-				$error = $cloud->error();
-				if ( ! empty($error['message']))
+				try
 				{
-					log_message('error', 'Cloud database connection failed: ' . $error['message']);
+					$mysqli_property = new ReflectionProperty(get_class($cloud), '_mysqli');
+					$mysqli_property->setAccessible(TRUE);
+					$mysqli_connection = $mysqli_property->getValue($cloud);
+					if ($mysqli_connection instanceof mysqli && $mysqli_connection->connect_errno > 0)
+					{
+						$connection_errno = (int) $mysqli_connection->connect_errno;
+						$connection_error = (string) $mysqli_connection->connect_error;
+					}
 				}
+				catch (Throwable $e)
+				{
+					// Use the native MySQLi connection error when the CI driver keeps it private.
+				}
+			}
+			if ($connection_errno > 0)
+			{
+				$this->cloud_connection_error = 'Cloud database connection failed (MySQLi error ' . $connection_errno . ').';
+				log_message('error', $this->cloud_connection_error);
+			}
+			elseif (is_string($connection_error) && trim($connection_error) !== '')
+			{
+				$this->cloud_connection_error = 'Cloud database connection failed: ' . $connection_error;
+				log_message('error', $this->cloud_connection_error);
+			}
+			else
+			{
+				$cloud_cfg = $this->cloud_config();
+				$host = isset($cloud_cfg['hostname']) ? strtolower((string) $cloud_cfg['hostname']) : '';
+				$is_local_host = in_array($host, array('localhost', '127.0.0.1', '::1'), TRUE);
+				$ssl = isset($cloud_cfg['encrypt']) && is_array($cloud_cfg['encrypt']) ? $cloud_cfg['encrypt'] : array();
+				$ca = isset($ssl['ssl_ca']) ? (string) $ssl['ssl_ca'] : '';
+				$this->cloud_connection_error = 'CodeIgniter could not open the cloud DB connection (target=' . ($is_local_host ? 'local' : 'remote')
+					. ', port=' . (isset($cloud_cfg['port']) ? (int) $cloud_cfg['port'] : 0)
+					. ', username=' . (! empty($cloud_cfg['username']) ? 'set' : 'missing')
+					. ', password=' . (! empty($cloud_cfg['password']) ? 'set' : 'missing')
+					. ', CA=' . ($ca !== '' && is_file($ca) ? 'readable' : 'missing') . ').';
 			}
 			return NULL;
 		}
@@ -393,7 +436,8 @@ class Sync_model extends CI_Model {
 			{
 				if ( ! $cloud->table_exists($table))
 				{
-					log_message('error', 'Cloud sync schema check failed: required table "' . $table . '" is missing.');
+					$this->cloud_connection_error = 'Cloud schema is missing required table "' . $table . '".';
+					log_message('error', $this->cloud_connection_error);
 					$cloud->close();
 					return NULL;
 				}
@@ -401,7 +445,8 @@ class Sync_model extends CI_Model {
 				{
 					if ( ! $cloud->field_exists($column, $table))
 					{
-						log_message('error', 'Cloud sync schema check failed: required column "' . $table . '.' . $column . '" is missing.');
+						$this->cloud_connection_error = 'Cloud schema is missing required column "' . $table . '.' . $column . '".';
+						log_message('error', $this->cloud_connection_error);
 						$cloud->close();
 						return NULL;
 					}

@@ -22,6 +22,7 @@ $recipient_count = count($recipients);
 			<button class="btn btn--ghost btn--compact" type="submit">Test iProg API connection</button>
 		</form>
 		<p>Checks the API token and current SMS credit balance. This test does not send a text message.</p>
+		<p>iProg's shared sender supports Globe/TM, DITO, and GOMO. Smart/TNT numbers need an approved custom sender name and supported route; individual sends check this before submission.</p>
 	</div>
 	<div class="admin-sms-auto<?php echo $sms_auto_enabled ? ' is-enabled' : ''; ?>">
 		<div class="admin-sms-auto__details">

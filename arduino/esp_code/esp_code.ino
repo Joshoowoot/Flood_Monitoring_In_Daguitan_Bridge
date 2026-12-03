@@ -43,9 +43,16 @@
 const int TRIG_PIN = 5;   // ESP32 D5 / GPIO 5
 const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 
-// PROTOTYPE-ONLY warning thresholds (cm)
-const float YELLOW_THRESHOLD_CM = 10.0f;
-const float RED_THRESHOLD_CM = 20.0f;
+// Prototype water-level boundaries (cm), based on the supplied
+// final converted values. These are waterLevelCm values, not sensor
+// distance measurements.
+//   Below 24.12 cm: Normal / White
+//   24.12 cm and above: Alert Level 1 / Green
+//   35.26 cm and above: Alert Level 2 / Yellow
+//   42.50 cm and above: Alert Level 3 / Red
+const float GREEN_ALERT1_THRESHOLD_CM = 24.12f;
+const float YELLOW_ALERT2_THRESHOLD_CM = 35.26f;
+const float RED_ALERT3_THRESHOLD_CM = 42.50f;
 
 // Siren relay input: GPIO26. Set false if your tested relay is active-HIGH.
 const int RELAY_PIN = 26;
@@ -57,19 +64,20 @@ const int RELAY_OFF_LEVEL = RELAY_ACTIVE_LOW ? HIGH : LOW;
 bool sirenCommandedOn = false;
 
 void updateLocalSiren(float validatedWaterLevelCm) {
-  bool shouldSound = (validatedWaterLevelCm >= RED_THRESHOLD_CM);
+  bool shouldSound = (validatedWaterLevelCm >= RED_ALERT3_THRESHOLD_CM);
   if (shouldSound != sirenCommandedOn) {
     digitalWrite(RELAY_PIN, shouldSound ? RELAY_ON_LEVEL : RELAY_OFF_LEVEL);
     sirenCommandedOn = shouldSound;
-    Serial.println(shouldSound ? "  RELAY EVENT       : ON (RED confirmed)" :
-                                    "  RELAY EVENT       : OFF (below RED confirmed)");
+    Serial.println(shouldSound ? "  RELAY EVENT       : ON (ALERT LEVEL 3 / RED confirmed)" :
+                                    "  RELAY EVENT       : OFF (below ALERT LEVEL 3 / RED confirmed)");
   }
 }
 
 const char* warningName(float level) {
-  if (level >= RED_THRESHOLD_CM) return "RED";
-  if (level >= YELLOW_THRESHOLD_CM) return "YELLOW";
-  return "GREEN";
+  if (level >= RED_ALERT3_THRESHOLD_CM) return "ALERT LEVEL 3 / RED";
+  if (level >= YELLOW_ALERT2_THRESHOLD_CM) return "ALERT LEVEL 2 / YELLOW";
+  if (level >= GREEN_ALERT1_THRESHOLD_CM) return "ALERT LEVEL 1 / GREEN";
+  return "NORMAL / WHITE";
 }
 
 

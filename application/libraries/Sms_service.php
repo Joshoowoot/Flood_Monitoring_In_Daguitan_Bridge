@@ -168,6 +168,27 @@ class Sms_service {
 			$valid_recipients[$index] = array('name' => $name, 'phone' => $phone);
 		}
 
+		// iProg's shared sender does not support Smart/TNT. For an individual
+		// send, check the network before submitting so the admin gets a useful
+		// explanation instead of a generic gateway rejection.
+		if (count($valid_recipients) === 1 && ! $this->custom_sender_enabled())
+		{
+			$index = key($valid_recipients);
+			$recipient = reset($valid_recipients);
+			$network = $this->detect_network($recipient['phone'], $api_token);
+			if (isset($network['is_smart_tnt']) && $network['is_smart_tnt'])
+			{
+				$results[$index] = array(
+					'name' => $recipient['name'],
+					'phone' => $recipient['phone'],
+					'ok' => FALSE,
+					'message_id' => '',
+					'error' => 'This number is on Smart/TNT. iProg shared senders do not support Smart/TNT; request and configure an approved custom sender name and supported route before sending.',
+				);
+				unset($valid_recipients[$index]);
+			}
+		}
+
 		if ( ! empty($valid_recipients))
 		{
 			$is_bulk = count($valid_recipients) > 1;
@@ -280,6 +301,47 @@ class Sms_service {
 			$api_token = trim((string) $CI->config->item('api_token', 'sms_credentials'));
 		}
 		return $api_token;
+	}
+
+	protected function custom_sender_enabled()
+	{
+		$configured = getenv('IPROG_CUSTOM_SENDER_APPROVED');
+		if ($configured !== FALSE)
+		{
+			return in_array(strtolower(trim((string) $configured)), array('1', 'true', 'yes'), TRUE);
+		}
+
+		if (function_exists('get_instance'))
+		{
+			$CI =& get_instance();
+			$CI->config->load('sms_credentials', TRUE);
+			return ! empty($CI->config->item('custom_sender_approved', 'sms_credentials'));
+		}
+
+		return FALSE;
+	}
+
+	protected function detect_network($phone, $api_token)
+	{
+		$response = $this->request_json(
+			'https://www.iprogsms.com/api/v1/phone_numbers/detect',
+			array('api_token' => $api_token, 'phone_number' => $phone)
+		);
+		if ( ! $response['transport_ok'] || $response['http_code'] < 200 || $response['http_code'] >= 300)
+		{
+			return array();
+		}
+
+		$decoded = $response['decoded'];
+		if ( ! is_array($decoded) || ! isset($decoded['data']) || ! is_array($decoded['data']))
+		{
+			return array();
+		}
+
+		return array(
+			'is_smart_tnt' => ! empty($decoded['data']['is_smart_tnt'])
+				|| (isset($decoded['data']['network']) && in_array(strtolower((string) $decoded['data']['network']), array('smart', 'tnt', 'smart/tnt'), TRUE)),
+		);
 	}
 
 	protected function request_json($url, $payload = NULL)
