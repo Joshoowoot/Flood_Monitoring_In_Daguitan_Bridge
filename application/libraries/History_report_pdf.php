@@ -37,7 +37,7 @@ class History_report_pdf
 
 	protected function summarize_rows($rows)
 	{
-		$summary = array('count' => count($rows), 'min' => NULL, 'max' => NULL, 'average' => NULL);
+		$summary = array('count' => 0, 'min' => NULL, 'max' => NULL, 'average' => NULL);
 		if (empty($rows))
 		{
 			return $summary;
@@ -46,7 +46,15 @@ class History_report_pdf
 		$levels = array();
 		foreach ($rows as $row)
 		{
-			$levels[] = (float) $row['water_level_m'];
+			if (isset($row['water_level_cm']) && is_numeric($row['water_level_cm']) && is_finite((float) $row['water_level_cm']) && (float) $row['water_level_cm'] >= 0)
+			{
+				$levels[] = (float) $row['water_level_cm'];
+			}
+		}
+		$summary['count'] = count($levels);
+		if (empty($levels))
+		{
+			return $summary;
 		}
 		$summary['min'] = min($levels);
 		$summary['max'] = max($levels);
@@ -74,9 +82,9 @@ class History_report_pdf
 		$unavailable = 'Unavailable';
 		$metrics = array(
 			array('Included readings', number_format($summary['count'])),
-			array('Lowest level', $summary['count'] ? number_format($summary['min'], 3) . ' m' : $unavailable),
-			array('Average level', $summary['count'] ? number_format($summary['average'], 3) . ' m' : $unavailable),
-			array('Highest level', $summary['count'] ? number_format($summary['max'], 3) . ' m' : $unavailable),
+			array('Lowest level', $summary['count'] ? number_format($summary['min'], 2) . ' cm' : $unavailable),
+			array('Average level', $summary['count'] ? number_format($summary['average'], 2) . ' cm' : $unavailable),
+			array('Highest level', $summary['count'] ? number_format($summary['max'], 2) . ' cm' : $unavailable),
 		);
 		$x = 32;
 		foreach ($metrics as $metric)
@@ -88,9 +96,9 @@ class History_report_pdf
 		}
 		$content .= $this->text(32, 237, 'Summary is calculated only from the readings included in this report.', 'F1', 7, '6B7280');
 		$content .= $this->text(32, 257, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 9, '343A40');
-		$content .= $this->legend_item(32, 273, 'Safe', '16834a');
-		$content .= $this->legend_item(112, 273, 'Monitor', 'c48a00');
-		$content .= $this->legend_item(216, 273, 'Critical', 'c3323c');
+		$content .= $this->legend_item(32, 273, 'Alert Level 1 · Green', '16834a');
+		$content .= $this->legend_item(178, 273, 'Alert Level 2 · Yellow', 'c48a00');
+		$content .= $this->legend_item(350, 273, 'Alert Level 3 · Red', 'c3323c');
 		$content .= $this->chart_graphics($options);
 		$content .= $this->line(32, 570, 760, 570, 'D6D0C8', 0.7);
 		$content .= $this->text(32, 588, 'Daquitan Monitor | Summary of included station records', 'F1', 7, '6B7280');
@@ -152,9 +160,9 @@ class History_report_pdf
 				$content .= $this->rect($this->margin, $row_top, $this->page_width - (2 * $this->margin), $this->row_height, $fill);
 				$values = array(
 					date('M j, Y g:i:s A', (int) $row['ts']),
-					number_format((float) $row['water_level_m'], 3) . ' m',
+					is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2) . ' cm' : 'Not available',
 					$row['trend_label'],
-					number_format((float) $row['rate_cm_min'], 2) . ' cm/min',
+					is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) . ' cm/min' : '—',
 					$row['ett_label'],
 					$row['warning_label'],
 					$row['sensor_label'],
@@ -190,6 +198,7 @@ class History_report_pdf
 		$points = isset($chart['points']) && is_array($chart['points']) ? $chart['points'] : array();
 		$start = isset($chart['start']) ? (float) $chart['start'] : 0;
 		$end = isset($chart['end']) ? (float) $chart['end'] : $start + 1;
+		$green = isset($options['green_threshold']) ? (float) $options['green_threshold'] : 0;
 		$yellow = isset($options['yellow_threshold']) ? (float) $options['yellow_threshold'] : 0;
 		$red = isset($options['red_threshold']) ? (float) $options['red_threshold'] : 0;
 		$values = array();
@@ -205,7 +214,7 @@ class History_report_pdf
 		}
 
 		$max_value = empty($values) ? max($yellow, $red) : max($values);
-		$max_y = max($yellow * 1.12, $red * 1.12, ceil($max_value * 1.12 * 2) / 2, 0.5);
+		$max_y = max($green * 1.12, $yellow * 1.12, $red * 1.12, ceil($max_value * 1.12 * 2) / 2, 0.5);
 		$left = 78;
 		$right = 750;
 		$top = 286;
@@ -222,10 +231,10 @@ class History_report_pdf
 			$value = ($max_y / 4) * $tick;
 			$y = $bottom - (($value / $max_y) * $plot_height);
 			$content .= $this->line($left, $y, $right, $y, 'E5E8EB', 0.45);
-			$content .= $this->text(34, $y + 3, number_format($value, 1) . ' m', 'F1', 6.5, '687585');
+			$content .= $this->text(34, $y + 3, number_format($value, 1) . ' cm', 'F1', 6.5, '687585');
 		}
 
-		foreach (array(array($yellow, 'b47e00'), array($red, 'b3323c')) as $threshold)
+		foreach (array(array($green, '16834a'), array($yellow, 'b47e00'), array($red, 'b3323c')) as $threshold)
 		{
 			$y = $bottom - (($threshold[0] / $max_y) * $plot_height);
 			$content .= $this->dashed_line($left, $y, $right, $y, $threshold[1]);
@@ -281,7 +290,8 @@ class History_report_pdf
 			}
 		}
 
-		$threshold_note = 'Dashed thresholds: Monitor ' . number_format($yellow, 2) . ' m | Critical ' . number_format($red, 2) . ' m';
+		$threshold_note = 'Starting thresholds: Alert Level 1 · Green ' . number_format($green, 2) . ' cm | Alert Level 2 · Yellow '
+			. number_format($yellow, 2) . ' cm | Alert Level 3 · Red ' . number_format($red, 2) . ' cm';
 		$content .= $this->text(32, 524, $threshold_note, 'F1', 7, '6B7280');
 		$content .= $this->text(32, 540, 'Chart values are averages of stored readings, grouped by the warning category at each timestamp.', 'F1', 7, '6B7280');
 		return $content;
@@ -395,9 +405,9 @@ class History_report_pdf
 	{
 		$labels = array(
 			''       => 'All levels',
-			'green'  => 'Safe',
-			'yellow' => 'Monitor',
-			'red'    => 'Critical',
+			'green'  => 'Alert Level 1 · Green Warning',
+			'yellow' => 'Alert Level 2 · Yellow Warning',
+			'red'    => 'Alert Level 3 · Red Warning',
 		);
 		return isset($labels[$warning]) ? $labels[$warning] : 'Unrecognized filter';
 	}

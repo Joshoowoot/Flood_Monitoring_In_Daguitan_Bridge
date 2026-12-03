@@ -3,7 +3,8 @@ $m = $monitor;
 $i = $infra;
 $s = isset($snapshot) ? $snapshot : array();
 $wl = html_escape($m['warning_level']);
-$water_level = (float) $m['water_level_m'];
+$water_level = isset($m['water_level_cm']) && is_numeric($m['water_level_cm']) ? (float) $m['water_level_cm'] : NULL;
+$green_threshold = (float) $thresholds['green'];
 $yellow_threshold = (float) $thresholds['yellow'];
 $red_threshold = (float) $thresholds['red'];
 $threshold_distance = '—';
@@ -12,15 +13,19 @@ if ($m['sensor_status'] === 'waiting')
 {
 	$threshold_target = 'Waiting for telemetry';
 }
+elseif ($water_level === NULL)
+{
+	$threshold_target = 'Water level unavailable';
+}
 elseif ($water_level >= $red_threshold)
 {
-	$threshold_target = 'Critical threshold reached';
+	$threshold_target = 'Alert Level 3 threshold reached';
 }
 else
 {
-	$next_threshold = ($water_level >= $yellow_threshold) ? $red_threshold : $yellow_threshold;
-	$threshold_distance = number_format(max(0, $next_threshold - $water_level), 2) . ' m';
-	$threshold_target = ($water_level >= $yellow_threshold) ? 'to critical threshold' : 'to advisory threshold';
+	$next_threshold = ($water_level >= $yellow_threshold) ? $red_threshold : (($water_level >= $green_threshold) ? $yellow_threshold : $green_threshold);
+	$threshold_distance = number_format(max(0, $next_threshold - $water_level), 2) . ' cm';
+	$threshold_target = ($water_level >= $yellow_threshold) ? 'to Alert Level 3' : (($water_level >= $green_threshold) ? 'to Alert Level 2' : 'to Alert Level 1');
 }
 ?>
 <div class="admin-dashboard">
@@ -36,7 +41,8 @@ else
 	<article class="glass-card admin-kpi admin-kpi--water">
 		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7c2.2 0 2.2-1.6 4.4-1.6S9.6 7 11.8 7s2.2-1.6 4.4-1.6S18.4 7 21 7"/><path d="M3 12c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/><path d="M3 17c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/></svg></span>
 		<h3>Water level</h3>
-		<p class="metric" id="admWater"><?php echo number_format($m['water_level_m'], 2); ?> m</p>
+		<p class="metric" id="admWater"><?php echo $water_level === NULL ? '—' : number_format($water_level, 2) . ' cm'; ?></p>
+		<small class="admin-kpi__context"><?php echo $m['sensor_status'] === 'online' ? 'Current reading' : ($m['sensor_status'] === 'offline' ? 'Last recorded · station offline' : 'No reading available'); ?></small>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--warning admin-kpi--warning-<?php echo $wl; ?>">
 		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="m12 2.8 10 17.4c.5.9-.1 2-1.1 2H3.1c-1 0-1.6-1.1-1.1-2l10-17.4c.5-.9 1.5-.9 2 0z"/><path d="M12 8v6m0 3.1v.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg></span>
@@ -55,7 +61,7 @@ else
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--ett">
 		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/></svg></span>
-		<h3>Est. time-to-threshold</h3>
+		<h3>Estimated Time to Next Alert Level</h3>
 		<p class="metric" id="admEtt"><?php echo html_escape($m['ett_label']); ?></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--distance">
@@ -140,12 +146,13 @@ else
 			<div class="admin-threshold-meter__summary">
 				<p class="admin-kicker">Current warning</p>
 				<strong class="admin-threshold-meter__current admin-threshold-meter__current--<?php echo $wl; ?>"><?php echo html_escape($m['warning_label']); ?></strong>
-				<span class="admin-threshold-meter__reading"><?php echo number_format($m['water_level_m'], 2); ?> m water level</span>
+				<span class="admin-threshold-meter__reading"><?php echo $water_level === NULL ? 'Water level unavailable' : number_format($water_level, 2) . ' cm water level'; ?></span>
 			</div>
 			<div class="admin-threshold-meter__scale">
-				<div class="admin-threshold-meter__level<?php echo $wl === 'red' ? ' is-active' : ''; ?> admin-threshold-meter__level--red"><span>RED <b>Critical</b></span><small>&ge; <?php echo number_format($thresholds['red'], 2); ?> m</small></div>
-				<div class="admin-threshold-meter__level<?php echo $wl === 'yellow' ? ' is-active' : ''; ?> admin-threshold-meter__level--yellow"><span>YELLOW <b>Monitor</b></span><small><?php echo number_format($thresholds['yellow'], 2); ?>–<?php echo number_format($thresholds['red'], 2); ?> m</small></div>
-				<div class="admin-threshold-meter__level<?php echo $wl === 'green' ? ' is-active' : ''; ?> admin-threshold-meter__level--green"><span>GREEN <b>Safe</b></span><small>&lt; <?php echo number_format($thresholds['yellow'], 2); ?> m</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'red' ? ' is-active' : ''; ?> admin-threshold-meter__level--red"><span>ALERT LEVEL 3 <b>RED WARNING</b></span><small>&ge; <?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'yellow' ? ' is-active' : ''; ?> admin-threshold-meter__level--yellow"><span>ALERT LEVEL 2 <b>YELLOW WARNING</b></span><small><?php echo number_format($thresholds['yellow'], 2); ?>–<?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'green' ? ' is-active' : ''; ?> admin-threshold-meter__level--green"><span>ALERT LEVEL 1 <b>GREEN WARNING</b></span><small><?php echo number_format($thresholds['green'], 2); ?>–<?php echo number_format($thresholds['yellow'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'below_alert_1' ? ' is-active' : ''; ?> admin-threshold-meter__level--neutral"><span>BELOW ALERT LEVEL 1</span><small>&lt; <?php echo number_format($thresholds['green'], 2); ?> cm</small></div>
 			</div>
 		</aside>
 	</div>
@@ -180,7 +187,7 @@ $this->load->view('dash/admin/pages/dashboard_visualizations', array(
 				<?php foreach ($history as $row): ?>
 					<tr>
 						<td><?php echo html_escape(date('M j, g:i A', (int) $row['ts'])); ?></td>
-						<td><?php echo number_format($row['water_level_m'], 3); ?> m</td>
+						<td><?php echo number_format($row['water_level_cm'], 2); ?> cm</td>
 						<td><span class="status-badge status-badge--<?php echo html_escape($row['warning_level']); ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
 						<td><?php echo html_escape($row['trend_label']); ?></td>
 					</tr>

@@ -19,6 +19,7 @@ user_guide_src/cilexer/pycilexer.egg-info/*
 /application/config/web_push_keys.php
 /application/config/sms_credentials.php
 /application/config/secrets.php
+/arduino/daguitan_flood_monitor/secrets.h
 
 # IDE Files
 #-------------------------

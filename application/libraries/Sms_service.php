@@ -21,9 +21,9 @@ class Sms_service {
 	public function build_automatic_alert_message($monitor)
 	{
 		if ( ! is_array($monitor)
-			|| ! isset($monitor['warning_level'], $monitor['water_level_m'], $monitor['last_updated_iso'])
-			|| ! in_array($monitor['warning_level'], array('yellow', 'red'), TRUE)
-			|| ! is_numeric($monitor['water_level_m']))
+			|| ! isset($monitor['warning_level'], $monitor['water_level_cm'], $monitor['last_updated_iso'])
+			|| ! in_array($monitor['warning_level'], array('green', 'yellow', 'red'), TRUE)
+			|| ! is_numeric($monitor['water_level_cm']))
 		{
 			return array('ok' => FALSE, 'error' => 'The current bridge status is missing valid alert details.');
 		}
@@ -36,18 +36,23 @@ class Sms_service {
 
 		if ($monitor['warning_level'] === 'red')
 		{
-			$alert = 'CRITICAL FLOOD WARNING';
-			$guidance = 'Water has reached the critical threshold. Stay away from the river and follow MDRRMO instructions.';
+			$alert = 'ALERT LEVEL 3 - RED WARNING';
+			$guidance = 'Forced evacuation is under authorized local authorities; the 2-minute warning siren requires MDRRMO approval before automatic activation.';
+		}
+		elseif ($monitor['warning_level'] === 'yellow')
+		{
+			$alert = 'ALERT LEVEL 2 - YELLOW WARNING';
+			$guidance = 'Pre-emptive evacuation for flood-prone households. Barangay loudspeaker announcements should be made.';
 		}
 		else
 		{
-			$alert = 'FLOOD ADVISORY';
-			$guidance = 'Water is approaching caution levels. Stay alert and monitor updates.';
+			$alert = 'ALERT LEVEL 1 - GREEN WARNING';
+			$guidance = 'Preparedness and monitoring required. Barangay loudspeaker announcements should be made.';
 		}
 
 		$message = 'MDRRMO DULAG: ' . $alert . ' at Daguitan Bridge. Water level: '
-			. number_format((float) $monitor['water_level_m'], 2, '.', '')
-			. ' m. ' . $guidance . ' Time: ' . date('M j, g:i A', $timestamp) . '.';
+			. number_format((float) $monitor['water_level_cm'], 2, '.', '')
+			. ' cm. ' . $guidance . ' Time: ' . date('M j, g:i A', $timestamp) . '.';
 		$character_count = preg_match_all('/./us', $message, $characters);
 		if ($character_count === FALSE || $character_count > 320)
 		{
@@ -117,15 +122,20 @@ class Sms_service {
 		);
 	}
 
+	public function has_sender_name_configured()
+	{
+		return $this->get_sender_name() !== '';
+	}
+
 	public function send_broadcast($recipients, $message)
 	{
 		if ( ! is_array($recipients) || empty($recipients))
 		{
-			return array('ok' => FALSE, 'sent' => 0, 'total' => 0, 'results' => array(), 'error' => 'No resident phone numbers were provided.');
+			return array('ok' => FALSE, 'queued' => 0, 'not_queued' => 0, 'total' => 0, 'results' => array(), 'error' => 'No resident phone numbers were provided.');
 		}
 		if ( ! is_string($message) || trim($message) === '')
 		{
-			return array('ok' => FALSE, 'sent' => 0, 'total' => count($recipients), 'results' => array(), 'error' => 'The SMS message is empty.');
+			return array('ok' => FALSE, 'queued' => 0, 'not_queued' => count($recipients), 'total' => count($recipients), 'results' => array(), 'error' => 'The SMS message is empty.');
 		}
 
 		$api_token = $this->get_api_token();
@@ -133,7 +143,8 @@ class Sms_service {
 		{
 			return array(
 				'ok' => FALSE,
-				'sent' => 0,
+				'queued' => 0,
+				'not_queued' => count($recipients),
 				'total' => count($recipients),
 				'results' => array(),
 				'error' => 'SMS cannot be sent because the iProg API token is not configured on the server.',
@@ -141,11 +152,11 @@ class Sms_service {
 		}
 		if ( ! function_exists('curl_init'))
 		{
-			return array('ok' => FALSE, 'sent' => 0, 'total' => count($recipients), 'results' => array(), 'error' => 'SMS cannot be sent because the PHP cURL extension is not enabled.');
+			return array('ok' => FALSE, 'queued' => 0, 'not_queued' => count($recipients), 'total' => count($recipients), 'results' => array(), 'error' => 'SMS cannot be sent because the PHP cURL extension is not enabled.');
 		}
 
 		$total = count($recipients);
-		$sent = 0;
+		$queued = 0;
 		$results = array();
 		$valid_recipients = array();
 		foreach ($recipients as $index => $recipient)
@@ -181,8 +192,12 @@ class Sms_service {
 				'api_token' => $api_token,
 				'phone_number' => implode(',', $phones),
 				'message' => $message,
-				'sms_provider' => 2,
 			);
+			$sender_name = $this->get_sender_name();
+			if ($sender_name !== '')
+			{
+				$payload['sender_name'] = $sender_name;
+			}
 			$url = $is_bulk ? $this->api_url . '/send_bulk' : $this->api_url;
 			$response = $this->request_json($url, $payload);
 			$decoded = $response['decoded'];
@@ -198,11 +213,13 @@ class Sms_service {
 			}
 			elseif ($response['http_code'] < 200 || $response['http_code'] >= 300)
 			{
-				$result_error = $this->response_error(
+				$provider_error = $this->response_error(
 					$decoded,
 					$api_token,
-					'iProg returned HTTP ' . $response['http_code'] . '.'
+					''
 				);
+				$result_error = 'iProg returned HTTP ' . $response['http_code']
+					. ($provider_error !== '' ? ': ' . $provider_error : '.');
 			}
 			elseif ( ! $api_ok)
 			{
@@ -248,7 +265,7 @@ class Sms_service {
 				);
 				if ($api_ok)
 				{
-					$sent++;
+					$queued++;
 				}
 				$message_index++;
 			}
@@ -256,13 +273,91 @@ class Sms_service {
 
 		ksort($results);
 		$results = array_values($results);
-		$failed = $total - $sent;
+		$not_queued = $total - $queued;
 		return array(
-			'ok' => $sent === $total && $total > 0,
-			'sent' => $sent,
+			'ok' => $queued === $total && $total > 0,
+			'queued' => $queued,
+			'not_queued' => $not_queued,
 			'total' => $total,
 			'results' => $results,
-			'error' => $failed > 0 ? $sent . ' of ' . $total . ' SMS messages were submitted; ' . $failed . ' recipient(s) failed validation or submission.' : '',
+			'error' => $not_queued > 0 ? $queued . ' of ' . $total . ' SMS messages were accepted into the iProg queue; ' . $not_queued . ' recipient(s) were not queued because of validation or submission errors.' : '',
+		);
+	}
+
+	public function check_delivery_status($message_id)
+	{
+		$message_id = is_string($message_id) ? trim($message_id) : '';
+		if ($message_id === '' || ! preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $message_id))
+		{
+			return array('ok' => FALSE, 'error' => 'The iProg message reference is invalid.');
+		}
+
+		$api_token = $this->get_api_token();
+		if ($api_token === '')
+		{
+			return array('ok' => FALSE, 'error' => 'The iProg API token is not configured on the server.');
+		}
+		if ( ! function_exists('curl_init'))
+		{
+			return array('ok' => FALSE, 'error' => 'The PHP cURL extension is not enabled.');
+		}
+
+		$url = $this->api_base_url . '/sms_messages/status?' . http_build_query(
+			array('api_token' => $api_token, 'message_id' => $message_id),
+			'',
+			'&',
+			PHP_QUERY_RFC3986
+		);
+		$response = $this->request_json($url);
+		if ( ! $response['transport_ok'])
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => 'Could not check the iProg message status'
+					. ($response['curl_error'] !== '' ? ': ' . $this->redact($response['curl_error'], $api_token) : '.'),
+			);
+		}
+		if ($response['http_code'] < 200 || $response['http_code'] >= 300)
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => $this->response_error(
+					$response['decoded'],
+					$api_token,
+					'iProg returned HTTP ' . $response['http_code'] . ' while checking message status.'
+				),
+			);
+		}
+
+		$decoded = $response['decoded'];
+		$message_status = is_array($decoded) && isset($decoded['message_status']) && is_scalar($decoded['message_status'])
+			? trim((string) $decoded['message_status'])
+			: '';
+		if ( ! $this->is_provider_success($decoded))
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => $this->response_error(
+					$decoded,
+					$api_token,
+					'iProg did not return a message delivery status.'
+				),
+			);
+		}
+		if ($message_status === '' || strlen($message_status) > 40 || ! preg_match('/^[A-Za-z0-9 _-]+$/D', $message_status))
+		{
+			return array(
+				'ok' => FALSE,
+				'error' => 'iProg accepted the status check but returned no usable message delivery status.',
+			);
+		}
+
+		return array(
+			'ok' => TRUE,
+			'message_id' => $message_id,
+			'message_status' => $message_status,
+			'delivery_status' => $this->normalize_delivery_status($message_status),
+			'provider_detail' => $this->delivery_status_detail($decoded, $api_token),
 		);
 	}
 
@@ -280,6 +375,74 @@ class Sms_service {
 			$api_token = trim((string) $CI->config->item('api_token', 'sms_credentials'));
 		}
 		return $api_token;
+	}
+
+	protected function get_sender_name()
+	{
+		$sender_name = trim((string) getenv('IPROG_SMS_SENDER_NAME'));
+		if ($sender_name === '' && function_exists('get_instance'))
+		{
+			$CI =& get_instance();
+			$CI->config->load('sms_credentials', TRUE);
+			$sender_name = trim((string) $CI->config->item('sender_name', 'sms_credentials'));
+		}
+		return $sender_name;
+	}
+
+	protected function normalize_delivery_status($message_status)
+	{
+		$status = strtolower(trim(preg_replace('/\s+/', ' ', (string) $message_status)));
+		$status_map = array(
+			'queued' => 'queued',
+			'queue' => 'queued',
+			'accepted' => 'queued',
+			'pending' => 'processing',
+			'processing' => 'processing',
+			'sending' => 'processing',
+			'in progress' => 'processing',
+			'sent' => 'sent',
+			'submitted' => 'sent',
+			'completed' => 'sent',
+			'delivered' => 'delivered',
+			'failed' => 'failed',
+			'failure' => 'failed',
+			'delivery failed' => 'failed',
+			'rejected' => 'failed',
+		);
+		return isset($status_map[$status]) ? $status_map[$status] : 'unknown';
+	}
+
+	protected function delivery_status_detail($decoded, $api_token)
+	{
+		if ( ! is_array($decoded))
+		{
+			return '';
+		}
+
+		$containers = array($decoded);
+		if (isset($decoded['data']) && is_array($decoded['data']))
+		{
+			$containers[] = $decoded['data'];
+		}
+		foreach ($containers as $container)
+		{
+			foreach (array('failure_reason', 'delivery_error', 'reason', 'error') as $key)
+			{
+				if (isset($container[$key]) && is_scalar($container[$key]))
+				{
+					$detail = trim(preg_replace('/[\r\n\t]+/', ' ', (string) $container[$key]));
+					if ($detail !== '')
+					{
+						$detail = $this->redact($detail, $api_token);
+						if (preg_match('/.{0,300}/us', $detail, $matches))
+						{
+							return $matches[0];
+						}
+					}
+				}
+			}
+		}
+		return '';
 	}
 
 	protected function request_json($url, $payload = NULL)
@@ -403,11 +566,11 @@ class Sms_service {
 		$digits = preg_replace('/\D+/', '', (string) $phone);
 		if (preg_match('/^09\d{9}$/', $digits))
 		{
-			return '63' . substr($digits, 1);
+			return $digits;
 		}
 		if (preg_match('/^639\d{9}$/', $digits))
 		{
-			return $digits;
+			return '0' . substr($digits, 2);
 		}
 		return '';
 	}

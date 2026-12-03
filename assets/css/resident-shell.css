@@ -1789,6 +1789,32 @@
   line-height: 1.35;
 }
 
+.resident-dashboard .resident-map-key .hazard-legend > button.resident-map-key__item,
+.evacuation-page .resident-map-key .hazard-legend > button.resident-map-key__item {
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.resident-dashboard .resident-map-key .hazard-legend > button.resident-map-key__item:hover,
+.evacuation-page .resident-map-key .hazard-legend > button.resident-map-key__item:hover {
+  border-color: rgba(155, 18, 36, 0.35);
+}
+
+.resident-dashboard .resident-map-key .hazard-legend > button.resident-map-key__item[aria-pressed="true"],
+.evacuation-page .resident-map-key .hazard-legend > button.resident-map-key__item[aria-pressed="true"] {
+  border-color: #9b1224;
+  background: #fff4f5;
+  box-shadow: 0 0 0 2px rgba(155, 18, 36, 0.1);
+}
+
+.resident-dashboard .resident-map-key .hazard-legend > button.resident-map-key__item:focus-visible,
+.evacuation-page .resident-map-key .hazard-legend > button.resident-map-key__item:focus-visible {
+  outline: 3px solid rgba(155, 18, 36, 0.45);
+  outline-offset: 2px;
+}
+
 .resident-dashboard .resident-map-key__item > span:last-child {
   display: block;
   min-width: 0;

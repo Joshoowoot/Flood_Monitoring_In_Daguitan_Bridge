@@ -463,6 +463,19 @@
 .admin-sms-api-check { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin: 0.9rem 0 1rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; }
 .admin-sms-api-check form { margin: 0; }
 .admin-sms-api-check p { margin: 0; color: var(--muted); font-size: 0.82rem; }
+.admin-sms-sender-status {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.18rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid rgba(130, 97, 31, 0.16);
+  border-radius: 9px;
+  background: #faf6ed;
+}
+.admin-sms-sender-status strong { color: #70551f; font-size: 0.76rem; }
+.admin-sms-sender-status span { color: #756d62; font-size: 0.72rem; line-height: 1.45; }
+.admin-sms-sender-status.is-configured { border-color: rgba(18, 122, 60, 0.16); background: #f0f8f3; }
+.admin-sms-sender-status.is-configured strong { color: #17653a; }
 .admin-sms-card__count { flex: 0 0 auto; color: var(--red); font-size: 1.7rem; }
 .admin-sms-card__count span { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
 .admin-notice--error { background: rgba(177, 13, 30, 0.08); border-color: rgba(177, 13, 30, 0.25); color: var(--critical); }
@@ -745,6 +758,35 @@
 .admin-sms-page .admin-sms-results small {
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.admin-sms-page .admin-sms-results__check {
+  display: inline-flex;
+  margin: 0;
+}
+
+.admin-sms-page .admin-sms-results__check .btn {
+  min-height: 32px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+.admin-sms-page .admin-sms-status--queued,
+.admin-sms-page .admin-sms-status--processing,
+.admin-sms-page .admin-sms-status--unknown {
+  border-color: rgba(130, 97, 31, 0.16);
+  background: #faf6ed;
+  color: #70551f;
+}
+.admin-sms-page .admin-sms-status--sent,
+.admin-sms-page .admin-sms-status--delivered {
+  border-color: rgba(18, 122, 60, 0.16);
+  background: #f0f8f3;
+  color: #17653a;
+}
+.admin-sms-page .admin-sms-status--failed {
+  border-color: rgba(177, 13, 30, 0.2);
+  background: #fff0f1;
+  color: #9b1224;
 }
 
 .admin-sms-page .admin-sms-form > label {
@@ -2895,6 +2937,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  margin-left: auto;
 }
 
 .admin-alerts-panel-head__actions form {
@@ -2941,6 +2984,11 @@
 .admin-alerts-severity-counts__advisory {
   color: #805c0a;
   background: #fff2d6;
+}
+
+.admin-alerts-severity-counts__prepared {
+  color: #276344;
+  background: #e8f4ec;
 }
 
 .admin-alert-count {
@@ -3068,9 +3116,31 @@
   scrollbar-color: #b9c1cb #f2f4f6;
 }
 
-.admin-alerts-page .dash-table {
+.admin-alert-history-panel .admin-alerts-panel-head {
+  justify-content: flex-start;
+}
+
+.admin-alert-history-panel > .admin-alert-sort {
+  margin-left: auto;
+}
+
+.admin-alerts-page .admin-alert-history-panel .dash-table {
   width: 100%;
-  min-width: 650px;
+  min-width: 860px;
+  table-layout: fixed;
+}
+
+.admin-alert-history-panel .dash-table th:nth-child(1) { width: 17%; }
+.admin-alert-history-panel .dash-table th:nth-child(2) { width: 21%; }
+.admin-alert-history-panel .dash-table th:nth-child(3) { width: 23%; }
+.admin-alert-history-panel .dash-table th:nth-child(4) { width: 11%; }
+.admin-alert-history-panel .dash-table th:nth-child(5) { width: 11%; }
+.admin-alert-history-panel .dash-table th:nth-child(6) { width: 17%; }
+
+.admin-alerts-page .admin-alert-history-panel .dash-table td .status-badge {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .admin-alerts-page .dash-table th {
@@ -3444,7 +3514,7 @@
 .admin-sensors-page .admin-sensor-overview__totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: stretch;
+  align-content: center;
   gap: 0.65rem;
 }
 
@@ -3453,6 +3523,7 @@
   align-items: center;
   gap: 0.65rem;
   min-width: 0;
+  min-height: 4.25rem;
   padding: 0.85rem 0.75rem;
   border: 1px solid rgba(31, 26, 26, 0.08);
   border-radius: 12px;
@@ -3527,14 +3598,14 @@
   border-radius: 999px;
   background: #fff;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .admin-sensors-page .admin-sensor-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
   margin: 0;
 }
@@ -3617,7 +3688,7 @@
   border-radius: 999px;
   background: #f1eeee;
   color: #62595a;
-  font-size: 0.67rem;
+  font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -3649,7 +3720,7 @@
 .admin-sensors-page .admin-sensor-card__detail {
   margin: 0.5rem 0 0;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -3727,7 +3798,7 @@
 
 .admin-sensors-page .dash-dl dt {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.055em;
   line-height: 1.35;
@@ -3799,6 +3870,12 @@
   text-underline-offset: 2px;
 }
 
+@media (max-width: 1023px) {
+  .admin-sensors-page .admin-sensor-grid {
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+}
+
 @media (max-width: 760px) {
   .admin-sensors-page .admin-sensor-overview {
     grid-template-columns: minmax(0, 1fr);
@@ -3812,9 +3889,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-sensors-page .admin-sensor-grid {
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  }
 }
 
 @media (max-width: 560px) {
@@ -3834,7 +3908,7 @@
   }
 
   .admin-sensors-page .dash-dl {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .admin-sensors-page .admin-sensor-summary__actions {
@@ -4105,7 +4179,7 @@
 
 .admin-history-page .admin-history-table .dash-table {
   width: 100%;
-  min-width: 740px;
+  min-width: 1040px;
   table-layout: fixed;
 }
 
@@ -4121,14 +4195,20 @@
   white-space: nowrap;
 }
 
-.admin-history-page .admin-history-table .dash-table th:nth-child(1) { width: 24%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(2) { width: 12%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(3) { width: 8%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(4) { width: 13%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(5) { width: 11%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(6) { width: 13%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(7) { width: 9%; }
-.admin-history-page .admin-history-table .dash-table th:nth-child(8) { width: 10%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(1) { width: 22%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(2) { width: 10%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(3) { width: 7%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(4) { width: 10%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(5) { width: 17%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(6) { width: 18%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(7) { width: 8%; }
+.admin-history-page .admin-history-table .dash-table th:nth-child(8) { width: 8%; }
+
+.admin-history-page .admin-history-table .dash-table th:nth-child(5),
+.admin-history-page .admin-history-table .dash-table th:nth-child(6) {
+  white-space: normal;
+  line-height: 1.35;
+}
 
 .admin-history-page .admin-history-table .dash-table td {
   white-space: nowrap;
@@ -4322,7 +4402,7 @@
 
 .admin-history-chart__plot {
   min-width: 0;
-  min-height: 250px;
+  min-height: 180px;
   padding: 0.65rem 0.75rem;
   border: 1px solid rgba(39, 53, 69,  0.08);
   border-radius: 12px;
@@ -4341,7 +4421,7 @@
 
 .admin-history-chart__empty {
   display: grid;
-  min-height: 250px;
+  min-height: 160px;
   margin: 0;
   place-items: center;
   color: #657181;
@@ -12167,6 +12247,12 @@ body.admin-nav-open {
   border-color: #d7e2ef;
   background: #eef4fa;
   color: #365675;
+}
+
+.admin-announcement-level--green {
+  border-color: #b7ddc4;
+  background: #e8f4ec;
+  color: #276344;
 }
 
 .admin-announcement-level--yellow {

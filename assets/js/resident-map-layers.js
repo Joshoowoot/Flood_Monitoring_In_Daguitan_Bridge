@@ -1,7 +1,45 @@
 (function (window) {
 	'use strict';
 
+	function validCoordinates(latitude, longitude) {
+		var lat = Number(latitude);
+		var lng = Number(longitude);
+		if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+			return null;
+		}
+		return { latitude: lat, longitude: lng };
+	}
+
+	function createGoogleMapsLink(latitude, longitude) {
+		var point = validCoordinates(latitude, longitude);
+		if (!point) return null;
+
+		var link = document.createElement('a');
+		link.className = 'map-google-maps-link';
+		link.href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='
+			+ encodeURIComponent(point.latitude.toFixed(6) + ',' + point.longitude.toFixed(6));
+		link.target = '_blank';
+		link.rel = 'noopener noreferrer';
+		link.textContent = 'Open Google Street View';
+		link.setAttribute('aria-label', 'Open Google Street View at this location in a new tab');
+		return link;
+	}
+
 	window.DaguitanMapLayers = {
+		createGoogleMapsLink: createGoogleMapsLink,
+		bindGoogleMapsPopup: function (marker) {
+			if (!marker || typeof marker.getLatLng !== 'function') {
+				throw new Error('A map marker is required for a Google Maps popup.');
+			}
+			marker.bindPopup(function (layer) {
+				var point = layer.getLatLng();
+				var popup = document.createElement('div');
+				popup.className = 'map-google-maps-popup';
+				var link = createGoogleMapsLink(point.lat, point.lng);
+				if (link) popup.appendChild(link);
+				return popup;
+			});
+		},
 		add: function (map, picker) {
 			var street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 				attribution: '&copy; OpenStreetMap contributors',

@@ -52,7 +52,7 @@
 				<h3>Current water level</h3>
 				<span class="admin-reports-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 14c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2M3 18c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.3-2 4.5-2 2.3 2 4.5 2M12 3c-2.2 2.7-3.3 4.4-3.3 6a3.3 3.3 0 0 0 6.6 0c0-1.6-1.1-3.3-3.3-6Z" /></svg></span>
 			</div>
-			<p class="metric"><?php echo number_format($monitor['water_level_m'], 2); ?> <small>m</small></p>
+			<p class="metric"><?php echo isset($monitor['water_level_cm']) && is_numeric($monitor['water_level_cm']) ? number_format((float) $monitor['water_level_cm'], 2) : '—'; ?> <small>cm</small></p>
 			<p class="admin-reports-kpi-detail">Latest station reading</p>
 		</article>
 		<article class="glass-card admin-kpi admin-reports-kpi--warning">
@@ -115,14 +115,14 @@
 	<?php else: ?>
 	<div class="admin-table-scroll admin-reports-readings-scroll" role="region" aria-label="Recent readings. Scroll to see more readings." tabindex="0">
 		<table class="dash-table">
-			<thead><tr><th>Date &amp; time</th><th>Water level</th><th>Warning status</th><th>Rate of change</th><th>Est. time to threshold</th></tr></thead>
+			<thead><tr><th>Date &amp; time</th><th>Water level</th><th>Warning status</th><th>Rate of change</th><th>Estimated Time to Next Alert Level</th></tr></thead>
 			<tbody>
 				<?php foreach ($history_rows as $row): ?>
 					<tr>
 						<td data-sort-value="<?php echo (int) $row['ts']; ?>"><?php echo html_escape(date('M j, g:i A', (int) $row['ts'])); ?></td>
-						<td data-sort-value="<?php echo (float) $row['water_level_m']; ?>"><?php echo number_format($row['water_level_m'], 3); ?> m</td>
-						<td><span class="status-badge status-badge--<?php echo in_array($row['warning_level'], array('green', 'yellow', 'red'), TRUE) ? html_escape($row['warning_level']) : 'yellow'; ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
-						<td data-sort-value="<?php echo (float) $row['rate_cm_min']; ?>"><?php echo number_format($row['rate_cm_min'], 2); ?> cm/min</td>
+						<td data-sort-value="<?php echo is_numeric($row['water_level_cm']) ? (float) $row['water_level_cm'] : ''; ?>"><?php echo is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2) . ' cm' : 'Not available'; ?></td>
+						<td><span class="status-badge status-badge--<?php echo in_array($row['warning_level'], array('green', 'yellow', 'red'), TRUE) ? html_escape($row['warning_level']) : 'neutral'; ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
+						<td data-sort-value="<?php echo is_numeric($row['rate_cm_min']) ? (float) $row['rate_cm_min'] : ''; ?>"><?php echo is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) . ' cm/min' : '—'; ?></td>
 						<td><?php echo html_escape($row['ett_label']); ?></td>
 					</tr>
 				<?php endforeach; ?>

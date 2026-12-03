@@ -4,7 +4,7 @@ $summary = isset($summary) && is_array($summary) ? $summary : array();
 $analytics_data = isset($analytics_data) && is_array($analytics_data) ? $analytics_data : array();
 $reading_count = isset($summary['readings']) ? (int) $summary['readings'] : 0;
 $has_water_summary = ! empty($summary['available']) && $reading_count > 0;
-$thresholds = isset($analytics_data['thresholds']) ? $analytics_data['thresholds'] : array('yellow' => 0.1, 'red' => 0.2);
+$thresholds = isset($analytics_data['thresholds']) ? $analytics_data['thresholds'] : array('green' => 24.12, 'yellow' => 35.26, 'red' => 42.50);
 $current = isset($analytics_data['current']) ? $analytics_data['current'] : array();
 $sensor_status = isset($current['sensor_status']) ? (string) $current['sensor_status'] : 'unavailable';
 $sensor_status_class = in_array($sensor_status, array('online', 'offline', 'waiting'), TRUE) ? $sensor_status : 'unavailable';
@@ -61,18 +61,18 @@ $internet_online = ! empty($current['internet_online']);
 		</article>
 		<article class="glass-card admin-kpi">
 			<h3>Highest water level</h3>
-			<p class="metric"><?php echo $has_water_summary ? number_format((float) $summary['max_level'], 3) . ' m' : '—'; ?></p>
+			<p class="metric"><?php echo $has_water_summary ? number_format((float) $summary['max_level'], 2) . ' cm' : '—'; ?></p>
 			<span class="admin-analytics-kpi__detail">maximum recorded level</span>
 		</article>
 		<article class="glass-card admin-kpi">
 			<h3>Average water level</h3>
-			<p class="metric"><?php echo $has_water_summary ? number_format((float) $summary['avg_level'], 3) . ' m' : '—'; ?></p>
+			<p class="metric"><?php echo $has_water_summary ? number_format((float) $summary['avg_level'], 2) . ' cm' : '—'; ?></p>
 			<span class="admin-analytics-kpi__detail">mean of stored readings</span>
 		</article>
 		<article class="glass-card admin-kpi">
-			<h3>Critical readings</h3>
+			<h3>Alert Level 3 readings</h3>
 			<p class="metric"><?php echo ! empty($summary['available']) ? number_format((int) $summary['warning_counts']['red']) : 'Unavailable'; ?></p>
-			<span class="admin-analytics-kpi__detail">at or above <?php echo number_format((float) $thresholds['red'], 2); ?> m</span>
+			<span class="admin-analytics-kpi__detail">at or above <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
 		</article>
 	</div>
 
@@ -84,7 +84,7 @@ $internet_online = ! empty($current['internet_online']);
 					<h2>Water level history &amp; thresholds</h2>
 					<p class="admin-muted">Bucket averages from recorded sensor readings; horizontal guides use the configured warning thresholds.</p>
 				</div>
-				<span class="admin-analytics-unit">Water level · m</span>
+				<span class="admin-analytics-unit">Water level · cm</span>
 			</div>
 			<div class="admin-analytics-chart" data-chart="water" aria-label="Water level history chart"></div>
 		</section>
@@ -167,9 +167,9 @@ $internet_online = ! empty($current['internet_online']);
 	<section class="glass-card admin-analytics-threshold-note">
 		<p class="admin-kicker">Configured water warning bands</p>
 		<div class="admin-analytics-thresholds">
-			<span class="admin-analytics-threshold admin-analytics-threshold--green">Safe · below <?php echo number_format((float) $thresholds['yellow'], 2); ?> m</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Monitor · <?php echo number_format((float) $thresholds['yellow'], 2); ?>–<?php echo number_format((float) $thresholds['red'], 2); ?> m</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--red">Critical · at or above <?php echo number_format((float) $thresholds['red'], 2); ?> m</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--green">Alert Level 1 · Green · <?php echo number_format((float) $thresholds['green'], 2); ?> to below <?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Alert Level 2 · Yellow · <?php echo number_format((float) $thresholds['yellow'], 2); ?> to below <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--red">Alert Level 3 · Red · <?php echo number_format((float) $thresholds['red'], 2); ?> cm and above</span>
 		</div>
 	</section>
 </div>

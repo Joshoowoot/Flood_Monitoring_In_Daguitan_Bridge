@@ -7,10 +7,13 @@ class Api extends CI_Controller {
 	public function __construct()
 	{
 		parent::__construct();
-		$this->load->model('Monitor_model');
 		$this->load->helper('auth_session');
 		maintain_admin_session($this);
 		maintain_resident_session($this);
+		if ($this->input->method(TRUE) === 'GET')
+		{
+			release_auth_session_lock();
+		}
 		$this->output->set_header('Access-Control-Allow-Origin: *');
 		$this->output->set_header('Access-Control-Allow-Headers: Content-Type, X-Api-Key');
 		$this->output->set_header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -24,14 +27,24 @@ class Api extends CI_Controller {
 			return $this->json(array('ok' => TRUE), 204);
 		}
 
-		$barangay = ($this->session->userdata('auth_role') === 'user')
+		$this->load->model('Monitor_model');
+		$role = (string) $this->session->userdata('auth_role');
+		$barangay = ($role === 'user')
 			? (string) $this->session->userdata('auth_barangay')
 			: NULL;
 		$payload = $this->Monitor_model->get_status($barangay);
 		$this->load->model('Admin_portal_model');
 		$payload['monitor'] = $this->Admin_portal_model->enrich_monitor($payload['monitor']);
-		$this->load->model('Sync_model');
-		$payload['sync'] = $this->Sync_model->status();
+		unset($payload['monitor']['water_level_m']);
+		if ($role !== 'admin')
+		{
+			unset($payload['monitor']['sensor_height_cm'], $payload['monitor']['gauge_pct']);
+		}
+		else
+		{
+			$this->load->model('Sync_model');
+			$payload['sync'] = $this->Sync_model->status();
+		}
 		return $this->json(array('ok' => TRUE) + $payload);
 	}
 
@@ -44,6 +57,7 @@ class Api extends CI_Controller {
 		}
 		if ($method === 'GET')
 		{
+			$this->load->model('Monitor_model');
 			return $this->json(array(
 				'ok'      => TRUE,
 				'weather' => $this->Monitor_model->get_weather(TRUE),
@@ -76,7 +90,9 @@ class Api extends CI_Controller {
 			return $this->json(array('ok' => FALSE, 'error' => 'weather_refresh_rate_limited'), 429);
 		}
 		$this->session->set_userdata('last_location_weather_request', time());
+		release_auth_session_lock();
 
+		$this->load->model('Monitor_model');
 		$weather = $this->Monitor_model->get_weather_for_location($latitude, $longitude);
 		if ($weather === NULL)
 		{
@@ -315,6 +331,7 @@ class Api extends CI_Controller {
 			return $this->json(array('ok' => FALSE, 'error' => 'method_not_allowed'), 405);
 		}
 
+		$this->load->model('Monitor_model');
 		$input = $this->collect_input();
 		$result = $this->Monitor_model->ingest($input);
 		$code = isset($result['code']) ? (int) $result['code'] : 200;
@@ -323,6 +340,11 @@ class Api extends CI_Controller {
 		{
 			$previous_warning_level = $result['previous_warning_level'];
 			unset($result['previous_warning_level']);
+			if ( ! empty($result['ok']) && empty($result['duplicate']) && isset($result['monitor']))
+			{
+				$this->load->model('Admin_portal_model');
+				$this->Admin_portal_model->sync_alerts_from_monitor($result['monitor']);
+			}
 			if ( ! empty($result['ok'])
 				&& empty($result['duplicate'])
 				&& isset($result['monitor'])
@@ -363,7 +385,7 @@ class Api extends CI_Controller {
 			}
 		}
 
-		foreach (array('api_key', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'record_uid', 'reading_age_seconds') as $key)
+		foreach (array('api_key', 'water_level_cm', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'record_uid', 'reading_age_seconds') as $key)
 		{
 			$posted = $this->input->post($key);
 			if ($posted !== NULL && $posted !== FALSE && $posted !== '')

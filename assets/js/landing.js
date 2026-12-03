@@ -246,7 +246,6 @@
   });
 
   const arrows = { rising: "↑", falling: "↓", steady: "→" };
-  const fmtLevel = (n) => `${Number(n).toFixed(2)} m`;
   const fmtRate = (n) => `${n > 0 ? "+" : ""}${Number(n).toFixed(2)} cm/min`;
 
   const closeAnnouncementDialog = (dialog) => {
@@ -402,49 +401,54 @@
     if (el) el.textContent = value;
   };
 
+  const alertLevelLabels = {
+    green: "ALERT LEVEL 1 — GREEN",
+    yellow: "ALERT LEVEL 2 — YELLOW",
+    red: "ALERT LEVEL 3 — RED",
+    below_alert_1: "Below Alert Level 1",
+  };
+  const alertLevelNumbers = { green: "1", yellow: "2", red: "3" };
   const warningDetails = document.getElementById("warningDetails");
-  const warningDetailsMeter = document.getElementById("warningDetailsMeter");
   let warningDetailsTrigger = null;
-  const communityImpacts = {
+  const warningProtocols = {
     green: {
-      intro: "The water is below the advisory threshold. Flood impacts are less likely at this level, but heavy rain or changing river conditions can raise the risk.",
+      intro: "Alert Level 1 (Green Warning) requires preparedness and monitoring. Barangay announcements should be made through loudspeakers.",
       effects: [
-        "No immediate flood impact is indicated by this reading."
+        "Alert Level 1 is an official flood warning.",
+        "Barangay announcements should be made through loudspeakers."
       ],
       actions: [
-        "Continue normal activities and keep an eye on official updates.",
-        "Know your household’s evacuation route and keep drains clear."
+        "Prepare family belongings, especially items that may get wet.",
+        "Prepare drinking water and food.",
+        "Prepare flashlights or lamps, and matches.",
+        "Monitor official updates, keep essential belongings ready, and listen for barangay announcements."
       ]
     },
     yellow: {
-      intro: "The water is within the caution range. Flooding is not certain, but risk can increase in low-lying areas if levels continue rising or heavy rain persists.",
+      intro: "Alert Level 2 (Yellow Warning) requires pre-emptive evacuation of households in flood-prone areas.",
       effects: [
-        "Water may collect along riverbanks or on low-lying roads.",
-        "Roads near affected areas may become slippery or harder to travel."
+        "Floodwater has reached the yellow marking.",
+        "Barangay announcements should be made through loudspeakers."
       ],
       actions: [
-        "Keep essential items ready and monitor MDRRMO and barangay advisories.",
-        "Check on children, older adults, and neighbors who may need help.",
-        "Stay away from the river; never walk or drive through floodwater."
+        "Carry out pre-emptive evacuation if your household is in a flood-prone area.",
+        "Follow barangay loudspeaker announcements and authorized local instructions."
       ]
     },
     red: {
-      intro: "The critical threshold has been reached. Flooding may affect low-lying homes, roads, and nearby areas. Fast-moving water and debris can be dangerous.",
+      intro: "Alert Level 3 (Red Warning) requires forced evacuation under the direction of authorized local authorities.",
       effects: [
-        "Flooding may reach homes and roads in low-lying areas.",
-        "Fast or deep water can make travel life-threatening."
+        "Floodwater has reached the red marking.",
+        "The two-minute warning siren protocol requires MDRRMO approval before any automatic activation."
       ],
       actions: [
-        "Move to higher ground if water is rising near you.",
-        "Follow MDRRMO or barangay evacuation instructions promptly.",
-        "Never walk or drive through floodwater. Contact local emergency services if someone is in immediate danger."
+        "Follow forced evacuation instructions from authorized local authorities immediately.",
+        "Stay away from floodwater and use the evacuation route directed by officials."
       ]
     }
   };
-  const formatMeters = (value) => `${Number(value).toFixed(2)} m`;
-  const updateCommunityImpacts = (level) => {
-    const impacts = communityImpacts[level] || communityImpacts.green;
-    setText("warningDetailsCommunityIntro", impacts.intro);
+  const updateWarningProtocol = (level) => {
+    const protocol = warningProtocols[level];
     const fillList = (id, entries) => {
       const list = document.getElementById(id);
       if (!list) return;
@@ -455,35 +459,20 @@
       });
       list.replaceChildren(...items);
     };
-    fillList("warningDetailsEffects", impacts.effects);
-    fillList("warningDetailsActions", impacts.actions);
+    if (!protocol) {
+      setText("warningDetailsCommunityIntro", "Specific protocol details are unavailable. Follow current barangay and MDRRMO announcements.");
+      fillList("warningDetailsEffects", []);
+      fillList("warningDetailsActions", []);
+      return;
+    }
+    setText("warningDetailsCommunityIntro", protocol.intro);
+    fillList("warningDetailsEffects", protocol.effects);
+    fillList("warningDetailsActions", protocol.actions);
   };
-  const updateWarningDetails = (monitor) => {
-    const yellow = Number(monitor?.threshold_yellow_m ?? data.thresholds?.yellow ?? 0.1);
-    const red = Number(monitor?.threshold_red_m ?? data.thresholds?.red ?? 0.2);
-    const level = Number(monitor?.water_level_m ?? 0);
-    const max = Math.max(red * 1.2, red + 0.5);
-    const yellowStop = `${Math.min(100, Math.max(0, (yellow / max) * 100))}%`;
-    const redStop = `${Math.min(100, Math.max(0, (red / max) * 100))}%`;
-    const readingPosition = `${Math.min(100, Math.max(0, (level / max) * 100))}%`;
-
-    setText("warningDetailsCurrent", formatMeters(level));
-    setText("warningDetailsYellow", formatMeters(yellow));
-    setText("warningDetailsRed", formatMeters(red));
-    warningDetailsMeter?.setAttribute("aria-valuenow", String(level));
-    warningDetailsMeter?.setAttribute("aria-valuemax", String(max));
-    warningDetailsMeter?.setAttribute("aria-valuetext", `Current water level ${formatMeters(level)}; advisory threshold ${formatMeters(yellow)}; critical threshold ${formatMeters(red)}`);
-    warningDetailsMeter?.style.setProperty("--yellow-stop", yellowStop);
-    warningDetailsMeter?.style.setProperty("--red-stop", redStop);
-    warningDetailsMeter?.style.setProperty("--reading-position", readingPosition);
+  const updateWarningDetails = () => {
     if (warningDetailsTrigger) {
       const selectedLevel = warningDetailsTrigger.dataset.warningDetails;
-      const range = selectedLevel === "green"
-        ? `Below ${formatMeters(yellow)} (advisory threshold).`
-        : selectedLevel === "yellow"
-          ? `From ${formatMeters(yellow)} to below ${formatMeters(red)}.`
-          : `At or above ${formatMeters(red)}.`;
-      setText("warningDetailsRange", range);
+      setText("warningDetailsRange", alertLevelLabels[selectedLevel] || "Alert level unavailable");
     }
   };
   const closeWarningDetails = () => {
@@ -508,11 +497,12 @@
       warningDetailsTrigger = button;
       warningDetailsTrigger.setAttribute("aria-expanded", "true");
       warningDetails.dataset.level = button.dataset.warningDetails;
-      setText("warningDetailsLevel", `${button.dataset.warningDetails.toUpperCase()} warning level`);
-      const selectedTitle = button.querySelector(".warn-board__spec strong")?.textContent || button.querySelector("#heroStatusLabel")?.textContent || "Water-level details";
+      const selectedLevel = button.dataset.warningDetails;
+      setText("warningDetailsLevel", `ALERT LEVEL ${alertLevelNumbers[selectedLevel] || ""}`);
+      const selectedTitle = button.querySelector(".warn-board__phase")?.textContent || button.querySelector("#heroStatusLabel")?.textContent || "Alert-level details";
       setText("warningDetailsTitle", selectedTitle.trim().toLowerCase().replace(/\b\w/g, (character) => character.toUpperCase()));
-      updateCommunityImpacts(button.dataset.warningDetails);
-      updateWarningDetails(lastMonitor);
+      updateWarningProtocol(button.dataset.warningDetails);
+      updateWarningDetails();
       if (!warningDetails.open) warningDetails.showModal();
     });
     warningDetails.querySelector(".warning-details__close")?.addEventListener("click", closeWarningDetails);
@@ -543,54 +533,112 @@
 
   const renderStatusReliability = (monitor, requestFailed = false) => {
     const current = monitor?.sensor_status === "online" && connectionState === "connected" && !requestFailed;
+    const hasReading = Boolean(
+      monitor
+      && monitor.water_level_cm !== null
+      && monitor.water_level_cm !== undefined
+      && monitor.water_level_cm !== ""
+      && Number.isFinite(Number(monitor.water_level_cm))
+      && Number(monitor.water_level_cm) >= 0
+    );
+    const alertLabel = alertLevelLabels[monitor?.warning_level] || null;
     const badge = document.getElementById("heroStatusBadge");
-    const label = current ? String(monitor.warning_label || "").toUpperCase() : "NO LIVE DATA";
+    const label = hasReading
+      ? (alertLabel || "ALERT LEVEL UNAVAILABLE")
+      : "NO LIVE DATA";
     if (badge) {
-      badge.className = `status-badge status-badge--${current ? monitor.warning_level : "unavailable"}`;
+      badge.className = `status-badge status-badge--${hasReading && alertLabel ? monitor.warning_level : "unavailable"} status-panel__level-badge`;
       badge.dataset.warningDetails = monitor?.warning_level || "";
-      badge.disabled = !current;
-      badge.title = current ? "View impacts and safety guidance for this level" : "Live sensor data is unavailable";
+      badge.disabled = !current || !alertLevelNumbers[monitor?.warning_level];
+      badge.title = current && alertLevelNumbers[monitor?.warning_level]
+        ? "View impacts and safety guidance for this level"
+        : hasReading
+          ? "Station offline; displayed alert level is historical"
+          : "Live sensor data is unavailable";
+      if (current && !alertLevelNumbers[monitor?.warning_level]) badge.title = "Below Alert Level 1; no official warning level is active";
     }
-    const badgeHint = document.querySelector(".portal-status-badge__hint");
-    if (badgeHint) badgeHint.hidden = !current;
-    document.querySelector(".status-panel")?.classList.toggle("is-offline", !current);
-    const gauge = document.getElementById("heroGauge");
-    if (gauge) {
-      gauge.className = `gauge gauge--${current ? monitor.warning_level : "unavailable"}`;
-      gauge.hidden = !current;
+    const statusPanel = document.querySelector(".status-panel");
+    statusPanel?.classList.toggle("is-offline", !current);
+    if (statusPanel) {
+      statusPanel.dataset.alertLevel = hasReading && alertLabel ? monitor.warning_level : "unavailable";
     }
     setText("heroStatusLabel", label);
-    setText("heroStatusSr", current
-      ? `Warning level: ${monitor.warning_label}`
-      : "Live warning status cannot be confirmed because current sensor data is unavailable.");
-    setText("heroGuidanceLabel", current ? "Current warning guidance" : "Status notice");
-    setText("heroGuidance", current
-      ? (data.actions?.[monitor.warning_level] || data.actions?.green || [])[0] || "Follow official MDRRMO and barangay guidance."
-      : "A live flood warning cannot be confirmed right now. The measurements below are from the last saved sensor update and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.");
-    const hasReading = monitor?.source !== "none";
-    const readingLabel = hasReading && !current ? "Recorded level" : "Water level";
-    setText("heroWaterLabel", readingLabel);
-    setText("cardWaterLabel", readingLabel);
-    setText("heroTrendLabel", hasReading && !current ? "Last trend" : "Water trend");
+    const waterLevelText = hasReading
+      ? (current && monitor.warning_level === "below_alert_1"
+        ? "Normal"
+        : `${Number(monitor.water_level_cm).toFixed(2)} cm${current ? "" : " · last recorded"}`)
+      : "";
+    setText("heroWaterLevel", hasReading
+      ? waterLevelText
+      : "Water level unavailable");
+    setText("heroStatusSr", current && alertLabel
+      ? `Current alert status: ${alertLabel}`
+      : hasReading && alertLabel
+        ? `Last recorded alert status: ${alertLabel}. This is historical data and may not reflect current river conditions.`
+        : "Live alert status cannot be confirmed because no sensor data is available.");
+    setText("heroReadingLabel", current ? "Current alert" : hasReading ? "Last recorded alert" : "Alert status unavailable");
+    setText("heroAlertLevel", hasReading ? (alertLabel || "Alert level unavailable") : "No live alert");
+    const alertTrack = document.getElementById("heroAlertTrack");
+    const alertMarker = document.getElementById("heroLevelMarker");
+    if (alertTrack) {
+      alertTrack.dataset.status = current ? "current" : hasReading ? "historical" : "unavailable";
+      alertTrack.querySelectorAll("[data-alert-level]").forEach((segment) => {
+        segment.classList.toggle("is-active", Boolean(hasReading && alertLabel && segment.dataset.alertLevel === monitor.warning_level));
+      });
+    }
+    if (alertMarker) {
+      const levelColumns = { green: "1", yellow: "2", red: "3" };
+      alertMarker.hidden = !(hasReading && alertLabel);
+      alertMarker.style.gridColumn = levelColumns[monitor?.warning_level] || "";
+      alertMarker.textContent = current ? "LIVE" : "LAST SAVED";
+    }
+    setText("heroLevelScaleSr", hasReading && alertLabel
+      ? `${current ? "Current" : "Last saved"} alert level: ${alertLabel}`
+      : "No alert level is available.");
+    setText("cardWaterLabel", "Alert Level");
+    setText("cardWater", hasReading ? (alertLabel || "Alert level unavailable") : "No live data");
+    setText("cardWaterReading", hasReading
+      ? waterLevelText
+      : "No live alert status");
+    const adminWaterReading = document.getElementById("adminWaterReading");
+    if (adminWaterReading) {
+      adminWaterReading.textContent = hasReading
+        ? waterLevelText
+        : "Unavailable";
+    }
+    const alertLevelCard = document.querySelector(".alert-level-card, .resident-reading-card--water");
+    if (alertLevelCard) {
+      alertLevelCard.dataset.alertLevel = hasReading && alertLabel ? monitor.warning_level : "unavailable";
+    }
+    setText("heroTrendLabel", hasReading && !current ? "Recorded trend" : "Trend");
     setText("cardTrendLabel", hasReading && !current ? "Last trend" : "Water trend");
     setText("cardRateLabel", hasReading && !current ? "Last rise rate" : "Rise rate");
-    setText("heroUpdatedLabel", current ? "Updated at" : hasReading ? "Last recorded" : "Last update");
+    setText("heroUpdatedLabel", current ? "Updated" : hasReading ? "Last updated" : "Last update");
+    setText("phoneStatusKicker", current ? "CURRENT ALERT LEVEL" : hasReading ? "LAST RECORDED ALERT LEVEL" : "ALERT LEVEL UNAVAILABLE");
     setText("phoneStatus", label);
     const thresholdNote = document.getElementById("portalThresholdNote");
     if (thresholdNote) {
-      const yellow = Number(monitor?.threshold_yellow_m ?? data.thresholds?.yellow);
-      const red = Number(monitor?.threshold_red_m ?? data.thresholds?.red);
-      if (Number.isFinite(yellow) && Number.isFinite(red)) {
-        thresholdNote.textContent = `Reference thresholds: Advisory ${yellow.toFixed(2)} m · Critical ${red.toFixed(2)} m. Follow official evacuation guidance.`;
-      }
+      thresholdNote.textContent = "Alert colors are based on configured station thresholds. Follow official evacuation guidance.";
     }
   };
   const renderConnection = (monitor, requestFailed = false) => {
     updateMonitorAlertSound(monitor, requestFailed);
     renderStatusReliability(monitor, requestFailed);
+    const connectionBadge = document.getElementById("heroConnection");
+    if (connectionBadge) {
+      const current = monitor?.sensor_status === "online" && connectionState === "connected" && !requestFailed;
+      connectionBadge.textContent = current
+        ? "LIVE"
+        : monitor?.sensor_status === "waiting"
+          ? "WAITING"
+          : monitor?.sensor_status === "invalid"
+            ? "INVALID"
+          : "OFFLINE";
+      connectionBadge.classList.toggle("is-live", current);
+    }
     const connection = document.getElementById("portalConnection");
     if (!connection || !connectionText) return;
-    const sensorOffline = monitor?.sensor_status === "offline" || monitor?.sensor_status === "waiting";
+    const sensorOffline = monitor?.sensor_status === "offline" || monitor?.sensor_status === "waiting" || monitor?.sensor_status === "invalid";
     connection.classList.toggle("is-offline", connectionState === "offline" || sensorOffline || requestFailed);
     if (connectionState === "offline") {
       connectionText.textContent = "Connection unavailable · last saved reading shown";
@@ -600,6 +648,8 @@
       connectionText.textContent = "Station offline · last saved reading shown";
     } else if (monitor?.sensor_status === "waiting") {
       connectionText.textContent = "Waiting for the station's first reading";
+    } else if (monitor?.sensor_status === "invalid") {
+      connectionText.textContent = "Invalid sensor measurement · alert level unavailable";
     } else {
       connectionText.textContent = "Live station data · refreshes every few seconds";
     }
@@ -617,7 +667,8 @@
     renderConnection(m);
     updateWarningDetails(m);
 
-    setText("heroWaterLevel", hasReading ? fmtLevel(m.water_level_m) : "No reading");
+    const current = m?.sensor_status === "online" && connectionState === "connected";
+    setText("heroTrendLabel", hasReading && !current ? "Recorded trend" : "Trend");
     setText("heroTrend", hasReading ? `${arrow} ${m.trend_label}` : "—");
     const updated = document.getElementById("heroUpdated");
     if (updated) {
@@ -626,26 +677,28 @@
       updated.textContent = m.last_updated || "No reading received";
     }
 
-    const gauge = document.getElementById("heroGauge");
-    const fill = document.getElementById("heroGaugeFill");
-    if (fill) fill.style.setProperty("--level", `${m.gauge_pct || 8}%`);
-
-    setText("cardWater", hasReading ? fmtLevel(m.water_level_m) : "No reading");
     setText("cardTrend", hasReading ? `${arrow} ${m.trend_label}` : "—");
     setText("cardRate", hasReading ? fmtRate(m.rate_cm_min) : "—");
 
     setText("cardEtt", m.ett_label || "—");
 
     document.querySelectorAll(".warning-track__item").forEach((item) => {
-      const isCurrent = item.dataset.level === m.warning_level;
-      item.classList.toggle("is-active", isCurrent);
+      const isSelected = hasReading && item.dataset.level === m.warning_level;
+      item.classList.toggle("is-active", isSelected);
       const button = item.querySelector(".warning-track__button");
-      if (isCurrent) button?.setAttribute("aria-current", "true");
+      if (isSelected) button?.setAttribute("aria-current", "true");
       else button?.removeAttribute("aria-current");
+      const currentLabel = item.querySelector(".warn-board__current");
+      if (currentLabel) {
+        currentLabel.hidden = !isSelected;
+        currentLabel.textContent = current ? "Current level" : "Last recorded";
+      }
     });
 
-    setText("phoneMeta", hasReading ? `${Number(m.water_level_m).toFixed(2)} m · ${m.trend_label}` : "No sensor reading");
-    setText("phoneWater", hasReading ? fmtLevel(m.water_level_m) : "No reading");
+    setText("phoneMeta", hasReading
+      ? `${current ? "Current trend: " : "Last recorded · not live: "}${m.trend_label}`
+      : "No sensor reading");
+    setText("phoneLevel", hasReading ? (alertLevelLabels[m.warning_level] || "Alert level unavailable") : "NO LIVE DATA");
     setText("phoneTrend", hasReading ? `${arrow} ${m.trend_label}` : "—");
     setText("phoneRate", hasReading ? `${ratePrefix}${Number(m.rate_cm_min).toFixed(2)}` : "—");
     setText("phoneEtt", m.ett_label || "—");
@@ -682,7 +735,7 @@
 
     const actionRoot = document.getElementById("portalActions");
     const actionMap = data.actions || {};
-    const actionItems = actionMap[m.warning_level] || actionMap.green;
+    const actionItems = actionMap[m.warning_level] || (m.warning_level === "below_alert_1" ? ["Continue monitoring official updates and keep your household prepared."] : []);
     const titles = data.guidanceTitles || ["Do this first", "Then", "Keep in mind"];
     if (actionRoot && Array.isArray(actionItems)) {
       const signature = `${m.warning_level}|${actionItems.join("|")}`;
@@ -712,7 +765,7 @@
 
   const statusUrl = data.statusUrl;
   const weatherUrl = data.weatherUrl;
-  const pollMs = Number(data.pollMs) || 2000;
+  const pollMs = Number(data.pollMs) || 5000;
   let statusRequestInFlight = false;
   let weatherRequestInFlight = false;
   let weatherPollPending = false;

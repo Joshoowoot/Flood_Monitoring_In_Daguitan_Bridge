@@ -7088,3 +7088,59 @@ html:has(body.auth-body--resident.auth-body--signup) {
     font-size: 0.62rem;
   }
 }
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-welcome {
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-welcome h2 {
+  font-size: clamp(1.55rem, 2.2vw, 1.8rem);
+  letter-spacing: -0.045em;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-form {
+  gap: 0.8rem;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-field {
+  gap: 0.38rem;
+  color: rgba(255, 245, 246, 0.94);
+  font-size: 0.82rem;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-field__label {
+  line-height: 1.3;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-form input {
+  min-height: 50px;
+  border-color: rgba(255, 225, 230, 0.18);
+  border-radius: 11px;
+  background: rgba(112, 31, 51, 0.28);
+  font-size: 0.92rem;
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-form input:focus {
+  border-color: #e8798b;
+  background: rgba(112, 31, 51, 0.42);
+  box-shadow: 0 0 0 3px rgba(232, 121, 139, 0.18);
+}
+
+.auth-body--resident.auth-body--signin #panel-signin .auth-submit {
+  min-height: 50px;
+  margin-top: 0.1rem;
+  border-radius: 11px;
+  font-size: 0.94rem;
+  font-weight: 750;
+}
+
+@media (max-width: 599px) {
+  .auth-body--resident.auth-body--signin #panel-signin .auth-welcome {
+    margin-bottom: 0.75rem;
+  }
+}
+
+.auth-body--resident.auth-body--signup #signup-phone {
+  padding-left: 0.9rem;
+}

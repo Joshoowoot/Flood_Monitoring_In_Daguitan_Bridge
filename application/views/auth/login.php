@@ -8,7 +8,7 @@ $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
 $error = isset($error) ? $error : '';
 $auth_mode = (isset($auth_mode) && $auth_mode === 'signup') ? 'signup' : 'signin';
 $is_signup = ($auth_mode === 'signup');
-$asset_v = '20261127-csrf-auth-v1';
+$asset_v = '20261204-resident-phone-format-v2';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -83,7 +83,6 @@ $asset_v = '20261127-csrf-auth-v1';
 						<div class="auth-mode auth-mode--signin<?php echo $is_signup ? '' : ' is-active'; ?>" data-panel="signin" role="tabpanel" id="panel-signin" aria-labelledby="tab-signin" <?php echo $is_signup ? 'hidden' : ''; ?>>
 							<header class="auth-welcome">
 								<h2>Sign in</h2>
-								<p class="auth-lead">Use your username or 11-digit mobile number.</p>
 							</header>
 							<?php if ($error && ! $is_signup): ?>
 								<div class="auth-error" id="authError" role="alert" tabindex="-1" data-error-field="<?php echo html_escape($error_field); ?>">
@@ -94,7 +93,7 @@ $asset_v = '20261127-csrf-auth-v1';
 							<form method="post" action="<?php echo site_url('login'); ?>" class="auth-form" id="signinForm">
 								<?php echo csrf_field(); ?>
 								<label class="auth-field">
-									<span class="auth-field__label">Username or mobile</span>
+									<span class="auth-field__label">Username or mobile number</span>
 									<span class="auth-field__control">
 										<svg class="auth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 											<circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.4-3.2 3.8-4.8 7-4.8S17.6 15.8 19 19"/>
@@ -153,7 +152,6 @@ $asset_v = '20261127-csrf-auth-v1';
 								<label class="auth-field">
 									<span class="auth-field__label">Mobile number</span>
 									<span class="auth-field__control">
-										<span class="auth-country-code" aria-hidden="true">+63</span>
 										<input id="signup-phone" type="tel" name="phone" required value="<?php echo html_escape($phone); ?>" placeholder="09171234567" autocomplete="tel" inputmode="numeric" maxlength="11" pattern="09[0-9]{9}" title="11 digits starting with 09" enterkeyhint="next" aria-describedby="signup-phone-hint signup-phone-validation" aria-errormessage="signup-phone-validation">
 									</span>
 									<span class="auth-hint" id="signup-phone-hint">Enter an 11-digit Philippine mobile number starting with 09.</span>

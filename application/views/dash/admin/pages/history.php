@@ -18,7 +18,7 @@ $q = http_build_query(array_filter(array(
 		<span class="admin-history-presets-label">Quick ranges</span>
 		<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/history?date_from=' . date('Y-m-d') . '&date_to=' . date('Y-m-d')); ?>">Today</a>
 		<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/history?date_from=' . date('Y-m-d', strtotime('-7 days')) . '&date_to=' . date('Y-m-d')); ?>">Last 7 days</a>
-		<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/history?warning=red'); ?>">Critical only</a>
+		<a class="btn btn--ghost btn--compact" href="<?php echo site_url('admin/history?warning=red'); ?>">Alert Level 3 only</a>
 	</div>
 	<form method="get" action="<?php echo site_url('admin/history'); ?>" class="admin-filters" aria-label="Filter monitoring history">
 		<label>From <input type="date" name="date_from" value="<?php echo ! empty($filters['date_from']) ? html_escape(date('Y-m-d', $filters['date_from'])) : ''; ?>"></label>
@@ -26,9 +26,9 @@ $q = http_build_query(array_filter(array(
 		<label>Warning
 			<select name="warning">
 				<option value="">All</option>
-				<option value="green"<?php echo (isset($filters['warning']) && $filters['warning'] === 'green') ? ' selected' : ''; ?>>Safe</option>
-				<option value="yellow"<?php echo (isset($filters['warning']) && $filters['warning'] === 'yellow') ? ' selected' : ''; ?>>Monitor</option>
-				<option value="red"<?php echo (isset($filters['warning']) && $filters['warning'] === 'red') ? ' selected' : ''; ?>>Critical</option>
+				<option value="green"<?php echo (isset($filters['warning']) && $filters['warning'] === 'green') ? ' selected' : ''; ?>>Alert Level 1 · Green</option>
+				<option value="yellow"<?php echo (isset($filters['warning']) && $filters['warning'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2 · Yellow</option>
+				<option value="red"<?php echo (isset($filters['warning']) && $filters['warning'] === 'red') ? ' selected' : ''; ?>>Alert Level 3 · Red</option>
 			</select>
 		</label>
 		<div class="admin-history-actions">
@@ -72,15 +72,15 @@ $q = http_build_query(array_filter(array(
 		</div>
 	</div>
 	<ul class="admin-history-chart-legend" aria-label="Warning categories">
-		<li><span class="admin-history-chart-key admin-history-chart-key--green"></span>Safe</li>
-		<li><span class="admin-history-chart-key admin-history-chart-key--yellow"></span>Monitor</li>
-		<li><span class="admin-history-chart-key admin-history-chart-key--red"></span>Critical</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--green"></span>Alert Level 1 · Green</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--yellow"></span>Alert Level 2 · Yellow</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--red"></span>Alert Level 3 · Red</li>
 	</ul>
 	<div class="admin-history-chart__plot">
 		<canvas id="adminHistoryChart" height="280" aria-label="Average water level by warning category for the past 7 days"></canvas>
 		<p class="admin-history-chart__empty admin-muted" id="adminHistoryChartEmpty" hidden>No readings are available for this period.</p>
 	</div>
-	<p class="admin-history-chart__note">Each line shows the average water level for readings in that warning category. Thresholds: Monitor <?php echo number_format($history_chart['yellow'], 2); ?> m · Critical <?php echo number_format($history_chart['red'], 2); ?> m.</p>
+	<p class="admin-history-chart__note">Each line shows the average water level in centimeters for readings in that warning category. Starting thresholds: Green <?php echo number_format($history_chart['green'], 2); ?> cm · Yellow <?php echo number_format($history_chart['yellow'], 2); ?> cm · Red <?php echo number_format($history_chart['red'], 2); ?> cm.</p>
 </section>
 
 <section class="glass-card dash-table-wrap admin-history-table">
@@ -105,8 +105,8 @@ $q = http_build_query(array_filter(array(
 					<th>Water level</th>
 					<th>Trend</th>
 					<th>Rate</th>
-					<th>Est. TT</th>
-					<th>Warning</th>
+					<th>Estimated Time to Next Alert Level</th>
+					<th>Official warning level</th>
 					<th>Sensor</th>
 					<th>Sync</th>
 				</tr>
@@ -115,9 +115,9 @@ $q = http_build_query(array_filter(array(
 				<?php foreach ($history_rows as $row): ?>
 					<tr>
 						<td><?php echo html_escape(date('M j, Y · g:i:s A', (int) $row['ts'])); ?></td>
-						<td><?php echo number_format($row['water_level_m'], 3); ?> m</td>
+						<td><?php echo is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2) . ' cm' : 'Not available'; ?></td>
 						<td><?php echo html_escape($row['trend_label']); ?></td>
-						<td><?php echo number_format($row['rate_cm_min'], 2); ?> cm/min</td>
+						<td><?php echo is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) . ' cm/min' : '—'; ?></td>
 						<td><?php echo html_escape($row['ett_label']); ?></td>
 						<td><span class="status-badge status-badge--<?php echo html_escape($row['warning_level']); ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
 						<td><span class="admin-pill admin-pill--<?php echo html_escape($row['sensor_status']); ?>"><?php echo html_escape($row['sensor_label']); ?></span></td>

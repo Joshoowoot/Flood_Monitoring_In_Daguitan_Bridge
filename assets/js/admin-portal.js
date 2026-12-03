@@ -24,7 +24,7 @@
     var now = Math.floor(Date.now() / 1000);
     var start = now - windowSeconds;
     var points = cfg.chart.points.filter(function (point) {
-      return Number(point.ts) >= start && Number(point.ts) <= now && Number.isFinite(Number(point.water_level_m));
+      return Number(point.ts) >= start && Number(point.ts) <= now && Number.isFinite(Number(point.water_level_cm));
     });
     var empty = document.getElementById('admChartEmpty');
     if (!empty) empty = document.getElementById('adminAnalyticsChartEmpty');
@@ -52,10 +52,11 @@
     var h = rect.height;
     var isLivePage = Boolean(document.querySelector('.admin-live-page'));
     var pad = { t: 20, r: 18, b: 38, l: 55 };
-    var yellow = parseFloat(cfg.chart.yellow || cfg.thresholds.yellow || 0.1);
-    var red = parseFloat(cfg.chart.red || cfg.thresholds.red || 0.2);
-    var maxValue = Math.max.apply(null, points.map(function (point) { return Number(point.water_level_m); }));
-    var maxY = Math.max(red * 1.18, maxValue * 1.15, 0.3);
+    var green = parseFloat(cfg.chart.green || cfg.thresholds.green || 24.12);
+    var yellow = parseFloat(cfg.chart.yellow || cfg.thresholds.yellow || 35.26);
+    var red = parseFloat(cfg.chart.red || cfg.thresholds.red || 42.5);
+    var maxValue = Math.max.apply(null, points.map(function (point) { return Number(point.water_level_cm); }));
+    var maxY = Math.max(red * 1.18, maxValue * 1.15, 50);
     var innerW = w - pad.l - pad.r;
     var innerH = h - pad.t - pad.b;
     function yScale(v) {
@@ -70,7 +71,8 @@
     ctx.fillRect(pad.l, pad.t, innerW, innerH);
 
     [
-      { to: yellow, color: 'rgba(46, 125, 82, 0.09)' },
+      { to: green, color: 'rgba(120, 124, 132, 0.07)' },
+      { from: green, to: yellow, color: 'rgba(46, 125, 82, 0.09)' },
       { from: yellow, to: red, color: 'rgba(201, 151, 41, 0.12)' },
       { from: red, to: maxY, color: 'rgba(155, 41, 53, 0.10)' }
     ].forEach(function (z) {
@@ -92,12 +94,13 @@
       ctx.moveTo(pad.l, tickY);
       ctx.lineTo(w - pad.r, tickY);
       ctx.stroke();
-      ctx.fillText(tickValue.toFixed(2) + ' m', pad.l - 8, tickY + 3);
+      ctx.fillText(tickValue.toFixed(2) + ' cm', pad.l - 8, tickY + 3);
     }
     ctx.textAlign = 'left';
 
     ctx.setLineDash([5, 4]);
     [
+      { value: green, color: '#287a50' },
       { value: yellow, color: '#a87616' },
       { value: red, color: '#98283b' }
     ].forEach(function (threshold) {
@@ -121,7 +124,7 @@
     points.forEach(function (p, i) {
       var ts = Number(p.ts);
       var x = xScale(ts);
-      var y = yScale(p.water_level_m);
+      var y = yScale(p.water_level_cm);
       if (i === 0 || (previousTs !== null && ts - previousTs > gapLimit)) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
       previousTs = ts;
@@ -167,9 +170,9 @@
 
     var latest = points[points.length - 1];
     var lastX = xScale(Number(latest.ts));
-    var lastY = yScale(latest.water_level_m);
-    var latestColor = Number(latest.water_level_m) >= red ? '#98283b'
-      : (Number(latest.water_level_m) >= yellow ? '#a87616' : '#287a50');
+    var lastY = yScale(latest.water_level_cm);
+    var latestColor = Number(latest.water_level_cm) >= red ? '#98283b'
+      : (Number(latest.water_level_cm) >= yellow ? '#a87616' : (Number(latest.water_level_cm) >= green ? '#287a50' : '#7b838c'));
     ctx.beginPath();
     ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(121, 23, 43, 0.16)';
@@ -183,7 +186,7 @@
     ctx.stroke();
     ctx.fillStyle = '#1a1012';
     ctx.font = '700 11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(Number(latest.water_level_m).toFixed(2) + ' m', Math.max(pad.l, Math.min(w - pad.r - 48, lastX - 18)), Math.max(14, lastY - 12));
+    ctx.fillText(Number(latest.water_level_cm).toFixed(2) + ' cm', Math.max(pad.l, Math.min(w - pad.r - 54, lastX - 18)), Math.max(14, lastY - 12));
     liveChartState = { points: points, start: start, windowSeconds: windowSeconds, pad: pad, innerW: innerW };
   }
 
@@ -204,17 +207,17 @@
       liveChartState.points.forEach(function (point) {
         if (Math.abs(Number(point.ts) - targetTs) < Math.abs(Number(nearest.ts) - targetTs)) nearest = point;
       });
-      var level = Number(nearest.water_level_m);
-      var low = Number.isFinite(Number(nearest.min_level_m)) ? Number(nearest.min_level_m) : level;
-      var high = Number.isFinite(Number(nearest.max_level_m)) ? Number(nearest.max_level_m) : level;
+      var level = Number(nearest.water_level_cm);
+      var low = Number.isFinite(Number(nearest.min_level_cm)) ? Number(nearest.min_level_cm) : level;
+      var high = Number.isFinite(Number(nearest.max_level_cm)) ? Number(nearest.max_level_cm) : level;
       var count = Math.max(1, Number(nearest.readings) || 1);
       var time = new Date(Number(nearest.ts) * 1000).toLocaleString('en-PH', {
         timeZone: 'Asia/Manila',
         year: 'numeric', month: 'short', day: 'numeric',
         hour: 'numeric', minute: '2-digit', second: '2-digit'
       });
-      tooltip.textContent = time + ' · Average ' + level.toFixed(2) + ' m · Range '
-        + low.toFixed(2) + '–' + high.toFixed(2) + ' m · ' + count + (count === 1 ? ' reading' : ' readings');
+      tooltip.textContent = time + ' · Average ' + level.toFixed(2) + ' cm · Range '
+        + low.toFixed(2) + '–' + high.toFixed(2) + ' cm · ' + count + (count === 1 ? ' reading' : ' readings');
       tooltip.hidden = false;
       var plotRect = plot.getBoundingClientRect();
       var left = event.clientX - plotRect.left + 12;
@@ -250,8 +253,9 @@
     var w = rect.width;
     var h = rect.height;
     var pad = { t: 18, r: 20, b: 38, l: 52 };
-    var yellow = Number(cfg.historyChart.yellow) || 0.1;
-    var red = Number(cfg.historyChart.red) || 0.2;
+    var green = Number(cfg.historyChart.green) || 24.12;
+    var yellow = Number(cfg.historyChart.yellow) || 35.26;
+    var red = Number(cfg.historyChart.red) || 42.5;
     var start = Number(period.start);
     var end = Number(period.end);
     var values = [];
@@ -285,7 +289,7 @@
       ctx.lineTo(w - pad.r, y);
       ctx.stroke();
       ctx.fillStyle = '#687585';
-      ctx.fillText(value.toFixed(1) + ' m', pad.l - 9, y);
+      ctx.fillText(value.toFixed(1) + ' cm', pad.l - 9, y);
     }
 
     ctx.textAlign = 'center';
@@ -358,6 +362,7 @@
     var label = document.getElementById('admReadingLabel');
     var isLive = m.sensor_status === 'online';
     var isWaiting = m.sensor_status === 'waiting';
+    var isInvalid = m.sensor_status === 'invalid';
     var age = m.age_seconds == null ? null : Math.max(0, Number(m.age_seconds));
     var ageLabel = age == null ? 'No telemetry received' : (age < 60 ? Math.floor(age) + ' sec ago' : Math.floor(age / 60) + ' min ago');
     if (hero) hero.classList.toggle('is-stale', !isLive);
@@ -375,57 +380,76 @@
     if (label) label.textContent = isLive ? 'River level' : (isWaiting ? 'Waiting for a reading' : 'Last known river level');
     if (fresh) {
       fresh.className = 'admin-freshness admin-freshness--' + (isLive ? 'live' : (isWaiting ? 'waiting' : 'stale'));
-      fresh.textContent = isLive ? 'Live telemetry · packet received ' + ageLabel : (isWaiting ? 'Waiting for first telemetry' : 'Station offline · last packet ' + ageLabel);
+      fresh.textContent = isLive ? 'Live telemetry · packet received ' + ageLabel : (isWaiting ? 'Waiting for first telemetry' : (isInvalid ? 'Invalid measurement · packet received ' + ageLabel : 'Station offline · last packet ' + ageLabel));
     }
     setText('admLevelMetricLabel', isLive ? 'Current water level' : (isWaiting ? 'Water level' : 'Last known water level'));
-    setText('admMonitoringStatus', isLive ? 'Live monitoring active' : (isWaiting ? 'Waiting for station data' : 'Station offline'));
-    setText('admStationAvailability', isLive ? 'Available' : (isWaiting ? 'Awaiting first reading' : 'Unavailable · offline'));
+    setText('admMonitoringStatus', isLive ? 'Live monitoring active' : (isWaiting ? 'Waiting for station data' : (isInvalid ? 'Invalid sensor measurement' : 'Station offline')));
+    setText('admStationAvailability', isLive ? 'Available' : (isWaiting ? 'Awaiting first reading' : (isInvalid ? 'Invalid measurement' : 'Unavailable · offline')));
     var conditionReading = document.getElementById('admConditionReading');
-    if (conditionReading) conditionReading.textContent = isWaiting ? 'Awaiting a current reading' : (isLive ? 'Latest: ' : 'Last known: ') + Number(m.water_level_m).toFixed(2) + ' m';
+    if (conditionReading) conditionReading.textContent = m.water_level_cm == null
+      ? (isWaiting ? 'Awaiting a current reading' : 'Water level unavailable')
+      : (isLive ? 'Latest: ' : 'Last known: ') + Number(m.water_level_cm).toFixed(2) + ' cm';
+    setText('admPrimaryAlertData', m.water_level_cm == null
+      ? (isWaiting ? 'Awaiting sensor data' : 'No valid sensor reading is available')
+      : Number(m.water_level_cm).toFixed(2) + ' cm' + (isLive ? '' : ' · historical, not live'));
   }
 
   function updateThreshold(m) {
-    var level = Number(m.water_level_m);
-    var yellow = Number(m.threshold_yellow_m || cfg.thresholds.yellow || 0.1);
-    var red = Number(m.threshold_red_m || cfg.thresholds.red || 0.2);
-    var context = m.sensor_status === 'waiting' ? 'Waiting for telemetry' : (level >= red ? 'Critical threshold reached' : (level >= yellow ? (red - level).toFixed(2) + ' m to critical threshold' : (yellow - level).toFixed(2) + ' m to monitor threshold'));
+    var level = Number(m.water_level_cm);
+    var hasReading = m.water_level_cm != null && Number.isFinite(level);
+    var green = Number(m.threshold_green_cm || cfg.thresholds.green || 24.12);
+    var yellow = Number(m.threshold_yellow_cm || cfg.thresholds.yellow || 35.26);
+    var red = Number(m.threshold_red_cm || cfg.thresholds.red || 42.5);
+    var context = !hasReading
+      ? (m.sensor_status === 'waiting' ? 'Waiting for telemetry' : 'Water level unavailable')
+      : (level >= red ? 'Alert Level 3 threshold reached'
+        : (level >= yellow ? (red - level).toFixed(2) + ' cm to Alert Level 3'
+          : (level >= green ? (yellow - level).toFixed(2) + ' cm to Alert Level 2' : (green - level).toFixed(2) + ' cm to Alert Level 1')));
     var distance = '—';
-    var distanceTarget = 'to advisory threshold';
-    if (m.sensor_status === 'waiting') {
-      distanceTarget = 'Waiting for telemetry';
+    var distanceTarget = hasReading ? context : 'Waiting for telemetry';
+    if (!hasReading) {
+      distanceTarget = m.sensor_status === 'waiting' ? 'Waiting for telemetry' : 'Water level unavailable';
     } else if (level >= red) {
-      distanceTarget = 'Critical threshold reached';
+      distanceTarget = 'Alert Level 3 threshold reached';
     } else if (level >= yellow) {
-      distance = Math.max(0, red - level).toFixed(2) + ' m';
-      distanceTarget = 'to critical threshold';
+      distance = Math.max(0, red - level).toFixed(2) + ' cm';
+      distanceTarget = 'to Alert Level 3';
+    } else if (level >= green) {
+      distance = Math.max(0, yellow - level).toFixed(2) + ' cm';
+      distanceTarget = 'to Alert Level 2';
     } else {
-      distance = Math.max(0, yellow - level).toFixed(2) + ' m';
+      distance = Math.max(0, green - level).toFixed(2) + ' cm';
+      distanceTarget = 'to Alert Level 1';
     }
     var meter = document.getElementById('admThresholdMeter');
     var fill = document.getElementById('admThresholdFill');
-    var warning = m.warning_level || 'green';
+    var warning = m.warning_level || 'unavailable';
     setText('admThresholdContext', context);
     setText('admThresholdDistance', distance);
     setText('admThresholdTarget', distanceTarget);
     if (meter) {
       var meterMax = Math.max(red * 1.25, 0.01);
       meter.setAttribute('aria-valuemax', meterMax.toFixed(2));
-      meter.setAttribute('aria-valuenow', level.toFixed(2));
-      meter.setAttribute('aria-valuetext', m.sensor_status === 'waiting' ? 'Waiting for telemetry' : level.toFixed(2) + ' m');
+      meter.setAttribute('aria-valuenow', hasReading ? level.toFixed(2) : '0');
+      meter.setAttribute('aria-valuetext', hasReading ? level.toFixed(2) + ' cm' : distanceTarget);
+      meter.style.setProperty('--green-position', Math.max(0, Math.min(100, green / meterMax * 100)) + '%');
       meter.style.setProperty('--yellow-position', Math.max(0, Math.min(100, yellow / meterMax * 100)) + '%');
       meter.style.setProperty('--red-position', Math.max(0, Math.min(100, red / meterMax * 100)) + '%');
       var markers = meter.querySelectorAll('.admin-threshold-track__marker');
-      if (markers.length > 0) markers[0].style.left = Math.max(0, Math.min(100, yellow / meterMax * 100)) + '%';
-      if (markers.length > 1) markers[1].style.left = Math.max(0, Math.min(100, red / meterMax * 100)) + '%';
+      if (markers.length > 0) markers[0].style.left = Math.max(0, Math.min(100, green / meterMax * 100)) + '%';
+      if (markers.length > 1) markers[1].style.left = Math.max(0, Math.min(100, yellow / meterMax * 100)) + '%';
+      if (markers.length > 2) markers[2].style.left = Math.max(0, Math.min(100, red / meterMax * 100)) + '%';
     }
     if (fill) {
-      fill.style.width = m.sensor_status === 'waiting' ? '0%' : Math.max(0, Math.min(100, level / Math.max(red * 1.25, 0.01) * 100)) + '%';
+      fill.style.width = !hasReading ? '0%' : Math.max(0, Math.min(100, level / Math.max(red * 1.25, 0.01) * 100)) + '%';
       fill.className = 'admin-threshold-track__fill admin-threshold-track__fill--' + warning;
     }
   }
 
   function appendReading(m) {
-    if (!cfg.chart || !cfg.chart.points || m.sensor_status !== 'online' || !m.last_updated_iso) return;
+    if (!cfg.chart || !cfg.chart.points || m.sensor_status !== 'online'
+      || m.water_level_cm == null || !Number.isFinite(Number(m.water_level_cm)) || Number(m.water_level_cm) < 0
+      || !m.last_updated_iso) return;
     var ts = Math.floor(Date.parse(m.last_updated_iso) / 1000);
     if (!Number.isFinite(ts)) return;
     var points = cfg.chart.points;
@@ -433,7 +457,7 @@
     var latestTs = cfg.chart.latest_ts == null && last ? Number(last.ts) : Number(cfg.chart.latest_ts || 0);
     if (ts <= latestTs) return;
     if (!document.querySelector('.admin-live-page')) {
-      points.push({ ts: ts, water_level_m: Number(m.water_level_m) });
+      points.push({ ts: ts, water_level_cm: Number(m.water_level_cm) });
       var dashboardCutoff = Math.floor(Date.now() / 1000) - (Number(canvas && canvas.getAttribute('data-window-seconds')) || 3600);
       cfg.chart.points = points.filter(function (point) { return Number(point.ts) >= dashboardCutoff; });
       cfg.chart.points = cfg.chart.points.slice(-(Number(cfg.chart.max_points) || 800));
@@ -443,22 +467,22 @@
     var step = Math.max(1, Number(cfg.chart.step_seconds) || 60);
     var startTs = Number(cfg.chart.start_ts) || (Math.floor(Date.now() / 1000) - 86400);
     var bucketTs = startTs + Math.floor((ts - startTs) / step) * step;
-    var level = Number(m.water_level_m);
+    var level = Number(m.water_level_cm);
     if (!Number.isFinite(level)) return;
     if (last && Number(last.ts) === bucketTs) {
       var count = Math.max(1, Number(last.readings) || 1);
-      last.water_level_m = ((Number(last.water_level_m) * count) + level) / (count + 1);
-      last.avg_level_m = last.water_level_m;
-      last.min_level_m = Math.min(Number(last.min_level_m), level);
-      last.max_level_m = Math.max(Number(last.max_level_m), level);
+      last.water_level_cm = ((Number(last.water_level_cm) * count) + level) / (count + 1);
+      last.avg_level_cm = last.water_level_cm;
+      last.min_level_cm = Math.min(Number(last.min_level_cm), level);
+      last.max_level_cm = Math.max(Number(last.max_level_cm), level);
       last.readings = count + 1;
     } else {
       points.push({
         ts: bucketTs,
-        water_level_m: level,
-        avg_level_m: level,
-        min_level_m: level,
-        max_level_m: level,
+        water_level_cm: level,
+        avg_level_cm: level,
+        min_level_cm: level,
+        max_level_cm: level,
         readings: 1
       });
     }
@@ -475,9 +499,9 @@
     var hasReadings = Boolean(summary.available && Number(summary.readings) > 0);
     setText('admStatsPeriod', (summary.label || periodKey) + ' · database snapshot at page load');
     setText('admLiveStatCount', summary.available ? Number(summary.readings).toLocaleString() : 'Unavailable');
-    setText('admLiveStatMax', hasReadings ? Number(summary.max_level).toFixed(2) + ' m' : '—');
-    setText('admLiveStatMin', hasReadings ? Number(summary.min_level).toFixed(2) + ' m' : '—');
-    setText('admLiveStatAvg', hasReadings ? Number(summary.avg_level).toFixed(2) + ' m' : '—');
+    setText('admLiveStatMax', hasReadings ? Number(summary.max_level).toFixed(2) + ' cm' : '—');
+    setText('admLiveStatMin', hasReadings ? Number(summary.min_level).toFixed(2) + ' cm' : '—');
+    setText('admLiveStatAvg', hasReadings ? Number(summary.avg_level).toFixed(2) + ' cm' : '—');
     setText('admLiveStatPeak', summary.peak_rise_cm_min == null
       ? '—'
       : Number(summary.peak_rise_cm_min).toFixed(2) + ' cm/min');
@@ -512,14 +536,9 @@
     if (!el) return;
     if (el.classList && el.classList.contains('status-badge')) {
       var isWaiting = m.sensor_status === 'waiting';
-      var isLivePage = Boolean(document.querySelector('.admin-live-page'));
-      var warningLabel = m.warning_label;
-      if (isLivePage) {
-        warningLabel = m.warning_level === 'green' ? 'Green · Monitor'
-          : (m.warning_level === 'yellow' ? 'Yellow Alert' : 'Red Alert');
-      }
+      var warningLabel = m.warning_label || 'Alert level unavailable';
       el.textContent = isWaiting ? 'Awaiting telemetry' : warningLabel;
-      el.className = 'status-badge status-badge--' + (isWaiting ? 'waiting' : m.warning_level);
+      el.className = 'status-badge status-badge--' + (m.water_level_cm == null ? (isWaiting ? 'waiting' : 'unavailable') : (m.warning_level || 'unavailable'));
       return;
     }
     el.textContent = m.warning_label;
@@ -545,9 +564,23 @@
         }
         updateFreshness(m);
         updateThreshold(m);
+        var banner = document.getElementById('adminLiveAlertBanner');
+        if (banner) {
+          var hasCurrentReading = m.water_level_cm != null && Number.isFinite(Number(m.water_level_cm));
+          banner.className = 'admin-live-alert-banner admin-live-alert-banner--' + (hasCurrentReading ? m.warning_level : (m.sensor_status === 'waiting' ? 'waiting' : 'unavailable'))
+            + (m.sensor_status === 'online' ? '' : ' is-historical');
+          setText('admPrimaryAlertLevel', hasCurrentReading ? m.warning_label : (m.sensor_status === 'waiting' ? 'Awaiting telemetry' : 'Alert level unavailable'));
+          setText('admPrimaryAlertData', hasCurrentReading
+            ? Number(m.water_level_cm).toFixed(2) + ' cm' + (m.sensor_status === 'online' ? '' : ' · historical, not live')
+            : (m.sensor_status === 'waiting' ? 'Awaiting sensor data' : 'No valid sensor reading is available'));
+          var segments = banner.querySelectorAll('.admin-live-alert-track__segment');
+          segments.forEach(function (segment) {
+            segment.classList.toggle('is-active', Boolean(hasCurrentReading && segment.getAttribute('data-level') === m.warning_level));
+          });
+        }
         var waterEl = document.getElementById('admWater');
         if (waterEl) {
-          var waterText = m.sensor_status === 'waiting' ? '— ' : Number(m.water_level_m).toFixed(2) + ' ';
+          var waterText = m.water_level_cm == null ? '— ' : Number(m.water_level_cm).toFixed(2) + ' ';
           if (waterEl.dataset.reading !== undefined && waterEl.dataset.reading !== waterText.trim()) {
             waterEl.classList.remove('admin-reading-updated');
             requestAnimationFrame(function () {
@@ -558,12 +591,14 @@
           if (waterEl.querySelector('span')) {
             waterEl.childNodes[0].textContent = waterText;
           } else {
-            waterEl.textContent = waterText + 'm';
+            waterEl.textContent = waterText + 'cm';
           }
         }
         updateWarningBadge(document.getElementById('admWarning'), m);
-        setText('admRate', (m.rate_cm_min > 0 ? '+' : '') + Number(m.rate_cm_min).toFixed(2) + ' cm/min');
-        setText('admTrend', m.trend_label);
+        var hasReading = m.water_level_cm != null && Number.isFinite(Number(m.water_level_cm));
+        var hasRate = hasReading && m.rate_cm_min != null && Number.isFinite(Number(m.rate_cm_min));
+        setText('admRate', hasRate ? (m.rate_cm_min > 0 ? '+' : '') + Number(m.rate_cm_min).toFixed(2) + ' cm/min' : '—');
+        setText('admTrend', hasReading ? m.trend_label : '—');
         setText('admUpdated', m.last_updated);
         setText('admEtt', m.ett_label || '—');
         setText('admSensorLabel', m.sensor_label);
@@ -582,7 +617,7 @@
           setText('admPacketAge', formatPacketAge(m.age_seconds));
         }
         if (data.sync && data.sync.pending_total != null) {
-          setText('admPendingSync', String(data.sync.pending_total));
+          setText('admPendingSync', String(data.sync.pending_total) + (Number(data.sync.pending_total) === 1 ? ' row' : ' rows'));
           setText('admWaitingCopy', String(data.sync.pending_total) + ' row(s)');
           setText('admCloudSync', Number(data.sync.pending_total) > 0
             ? String(data.sync.pending_total) + ' pending'
@@ -628,12 +663,12 @@
         setText('admSensorOnlineCount', onlineSensors);
         setText('admSensorAttentionCount', Math.max(0, sensorCards.length - onlineSensors));
         var recentBody = document.getElementById('admRecentBody');
-        if (recentBody && m.water_level_m != null && m.last_updated) {
+        if (recentBody && m.water_level_cm != null && m.last_updated) {
           var first = recentBody.querySelector('tr');
-          var level = Number(m.water_level_m).toFixed(3) + ' m';
+          var level = Number(m.water_level_cm).toFixed(2) + ' cm';
           var warnHtml = document.getElementById('admWarning');
           var warnLabel = warnHtml ? warnHtml.textContent : m.warning_label;
-          var warnLevel = m.warning_level || 'green';
+          var warnLevel = m.warning_level || 'unavailable';
           var trend = m.trend_label || '—';
           if (first) {
             var cells = first.querySelectorAll('td');
@@ -777,9 +812,9 @@
     context.fillText((period.label || 'Selected period') + ' | Average water level by warning category', 24, 61);
 
     var legend = [
-      { label: 'Safe', color: '#16834a', x: 24 },
-      { label: 'Monitor', color: '#c48a00', x: 120 },
-      { label: 'Critical', color: '#c3323c', x: 238 }
+      { label: 'Alert Level 1 · Green', color: '#16834a', x: 24 },
+      { label: 'Alert Level 2 · Yellow', color: '#c48a00', x: 190 },
+      { label: 'Alert Level 3 · Red', color: '#c3323c', x: 390 }
     ];
     legend.forEach(function (item) {
       context.fillStyle = item.color;
@@ -796,7 +831,8 @@
     context.fillStyle = '#647081';
     context.font = '11px system-ui, sans-serif';
     context.fillText(
-      'Configured thresholds: Monitor ' + Number(cfg.historyChart.yellow).toFixed(2) + ' m | Critical ' + Number(cfg.historyChart.red).toFixed(2) + ' m',
+      'Starting thresholds: Green ' + Number(cfg.historyChart.green).toFixed(2) + ' cm | Yellow '
+        + Number(cfg.historyChart.yellow).toFixed(2) + ' cm | Red ' + Number(cfg.historyChart.red).toFixed(2) + ' cm',
       24,
       graphTop + graphHeight + 24
     );
@@ -847,7 +883,7 @@
   window.addEventListener('resize', function () { drawHistoryChart(selectedHistoryPeriod()); });
   if (cfg.statusUrl) {
     poll();
-    setInterval(poll, cfg.pollMs || 2000);
+    setInterval(poll, cfg.pollMs || 5000);
   }
   if (cfg.weatherUrl && document.getElementById('admWeatherCondition')) {
     pollWeather();

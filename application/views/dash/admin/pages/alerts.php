@@ -15,11 +15,11 @@ foreach ($active_alerts as $active_alert)
 $sensor_status = isset($monitor['sensor_status']) ? $monitor['sensor_status'] : 'unknown';
 $is_sensor_live = $sensor_status === 'online';
 $is_waiting_for_sensor = $sensor_status === 'waiting' || $sensor_status === 'unknown';
-$has_reading = ! $is_waiting_for_sensor && isset($monitor['water_level_m']) && is_numeric($monitor['water_level_m']);
-$reading_label = $is_sensor_live ? 'Current water level' : ($has_reading ? 'Last known water level' : 'Water level');
-$reading_value = $has_reading ? number_format((float) $monitor['water_level_m'], 2) . ' m' : 'Unavailable';
+$has_reading = ! $is_waiting_for_sensor && isset($monitor['water_level_cm']) && is_numeric($monitor['water_level_cm']);
+$reading_label = $is_sensor_live ? 'Current water level' : ($has_reading ? 'Last recorded water level' : 'Water level');
+$reading_value = $has_reading ? number_format((float) $monitor['water_level_cm'], 2) . ' cm' : 'Unavailable';
 $reading_time = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'No telemetry timestamp available';
-$warning_labels = array('green' => 'Green · Monitor', 'yellow' => 'Yellow Alert', 'red' => 'Red Alert');
+$warning_labels = array('green' => 'Alert Level 1 · Green Warning', 'yellow' => 'Alert Level 2 · Yellow Warning', 'red' => 'Alert Level 3 · Red Warning');
 $warning_level = isset($monitor['warning_level']) && isset($warning_labels[$monitor['warning_level']]) ? $monitor['warning_level'] : NULL;
 $warning_label = $is_waiting_for_sensor ? 'Awaiting telemetry' : ($has_reading && $warning_level !== NULL ? $warning_labels[$warning_level] : 'Unavailable');
 $classification_label = $is_sensor_live ? 'Current classification' : ($has_reading ? 'Last reading classification' : 'Classification');
@@ -30,6 +30,7 @@ $connection_detail = $is_sensor_live
 	: ($sensor_status === 'offline'
 		? 'Displayed water level is last known, not live.'
 		: ($is_waiting_for_sensor ? 'Waiting for the first sensor reading.' : 'Sensor state unavailable.'));
+$threshold_green = isset($thresholds['green']) ? (float) $thresholds['green'] : NULL;
 $threshold_yellow = isset($thresholds['yellow']) ? (float) $thresholds['yellow'] : NULL;
 $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 ?>
@@ -42,7 +43,7 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 	</div>
 	<div class="admin-alerts-toolbar__actions">
 	<a class="btn btn--ghost" href="<?php echo site_url('admin/live'); ?>">Live monitoring</a>
-	<a class="btn btn--ghost" href="<?php echo site_url('admin/history?warning=red'); ?>">Critical history</a>
+	<a class="btn btn--ghost" href="<?php echo site_url('admin/history?warning=red'); ?>">Alert Level 3 history</a>
 	</div>
 </section>
 
@@ -65,7 +66,7 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($warning_label); ?></strong>
 			<span class="admin-alerts-snapshot__detail">
 				<?php if ($threshold_yellow !== NULL && $threshold_red !== NULL): ?>
-					Yellow from <?php echo number_format($threshold_yellow, 2); ?> m · Red from <?php echo number_format($threshold_red, 2); ?> m
+					Green from <?php echo number_format($threshold_green, 2); ?> cm · Yellow from <?php echo number_format($threshold_yellow, 2); ?> cm · Red from <?php echo number_format($threshold_red, 2); ?> cm
 				<?php else: ?>
 					Threshold configuration unavailable
 				<?php endif; ?>
@@ -86,8 +87,9 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 				<p class="admin-kicker">Needs review</p>
 				<h2>Active alerts</h2>
 				<div class="admin-alerts-severity-counts" aria-label="Active alerts by severity">
-					<span class="admin-alerts-severity-counts__critical">Red alerts <strong><?php echo number_format($active_severity_counts['red']); ?></strong></span>
-					<span class="admin-alerts-severity-counts__advisory">Yellow alerts <strong><?php echo number_format($active_severity_counts['yellow']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__critical">Alert Level 3 · Red <strong><?php echo number_format($active_severity_counts['red']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__advisory">Alert Level 2 · Yellow <strong><?php echo number_format($active_severity_counts['yellow']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__prepared">Alert Level 1 · Green <strong><?php echo number_format($active_severity_counts['green']); ?></strong></span>
 				</div>
 			</div>
 			<div class="admin-alerts-panel-head__actions">
@@ -106,15 +108,15 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 			</div>
 		</div>
 		<?php if (empty($active_alerts)): ?>
-			<div class="admin-alerts-empty"><strong>All clear</strong><p>There are no active alerts that need review.</p></div>
+			<div class="admin-alerts-empty"><strong>No active alerts awaiting acknowledgement</strong><p>This does not indicate that conditions are safe; check the current station reading and official announcements.</p></div>
 		<?php else: ?>
 			<ul class="admin-alert-list" id="activeAlertsList">
 				<?php foreach ($active_alerts as $alert): ?>
 					<li class="admin-alert admin-alert--<?php echo html_escape($alert['warning_level']); ?>" data-alert-time="<?php echo (int) strtotime($alert['triggered_at']); ?>" data-alert-level="<?php echo html_escape($alert['warning_level']); ?>">
 						<div>
-							<div class="admin-alert__title"><strong><?php echo html_escape($alert['title']); ?></strong><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(ucfirst($alert['warning_level'])); ?></span></div>
+							<div class="admin-alert__title"><strong><?php echo html_escape($alert['title']); ?></strong><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(isset($warning_labels[$alert['warning_level']]) ? $warning_labels[$alert['warning_level']] : 'Alert level unavailable'); ?></span></div>
 							<p><?php echo html_escape($alert['body']); ?></p>
-							<p class="admin-muted"><time datetime="<?php echo html_escape(date(DATE_ATOM, strtotime($alert['triggered_at']))); ?>"><?php echo html_escape(date('M j, Y g:i A', strtotime($alert['triggered_at']))); ?></time><span><?php echo number_format($alert['water_level_m'], 2); ?> m water level</span></p>
+							<p class="admin-muted"><time datetime="<?php echo html_escape(date(DATE_ATOM, strtotime($alert['triggered_at']))); ?>"><?php echo html_escape(date('M j, Y g:i A', strtotime($alert['triggered_at']))); ?></time><span><?php echo number_format($alert['water_level_cm'], 2); ?> cm water level</span></p>
 						</div>
 						<a class="btn btn--primary btn--compact" href="<?php echo site_url('admin/alert_acknowledge/' . (int) $alert['id']); ?>" aria-label="Acknowledge <?php echo html_escape($alert['title']); ?> alert">Acknowledge</a>
 					</li>
@@ -148,8 +150,8 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 					<tr data-alert-time="<?php echo (int) strtotime($alert['triggered_at']); ?>" data-alert-level="<?php echo html_escape($alert['warning_level']); ?>">
 						<td><time datetime="<?php echo html_escape(date(DATE_ATOM, strtotime($alert['triggered_at']))); ?>"><?php echo html_escape(date('M j, Y · g:i A', strtotime($alert['triggered_at']))); ?></time></td>
 						<td><?php echo html_escape($alert['title']); ?></td>
-						<td><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(ucfirst($alert['warning_level'])); ?></span></td>
-						<td><?php echo number_format($alert['water_level_m'], 2); ?> m</td>
+						<td><span class="status-badge status-badge--<?php echo html_escape($alert['warning_level']); ?>"><?php echo html_escape(isset($warning_labels[$alert['warning_level']]) ? $warning_labels[$alert['warning_level']] : 'Alert level unavailable'); ?></span></td>
+						<td><?php echo number_format($alert['water_level_cm'], 2); ?> cm</td>
 						<td>
 							<span class="admin-alert-status admin-alert-status--<?php echo html_escape($alert['status']); ?>"><?php echo html_escape(ucfirst($alert['status'])); ?></span>
 							<?php if ( ! empty($alert['acknowledged_at'])): ?>

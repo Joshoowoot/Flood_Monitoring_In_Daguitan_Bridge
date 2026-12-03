@@ -6,15 +6,24 @@ $resident_announcements = (isset($announcements) && is_array($announcements)) ? 
 $resident_barangay = isset($resident_barangay) ? trim((string) $resident_barangay) : '';
 $trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$gauge_pct = isset($m['gauge_pct']) ? (int) $m['gauge_pct'] : 8;
+$warning_level_labels = array('below_alert_1' => 'Below Alert Level 1', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
+$warning_level_label = isset($warning_level_labels[$warning_key]) ? $warning_level_labels[$warning_key] : 'Alert level unavailable';
 $ett_label = isset($m['ett_label']) ? $m['ett_label'] : '—';
 $rate_prefix = ($m['rate_cm_min'] > 0) ? '+' : '';
 $has_reading = isset($m['source']) && $m['source'] !== 'none';
 $logout_url = isset($logout_url) ? $logout_url : site_url('auth/logout');
 $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
+$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'below_alert_1')
+	? 'Normal'
+	: ($has_reading
+		? number_format((float) $m['water_level_cm'], 2) . ' cm' . ($reading_is_current ? '' : ' · last recorded')
+		: '');
+$client_monitor = $m;
+unset($client_monitor['water_level_m'], $client_monitor['threshold_yellow_m'], $client_monitor['threshold_red_m'], $client_monitor['sensor_height_cm'], $client_monitor['gauge_pct']);
 $initial_action = $reading_is_current && isset($actions[0]) && is_string($actions[0])
 	? $actions[0]
-	: 'A live flood warning cannot be confirmed right now. The measurements below are from the last saved sensor update and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.';
+	: 'A live flood warning cannot be confirmed right now. The displayed alert level is based on the last saved station update and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.';
 $emergency_contact = NULL;
 foreach ((isset($evacuation_centers) && is_array($evacuation_centers)) ? $evacuation_centers : array() as $center)
 {
@@ -29,8 +38,6 @@ foreach ((isset($evacuation_centers) && is_array($evacuation_centers)) ? $evacua
 		break;
 	}
 }
-$yellow_threshold = isset($m['threshold_yellow_m']) ? (float) $m['threshold_yellow_m'] : 0.1;
-$red_threshold = isset($m['threshold_red_m']) ? (float) $m['threshold_red_m'] : 0.2;
 $portal_hazard_icon_paths = array(
 	'flood' => '<path d="M3 8.5c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/><path d="M3 14c1.6 1.4 3.2 1.4 4.8 0s3.2-1.4 4.8 0 3.2 1.4 4.8 0 3.2-1.4 4.8 0"/>',
 	'landslide' => '<path d="m3 19 6.5-12L14 15l2.4-4L21 19H3Z"/><path d="m8 12 1.5 1.5 1.4-1.5"/>',
@@ -56,15 +63,15 @@ $portal_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-warning-dialog-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261203-color-alert-levels-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261121-weather-location-ui-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-portal.css?v=20261121-dulag-boundary-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-portal.css?v=20261204-portal-layout-v2">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v23-live-status">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v24-map-filters">
 </head>
 <body class="portal-page resident-portal resident-dashboard">
 
@@ -130,26 +137,33 @@ $portal_hazard_icon_paths = array(
 
 			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" aria-labelledby="statusTitle">
 				<div class="status-panel__wave" aria-hidden="true"></div>
-				<p class="status-panel__kicker" id="statusTitle">Flood watch · Daguitan Bridge</p>
-				<button class="status-badge status-badge--<?php echo $reading_is_current ? html_escape($warning_key) : 'unavailable'; ?>" id="heroStatusBadge" type="button" data-warning-details="<?php echo html_escape($warning_key); ?>" aria-expanded="false" aria-controls="warningDetails" title="<?php echo $reading_is_current ? 'View impacts and safety guidance for this level' : 'Live sensor data is unavailable'; ?>"<?php echo $reading_is_current ? '' : ' disabled'; ?>>
+				<p class="status-panel__kicker" id="statusTitle">Alert level · Daguitan Bridge</p>
+				<button class="status-badge status-badge--<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>" id="heroStatusBadge" type="button" data-warning-details="<?php echo html_escape($warning_key); ?>" aria-expanded="false" aria-controls="warningDetails" title="<?php echo $reading_is_current ? 'View impacts and safety guidance for this level' : 'Live sensor data is unavailable'; ?>"<?php echo $reading_is_current && in_array($warning_key, array('green', 'yellow', 'red'), TRUE) ? '' : ' disabled'; ?>>
 					<span class="status-dot" aria-hidden="true"></span>
-					<span id="heroStatusLabel"><?php echo $reading_is_current ? strtoupper(html_escape($m['warning_label'])) : 'NO LIVE DATA'; ?></span>
-					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Warning level: ' . html_escape($m['warning_label']) : 'Live warning status cannot be confirmed because current sensor data is unavailable.'; ?></span>
+					<span id="heroStatusLabel"><?php echo $has_reading ? html_escape($warning_level_label) : 'NO LIVE DATA'; ?></span>
+					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Current alert level: ' . html_escape($warning_level_label) : ($has_reading ? 'Last recorded alert level: ' . html_escape($warning_level_label) . '. This is historical data, not a live status.' : 'Live warning status cannot be confirmed because current sensor data is unavailable.'); ?></span>
 					<span class="portal-status-badge__hint" aria-hidden="true"<?php echo $reading_is_current ? '' : ' hidden'; ?>>Details</span>
 				</button>
+				<p class="portal-water-level" id="heroWaterLevel"><?php echo $has_reading ? html_escape($water_level_display) : 'Water level unavailable'; ?></p>
+				<div class="alert-level-track" id="heroAlertTrack" data-status="<?php echo $reading_is_current ? 'current' : ($has_reading ? 'historical' : 'unavailable'); ?>" role="group" aria-label="Three-level flood alert scale">
+					<div class="alert-level-track__segment alert-level-track__segment--green<?php echo $warning_key === 'green' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="green" aria-hidden="true"><strong>ALERT LEVEL 1</strong><span>GREEN</span></div>
+					<div class="alert-level-track__segment alert-level-track__segment--yellow<?php echo $warning_key === 'yellow' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="yellow" aria-hidden="true"><strong>ALERT LEVEL 2</strong><span>YELLOW</span></div>
+					<div class="alert-level-track__segment alert-level-track__segment--red<?php echo $warning_key === 'red' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="red" aria-hidden="true"><strong>ALERT LEVEL 3</strong><span>RED</span></div>
+					<span class="alert-level-track__marker" id="heroLevelMarker" style="grid-column: <?php echo html_escape(isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : ''); ?>;"<?php echo isset($warning_level_columns[$warning_key]) && $has_reading ? '' : ' hidden'; ?>><?php echo $reading_is_current ? 'LIVE' : 'LAST SAVED'; ?></span>
+				</div>
 				<p class="portal-status-guidance">
 					<span class="portal-status-guidance__label" id="heroGuidanceLabel"><?php echo $reading_is_current ? 'Current warning guidance' : 'Status notice'; ?></span>
 					<span id="heroGuidance"><?php echo html_escape($initial_action); ?></span>
 				</p>
 				<p class="portal-connection" id="portalConnection" role="status" aria-live="polite">
 					<span class="portal-connection__dot" aria-hidden="true"></span>
-					<span id="portalConnectionText"><?php echo html_escape($m['sensor_status'] === 'online' ? 'Live station data · refreshes every few seconds' : ($m['sensor_status'] === 'waiting' ? 'Waiting for the station\'s first reading' : 'Station offline · last saved reading shown')); ?></span>
+					<span id="portalConnectionText"><?php echo html_escape($m['sensor_status'] === 'online' ? 'Live station data · refreshes every few seconds' : ($m['sensor_status'] === 'waiting' ? 'Waiting for the station\'s first reading' : ($m['sensor_status'] === 'invalid' ? 'Invalid sensor measurement · alert level unavailable' : 'Station offline · last saved reading shown'))); ?></span>
 				</p>
-				<p class="portal-threshold-note" id="portalThresholdNote">Reference thresholds: Advisory <?php echo number_format($yellow_threshold, 2); ?> m · Critical <?php echo number_format($red_threshold, 2); ?> m. Follow official evacuation guidance.</p>
+				<p class="portal-threshold-note" id="portalThresholdNote">Alert colors are based on configured station thresholds. Follow official evacuation guidance.</p>
 				<div class="status-panel__grid">
 					<div>
-						<span class="meta" id="heroWaterLabel"><?php echo $has_reading && ! $reading_is_current ? 'Recorded level' : 'Water level'; ?></span>
-						<strong class="metric" id="heroWaterLevel"><?php echo $has_reading ? number_format($m['water_level_m'], 2) . ' m' : 'No reading'; ?></strong>
+						<span class="meta">Alert level</span>
+						<strong class="metric" id="heroAlertLevel"><?php echo $has_reading ? html_escape($warning_level_label) : 'No live alert'; ?></strong>
 					</div>
 					<div>
 						<span class="meta" id="heroTrendLabel"><?php echo $has_reading && ! $reading_is_current ? 'Last trend' : 'Water trend'; ?></span>
@@ -159,9 +173,6 @@ $portal_hazard_icon_paths = array(
 						<span class="meta" id="heroUpdatedLabel"><?php echo $reading_is_current ? 'Updated at' : ($has_reading ? 'Last recorded' : 'Last update'); ?></span>
 						<time id="heroUpdated" datetime="<?php echo html_escape($m['last_updated_iso']); ?>"><?php echo html_escape($m['last_updated']); ?></time>
 					</div>
-				</div>
-				<div class="gauge gauge--<?php echo $reading_is_current ? html_escape($warning_key) : 'unavailable'; ?>" id="heroGauge" aria-hidden="true"<?php echo $reading_is_current ? '' : ' hidden'; ?>>
-					<div class="gauge__fill" id="heroGaugeFill" style="--level: <?php echo (int) $gauge_pct; ?>%"></div>
 				</div>
 			</article>
 		</section>
@@ -267,17 +278,18 @@ $portal_hazard_icon_paths = array(
 						</svg>
 						Station overview
 					</p>
-					<h2>Live Flood Readings</h2>
+					<h2>Alert Status &amp; Trends</h2>
 				</div>
-				<p>Latest station values and trend indicators. Readings refresh automatically while the station is online.</p>
+				<p>Color-coded alert status and trend indicators. Status refreshes automatically while the station is online.</p>
 			</header>
 			<div class="metric-grid">
-				<article class="glass-card resident-reading-card resident-reading-card--water reveal" aria-labelledby="cardWaterLabel">
+				<article class="glass-card resident-reading-card resident-reading-card--water reveal" data-alert-level="<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>" aria-labelledby="cardWaterLabel">
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7c2.2 0 2.2-1.6 4.4-1.6S9.6 7 11.8 7s2.2-1.6 4.4-1.6S18.4 7 21 7"/><path d="M3 12c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/><path d="M3 17c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/></svg>
 					</div>
-					<h3 id="cardWaterLabel"><?php echo $has_reading && ! $reading_is_current ? 'Last Recorded Level' : 'Water Level'; ?></h3>
-					<p class="metric" id="cardWater"><?php echo $has_reading ? number_format($m['water_level_m'], 2) . ' m' : 'No reading'; ?></p>
+					<h3 id="cardWaterLabel">Alert Level</h3>
+					<p class="metric" id="cardWater"><?php echo $has_reading ? html_escape($warning_level_label) : 'No live alert'; ?></p>
+					<span class="metric-note" id="cardWaterReading"><?php echo $has_reading ? html_escape($water_level_display) : 'No live alert status'; ?></span>
 				</article>
 				<article class="glass-card resident-reading-card resident-reading-card--trend reveal" aria-labelledby="cardTrendLabel">
 					<div class="glass-card__icon" aria-hidden="true">
@@ -297,7 +309,7 @@ $portal_hazard_icon_paths = array(
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/></svg>
 					</div>
-					<h3 id="cardEttLabel">Time to Threshold</h3>
+					<h3 id="cardEttLabel">Estimated Time to Next Alert Level</h3>
 					<p class="metric" id="cardEtt"><?php echo html_escape($ett_label); ?></p>
 				</article>
 			</div>
@@ -320,27 +332,28 @@ $portal_hazard_icon_paths = array(
 				<div class="resident-map-key">
 					<div class="resident-map-key__heading">
 						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
-						<span><strong>Map key</strong><small>Colors identify hazard types and important locations.</small></span>
+						<span><strong>Map key</strong><small>Select a category to show only matching map features.</small></span>
 					</div>
-					<div class="hazard-legend" aria-label="Hazard map color legend">
+					<div class="hazard-legend" id="portalMapFilterPicker" role="group" aria-label="Filter map features">
+					<button class="resident-map-key__item" type="button" data-map-filter="all" aria-pressed="true"><span>All map features</span></button>
 					<?php foreach ((isset($hazard_types) && is_array($hazard_types)) ? $hazard_types : array() as $type_key => $type): ?>
-					<span class="resident-map-key__item">
+					<button class="resident-map-key__item" type="button" data-map-filter="<?php echo html_escape($type_key); ?>" aria-pressed="false">
 						<span class="resident-map-key__icon" style="--hazard-color: <?php echo html_escape($type['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($portal_hazard_icon_paths[$type_key]) ? $portal_hazard_icon_paths[$type_key] : $portal_hazard_icon_paths['flood']; ?></svg></span>
 						<span><?php echo html_escape($type['label']); ?></span>
-					</span>
+					</button>
 					<?php endforeach; ?>
-					<span class="resident-map-key__item">
+					<button class="resident-map-key__item" type="button" data-map-filter="evacuation" aria-pressed="false">
 						<span class="resident-map-key__icon resident-map-key__icon--evacuation" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><path d="M12 6v6m-3-3h6"/></svg></span>
 						<span>Evacuation center</span>
-					</span>
-					<span class="resident-map-key__item">
+					</button>
+					<button class="resident-map-key__item" type="button" data-map-filter="station" aria-pressed="false">
 						<span class="resident-map-key__icon resident-map-key__icon--station" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a10 10 0 0 1 14 0M8 13a6 6 0 0 1 8 0M10.5 16a2.2 2.2 0 0 1 3 0"/><circle cx="12" cy="19" r="1"/></svg></span>
 						<span>Flood sensor</span>
-					</span>
-					<span class="resident-map-key__item">
+					</button>
+					<button class="resident-map-key__item" type="button" data-map-filter="boundary" aria-pressed="false">
 						<span class="resident-map-key__icon resident-map-key__icon--boundary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2V6Z"/><path d="M9 4v14m6-12v14"/></svg></span>
 						<span>Dulag boundary</span>
-					</span>
+					</button>
 					</div>
 				</div>
 				<div class="resident-map-toolbar">
@@ -471,25 +484,21 @@ $portal_hazard_icon_paths = array(
 
 	<script>
 		window.DAGUITAN = <?php echo json_encode(array(
-			'monitor' => $m,
+			'monitor' => $client_monitor,
 			'weather' => $w,
-			'thresholds' => array(
-				'yellow' => (float) $m['threshold_yellow_m'],
-				'red' => (float) $m['threshold_red_m'],
-			),
 			'statusUrl' => $status_url,
 			'weatherUrl' => site_url('api/weather'),
-			'pollMs' => 2000,
+			'pollMs' => 5000,
 			'actions' => $actions_map,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261128-weather-icons-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261201-warning-dialog-copy-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=20261128-map-style-icons-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
 	<script>
 		(function () {
 			var centers = <?php echo json_encode(isset($evacuation_centers) ? $evacuation_centers : array(), JSON_UNESCAPED_SLASHES); ?>;
@@ -502,6 +511,33 @@ $portal_hazard_icon_paths = array(
 			var stationPoint = [Number(monitor.latitude), Number(monitor.longitude)];
 			var map = L.map(mapElement).setView(stationPoint, 13);
 			window.DaguitanMapLayers.add(map, document.getElementById('portalMapStylePicker'));
+			var mapFilterItems = [];
+			var activeMapFilter = 'all';
+			var mapFilterPicker = document.getElementById('portalMapFilterPicker');
+			function applyMapFilter() {
+				mapFilterItems.forEach(function (item) {
+					var visible = activeMapFilter === 'all' || item.category === activeMapFilter;
+					if (visible && !map.hasLayer(item.layer)) item.layer.addTo(map);
+					if (!visible && map.hasLayer(item.layer)) map.removeLayer(item.layer);
+				});
+				if (mapFilterPicker) {
+					mapFilterPicker.querySelectorAll('[data-map-filter]').forEach(function (button) {
+						button.setAttribute('aria-pressed', button.getAttribute('data-map-filter') === activeMapFilter ? 'true' : 'false');
+					});
+				}
+			}
+			function registerMapFilterItem(layer, category) {
+				mapFilterItems.push({ layer: layer, category: category });
+				applyMapFilter();
+			}
+			if (mapFilterPicker) {
+				mapFilterPicker.querySelectorAll('[data-map-filter]').forEach(function (button) {
+					button.addEventListener('click', function () {
+						activeMapFilter = button.getAttribute('data-map-filter') || 'all';
+						applyMapFilter();
+					});
+				});
+			}
 			var bounds = [];
 			bounds.push(stationPoint);
 			var stationIcon = L.divIcon({
@@ -519,20 +555,20 @@ $portal_hazard_icon_paths = array(
 			stationLocation.textContent = monitor.location || 'Daguitan Bridge, Dulag, Leyte';
 			var stationStatus = document.createElement('span');
 			stationStatus.textContent = 'Status: ' + (monitor.sensor_label || 'Unknown');
-			var stationLevel = document.createElement('span');
-			stationLevel.textContent = 'Last recorded water level: ' + Number(monitor.water_level_m || 0).toFixed(2) + ' m';
 			stationPopup.appendChild(stationName);
 			stationPopup.appendChild(stationLocation);
 			stationPopup.appendChild(stationStatus);
-			stationPopup.appendChild(stationLevel);
-			L.marker(stationPoint, {
+			var stationGoogleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(stationPoint[0], stationPoint[1]);
+			if (stationGoogleMapsLink) stationPopup.appendChild(stationGoogleMapsLink);
+			var stationMarker = L.marker(stationPoint, {
 				icon: stationIcon,
 				title: 'Daguitan Bridge flood sensor',
 				alt: 'Daguitan Bridge flood sensor'
-			}).addTo(map).bindPopup(stationPopup, {
+			}).bindPopup(stationPopup, {
 				maxWidth: mapElement.clientWidth < 360 ? 180 : 260,
 				minWidth: 160
 			});
+			registerMapFilterItem(stationMarker, 'station');
 			var centerIcon = L.divIcon({
 				className: 'evacuation-center-marker',
 				html: '<span class="evacuation-center-marker__pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a7.5 7.5 0 0 0-7.5 7.5c0 5.2 7.5 12 7.5 12s7.5-6.8 7.5-12A7.5 7.5 0 0 0 12 2.5Z"></path><path d="M12 7v7m-3.5-3.5h7"></path></svg></span>',
@@ -554,7 +590,10 @@ $portal_hazard_icon_paths = array(
 				popup.appendChild(name);
 				popup.appendChild(barangay);
 				popup.appendChild(address);
-				L.marker(point, { icon: centerIcon, title: center.name, alt: center.name }).addTo(map).bindPopup(popup);
+				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
+				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				var centerMarker = L.marker(point, { icon: centerIcon, title: center.name, alt: center.name }).bindPopup(popup);
+				registerMapFilterItem(centerMarker, 'evacuation');
 			});
 			hazards.forEach(function (hazard) {
 				var point = [Number(hazard.latitude), Number(hazard.longitude)];
@@ -575,20 +614,24 @@ $portal_hazard_icon_paths = array(
 				detail.textContent = hazard.type_label + ' · Barangay ' + hazard.barangay + (hazard.description ? ' · ' + hazard.description : '');
 				popup.appendChild(name);
 				popup.appendChild(detail);
-				L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: hazard.color, fillOpacity: 0.95 }).addTo(map).bindPopup(popup);
+				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
+				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				var hazardMarker = L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: hazard.color, fillOpacity: 0.95 }).bindPopup(popup);
+				registerMapFilterItem(hazardMarker, hazard.type);
 			});
 			if (bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
 			fetch(boundaryUrl).then(function (response) {
 				if (!response.ok) throw new Error('Boundary request failed with status ' + response.status);
 				return response.json();
 			}).then(function (boundaryData) {
-				L.geoJSON(boundaryData, {
+				var boundaryOutline = L.geoJSON(boundaryData, {
 					style: { color: '#fff', weight: 7, opacity: 0.9, fillOpacity: 0, interactive: false }
-				}).addTo(map);
+				});
 				var boundary = L.geoJSON(boundaryData, {
 					attribution: 'Boundary: <a href="https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3" target="_blank" rel="noopener noreferrer">NAMRIA / PSA / OCHA via geoBoundaries</a> (<a href="https://creativecommons.org/licenses/by/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY 3.0 IGO</a>)',
 					style: { color: '#9b1224', weight: 3, opacity: 0.98, fillColor: '#d83148', fillOpacity: 0.035 }
-				}).addTo(map);
+				});
+				registerMapFilterItem(L.layerGroup([boundaryOutline, boundary]), 'boundary');
 				var boundaryBounds = boundary.getBounds();
 				bounds.forEach(function (point) { boundaryBounds.extend(point); });
 				if (boundaryBounds.isValid()) map.fitBounds(boundaryBounds, { padding: [28, 28], maxZoom: 13 });

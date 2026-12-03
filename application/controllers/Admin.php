@@ -348,7 +348,7 @@ class Admin extends CI_Controller {
 					$elapsed = (int) $point['ts'] - (int) $previous['ts'];
 					if ($elapsed > 0 && $elapsed <= max(120, (int) $chart['step_seconds'] * 2))
 					{
-						$rates[] = max(0, (((float) $point['water_level_m'] - (float) $previous['water_level_m']) * 100) / ($elapsed / 60));
+						$rates[] = max(0, (((float) $point['water_level_cm'] - (float) $previous['water_level_cm'])) / ($elapsed / 60));
 					}
 				}
 				$previous = $point;
@@ -907,6 +907,7 @@ class Admin extends CI_Controller {
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
 		$this->load->library('Sms_service');
+		$sender_name_configured = $this->sms_service->has_sender_name_configured();
 		if ( ! $this->session->userdata('sms_admin_token'))
 		{
 			$this->session->set_userdata('sms_admin_token', bin2hex(random_bytes(32)));
@@ -1042,6 +1043,29 @@ class Admin extends CI_Controller {
 					return ! empty($resident['phone']);
 				}));
 			}
+			elseif ($action === 'check_delivery_status')
+			{
+				$posted_message_id = $this->input->post('message_id');
+				$message_id = is_string($posted_message_id) ? trim($posted_message_id) : '';
+				$status_result = $this->sms_service->check_delivery_status($message_id);
+				if ( ! empty($status_result['ok']))
+				{
+					$sms_results[] = array(
+						'name' => '',
+						'phone' => '',
+						'ok' => TRUE,
+						'message_id' => $status_result['message_id'],
+						'delivery_status' => $status_result['delivery_status'],
+						'raw_status' => $status_result['message_status'],
+						'provider_detail' => $status_result['provider_detail'],
+						'error' => '',
+					);
+				}
+				else
+				{
+					$error = isset($status_result['error']) ? $status_result['error'] : 'Could not check the iProg message status.';
+				}
+			}
 			elseif ($action === 'send_one' || $action === 'broadcast')
 			{
 				$message = trim((string) $this->input->post('message'));
@@ -1081,11 +1105,11 @@ class Admin extends CI_Controller {
 					{
 						$result = $this->sms_service->send_broadcast($send_recipients, $message);
 						$sms_results = isset($result['results']) ? $result['results'] : array();
-						if ((int) $result['sent'] > 0)
+						if ((int) $result['queued'] > 0)
 						{
 							$success = $action === 'send_one'
 								? 'SMS queued for ' . $recipient['name'] . '.'
-								: (int) $result['sent'] . ' of ' . (int) $result['total'] . ' SMS messages queued.';
+								: (int) $result['queued'] . ' of ' . (int) $result['total'] . ' SMS messages queued.';
 						}
 						if ( ! $result['ok'])
 						{
@@ -1110,6 +1134,7 @@ class Admin extends CI_Controller {
 			'sms_error' => $error,
 			'sms_success' => $success,
 			'sms_results' => $sms_results,
+			'sms_sender_name_configured' => $sender_name_configured,
 			'sms_auto_enabled' => ! empty($sms_settings['notify_residents_sms_auto']),
 			'sms_auto_last_result' => isset($sms_settings['sms_auto_last_result']) ? $sms_settings['sms_auto_last_result'] : NULL,
 		));
@@ -1709,12 +1734,12 @@ class Admin extends CI_Controller {
 		header('Content-Type: text/csv; charset=utf-8');
 		header('Content-Disposition: attachment; filename=daguitan-history-' . date('Y-m-d') . '.csv');
 		$out = fopen('php://output', 'w');
-		fputcsv($out, array('datetime', 'water_level_m', 'trend', 'rate_cm_min', 'ett', 'warning', 'sensor', 'sync'));
+		fputcsv($out, array('datetime', 'water_level_cm', 'trend', 'rate_cm_min', 'estimated_time_to_next_alert_level', 'warning', 'sensor', 'sync'));
 		foreach ($rows as $row)
 		{
 			fputcsv($out, array(
 				date('Y-m-d H:i:s', (int) $row['ts']),
-				$row['water_level_m'],
+				number_format((float) $row['water_level_cm'], 2, '.', ''),
 				$row['trend_label'],
 				$row['rate_cm_min'],
 				$row['ett_label'],
@@ -1757,6 +1782,7 @@ class Admin extends CI_Controller {
 			'record_count' => count($rows),
 			'chart' => $history_chart['periods'][$chart_period],
 			'chart_label' => $history_chart['periods'][$chart_period]['label'],
+			'green_threshold' => $history_chart['green'],
 			'yellow_threshold' => $history_chart['yellow'],
 			'red_threshold' => $history_chart['red'],
 		));
@@ -1791,31 +1817,37 @@ class Admin extends CI_Controller {
 		fputcsv($out, array());
 		fputcsv($out, array('OPERATIONS SUMMARY'));
 		fputcsv($out, array('Metric', 'Value', 'Unit', 'Notes'));
-		fputcsv($out, array('Current water level', number_format((float) $ctx['monitor']['water_level_m'], 2, '.', ''), 'm', 'Latest station reading'));
+		$current_level = isset($ctx['monitor']['water_level_cm']) && is_numeric($ctx['monitor']['water_level_cm'])
+			? number_format((float) $ctx['monitor']['water_level_cm'], 2, '.', '')
+			: 'Not available';
+		fputcsv($out, array('Current water level', $current_level, 'cm', $ctx['monitor']['sensor_status'] === 'online' ? 'Live station reading' : 'Last recorded reading; not live'));
 		fputcsv($out, array('Warning status', $ctx['monitor']['warning_label'], '', 'Classified using configured thresholds'));
-		fputcsv($out, array('Rate of change', number_format((float) $ctx['monitor']['rate_cm_min'], 2, '.', ''), 'cm/min', 'Latest station trend'));
-		fputcsv($out, array('Estimated time to threshold', $ctx['monitor']['ett_label'], '', 'Based on current trend'));
+		$current_rate = isset($ctx['monitor']['rate_cm_min']) && is_numeric($ctx['monitor']['rate_cm_min'])
+			? number_format((float) $ctx['monitor']['rate_cm_min'], 2, '.', '')
+			: 'Not available';
+		fputcsv($out, array('Rate of change', $current_rate, 'cm/min', 'Latest station trend'));
+		fputcsv($out, array('Estimated Time to Next Alert Level', $ctx['monitor']['ett_label'], '', 'Based on current trend'));
 		fputcsv($out, array('Stored readings', (int) $summary['readings'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 3, '.', '') : 'Not available', 'm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Green threshold readings', (int) $summary['warning_counts']['green'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Yellow threshold readings', (int) $summary['warning_counts']['yellow'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Red threshold readings', (int) $summary['warning_counts']['red'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
+		fputcsv($out, array('Alert Level 1 · Green readings', (int) $summary['warning_counts']['green'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Alert Level 2 · Yellow readings', (int) $summary['warning_counts']['yellow'], 'records', 'Last 30 days'));
+		fputcsv($out, array('Alert Level 3 · Red readings', (int) $summary['warning_counts']['red'], 'records', 'Last 30 days'));
 		fputcsv($out, array('Active alerts in recent log', count($alerts['active']), 'alerts', 'Latest 20 alert records'));
 		fputcsv($out, array('Alerts in recent log', count($alerts['all']), 'alerts', 'Latest 20 alert records'));
 		fputcsv($out, array());
 		fputcsv($out, array('RECENT WATER LEVEL READINGS'));
-		fputcsv($out, array('Date & time', 'Water level (m)', 'Trend', 'Rate of change (cm/min)', 'Estimated time to threshold', 'Warning status', 'Sensor status', 'Sync status'));
+		fputcsv($out, array('Date & time', 'Water level (cm)', 'Trend', 'Rate of change (cm/min)', 'Estimated Time to Next Alert Level', 'Official warning status', 'Sensor status', 'Sync status'));
 		if ($history_rows)
 		{
 			foreach ($history_rows as $row)
 			{
 				fputcsv($out, array(
 					date('Y-m-d H:i:s', (int) $row['ts']),
-					number_format((float) $row['water_level_m'], 3, '.', ''),
+					is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2, '.', '') : 'Not available',
 					$row['trend_label'],
-					number_format((float) $row['rate_cm_min'], 2, '.', ''),
+					is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2, '.', '') : 'Not available',
 					$row['ett_label'],
 					$row['warning_label'],
 					$row['sensor_label'],
@@ -1880,7 +1912,7 @@ class Admin extends CI_Controller {
 			'pushStatusUrl' => $base . '/index.php/api/notifications/push_status',
 			'pushSubscriptionUrl' => $base . '/index.php/api/notifications/push_subscription',
 			'serviceWorkerUrl' => $base . '/sw.js',
-			'pollMs'     => 5000,
+			'pollMs'     => 10000,
 		);
 		if ( ! isset($data['portal_stats']))
 		{

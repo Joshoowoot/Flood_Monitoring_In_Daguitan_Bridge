@@ -1,6 +1,11 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $m = $monitor;
 $a = $announcement;
+$admin_water_level_display = $m['water_level_cm'] === NULL
+	? '—'
+	: (($m['sensor_status'] === 'online' && $m['warning_level'] === 'below_alert_1')
+		? 'Normal'
+		: number_format((float) $m['water_level_cm'], 2) . ' cm');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -46,12 +51,12 @@ $a = $announcement;
 
 		<div class="dash-kpis">
 			<article class="glass-card">
-				<h3>Water level</h3>
-				<p class="metric" id="cardWater"><?php echo number_format($m['water_level_m'], 2); ?> m</p>
+				<h3>Official flood warning level</h3>
+				<p class="metric" id="heroStatusLabel"><?php echo html_escape($m['warning_label']); ?></p>
 			</article>
 			<article class="glass-card">
-				<h3>Warning</h3>
-				<p class="metric" id="heroStatusLabel"><?php echo html_escape($m['warning_label']); ?></p>
+				<h3>Water level</h3>
+				<p class="metric" id="adminWaterReading"><?php echo html_escape($admin_water_level_display); ?></p>
 			</article>
 			<article class="glass-card">
 				<h3>Sensor</h3>
@@ -84,8 +89,9 @@ $a = $announcement;
 			<section class="glass-card">
 				<h2>Station configuration</h2>
 				<dl class="dash-dl">
-					<div><dt>Yellow advisory</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> m (<?php echo number_format((float) $thresholds['yellow'] * 100, 0); ?> cm)</dd></div>
-					<div><dt>Red / critical</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> m (<?php echo number_format((float) $thresholds['red'] * 100, 0); ?> cm)</dd></div>
+					<div><dt>Alert Level 1 · Green</dt><dd><?php echo number_format((float) $thresholds['green'], 2); ?> cm</dd></div>
+					<div><dt>Alert Level 2 · Yellow</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</dd></div>
+					<div><dt>Alert Level 3 · Red</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> cm</dd></div>
 					<div><dt>Sensor height</dt><dd><?php echo (int) $thresholds['height']; ?> cm</dd></div>
 					<div><dt>Public ingest</dt><dd class="mono"><?php echo html_escape($ingest_url); ?></dd></div>
 					<div><dt>ESP32 proxy URL</dt><dd class="mono"><?php echo html_escape($proxy_url); ?></dd></div>
@@ -111,7 +117,7 @@ $a = $announcement;
 					<?php foreach (array_slice($history, 0, 18) as $row): ?>
 						<tr>
 							<td><?php echo html_escape(date('M j, g:i:s A', (int) $row['ts'])); ?></td>
-							<td><?php echo number_format((float) $row['water_level_m'], 3); ?> m</td>
+							<td><?php echo number_format((float) $row['water_level_cm'], 2); ?> cm</td>
 							<td>
 								<?php
 								$st = isset($row['sync_status']) ? $row['sync_status'] : 'pending';
@@ -127,9 +133,9 @@ $a = $announcement;
 		</section>
 	</main>
 	<script>
-		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 2000), JSON_UNESCAPED_SLASHES); ?>;
+		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 5000), JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

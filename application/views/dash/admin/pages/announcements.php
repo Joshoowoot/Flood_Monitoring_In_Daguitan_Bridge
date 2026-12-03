@@ -7,7 +7,12 @@ foreach ($announcements as $announcement)
 	if ( ! empty($announcement['is_published'])) $published_count++;
 }
 $draft_count = count($announcements) - $published_count;
-$level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 'Emergency');
+$level_labels = array(
+	'info' => 'Information',
+	'green' => 'Alert Level 1 · Green Warning',
+	'yellow' => 'Alert Level 2 · Yellow Warning',
+	'red' => 'Alert Level 3 · Red Warning',
+);
 ?>
 <div class="admin-announcements-page">
 	<section class="glass-card admin-announcement-composer">
@@ -52,10 +57,11 @@ $level_labels = array('info' => 'Information', 'yellow' => 'Advisory', 'red' => 
 					<label for="announcementLevel">Advisory level</label>
 					<select id="announcementLevel" name="level">
 						<option value="info"<?php echo ($edit && $edit['level'] === 'info') ? ' selected' : ''; ?>>Information</option>
-						<option value="yellow"<?php echo ($edit && $edit['level'] === 'yellow') ? ' selected' : ''; ?>>Advisory · Yellow</option>
-						<option value="red"<?php echo ($edit && $edit['level'] === 'red') ? ' selected' : ''; ?>>Emergency · Red</option>
+						<option value="green"<?php echo ($edit && $edit['level'] === 'green') ? ' selected' : ''; ?>>Alert Level 1 · Green Warning</option>
+						<option value="yellow"<?php echo ($edit && $edit['level'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2 · Yellow Warning</option>
+						<option value="red"<?php echo ($edit && $edit['level'] === 'red') ? ' selected' : ''; ?>>Alert Level 3 · Red Warning</option>
 					</select>
-					<p class="admin-announcement-help">Choose the level that best reflects urgency.</p>
+					<p class="admin-announcement-help">Use the MDRRMO protocol for the selected official warning level.</p>
 				</div>
 				<div class="admin-announcement-field">
 					<label for="announcementTarget">Audience</label>

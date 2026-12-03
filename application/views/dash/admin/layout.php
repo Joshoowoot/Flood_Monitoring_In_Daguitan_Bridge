@@ -40,8 +40,8 @@ function admin_nav_icon($key) {
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-webpush1-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261201-community-report-trend-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261204-sms-delivery-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
@@ -51,7 +51,7 @@ function admin_nav_icon($key) {
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261127-dashboard-charts-v6">
 	<?php endif; ?>
 	<?php if ($section === 'live'): ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261127-live-ops-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261203-live-layout-v1">
 	<?php endif; ?>
 </head>
 <body class="admin-portal">
@@ -154,8 +154,8 @@ function admin_nav_icon($key) {
 		$admin_js = array(
 			'statusUrl'  => isset($status_url) ? $status_url : '',
 			'weatherUrl' => site_url('api/weather'),
-			'pollMs'     => 2000,
-			'thresholds' => isset($thresholds) ? $thresholds : array('yellow' => 1.5, 'red' => 2.5),
+			'pollMs'     => 5000,
+			'thresholds' => isset($thresholds) ? $thresholds : array('green' => 24.12, 'yellow' => 35.26, 'red' => 42.50),
 		);
 		if (isset($chart))
 		{
@@ -176,9 +176,9 @@ function admin_nav_icon($key) {
 		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261127-resident-profile-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=cm-alert-levels-v1"></script>
 	<?php if ($section === 'dashboard'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261127-dashboard-charts-v6"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=cm-alert-levels-v1"></script>
 	<?php endif; ?>
 	<?php if ($section === 'community_reports'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-community-reports.js?v=20261201-report-trend-v1"></script>

@@ -46,7 +46,7 @@ foreach ($about_slide_groups as $about_slide_group) {
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261129-about-org-mobile-compact-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-public-footer-team-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-red-glass-footer-v114">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-about-laptop-v15">
@@ -409,8 +409,20 @@ foreach ($about_slide_groups as $about_slide_group) {
 		</div>
 		<div class="footer__bar">
 			<div class="footer__bar-inner">
-				<p>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte. Developed for community flood awareness.</p>
-				<p class="footer__credit">Designed and developed by J. Abina, E. Amor, and J. Lagunzad</p>
+				<p class="footer__copyright">
+					<span>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte.</span>
+					<span class="footer__copyright-note">Community flood awareness for Dulag, Leyte.</span>
+				</p>
+				<a class="footer__team-link" href="<?php echo html_escape(site_url('about') . '#developersTitle'); ?>" aria-label="Meet the developers: John Roque B. Abina, Euan Josh Amor, and Jennie Merrielle G. Lagunzad">
+					<span class="footer__team-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7.5" r="3.5"/><path d="M16 4.3a3.5 3.5 0 0 1 0 6.8M20 20v-1.5a3.5 3.5 0 0 0-2.7-3.4"/></svg>
+					</span>
+					<span class="footer__team-copy">
+						<span class="footer__team-kicker">Designed &amp; developed by</span>
+						<strong>J. Abina · E. Amor · J. Lagunzad</strong>
+					</span>
+					<span class="footer__team-action">Meet the team <span aria-hidden="true">→</span></span>
+				</a>
 			</div>
 		</div>
 	</footer>
@@ -443,9 +455,9 @@ foreach ($about_slide_groups as $about_slide_group) {
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261127-csrf-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>

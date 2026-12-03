@@ -175,6 +175,7 @@ class Welcome extends CI_Controller {
 		$this->load->helper('auth_session');
 		maintain_admin_session($this);
 		maintain_resident_session($this);
+		release_auth_session_lock();
 		$this->load->model('Monitor_model');
 
 		$base = rtrim(base_url(), '/');
@@ -204,9 +205,6 @@ class Welcome extends CI_Controller {
 			'monitor'           => $live['monitor'],
 			'weather'           => $live['weather'],
 			'announcement'      => $live['announcement'],
-			'yellow_m'          => (float) $live['monitor']['threshold_yellow_m'],
-			'red_m'             => (float) $live['monitor']['threshold_red_m'],
-			'sensor_cm'         => (int) $live['monitor']['sensor_height_cm'],
 		);
 
 		$role = $this->session->userdata('auth_role');
@@ -225,7 +223,7 @@ class Welcome extends CI_Controller {
 				'pushStatusUrl' => $base . '/index.php/api/notifications/push_status',
 				'pushSubscriptionUrl' => $base . '/index.php/api/notifications/push_subscription',
 				'serviceWorkerUrl' => $base . '/sw.js',
-				'pollMs' => 5000,
+				'pollMs' => 10000,
 			);
 		}
 

@@ -271,7 +271,8 @@ $hidden_count = count($centers) - $visible_count;
 			if (status) status.textContent = 'Map tiles could not be loaded. The saved coordinates are still available below.';
 		});
 		tiles.addTo(map);
-		L.marker(point).addTo(map);
+		var previewMarker = L.marker(point).addTo(map);
+		if (window.DaguitanMapLayers) window.DaguitanMapLayers.bindGoogleMapsPopup(previewMarker);
 		preview.setAttribute('data-map-ready', 'true');
 		window.setTimeout(function () { map.invalidateSize(); }, 100);
 	}
@@ -324,6 +325,7 @@ $hidden_count = count($centers) - $visible_count;
 })();
 </script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
 <script>
 (function () {
 	var mapElement = document.getElementById('evacuationAdminMap');
@@ -338,13 +340,20 @@ $hidden_count = count($centers) - $visible_count;
 	var initial = [Number(latitude.value) || 10.9525, Number(longitude.value) || 125.0322];
 	var map = L.map(mapElement).setView(initial, latitude.value ? 16 : 13);
 	L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
+	function bindGoogleMaps(marker) {
+		if (window.DaguitanMapLayers) window.DaguitanMapLayers.bindGoogleMapsPopup(marker);
+	}
 	var marker = latitude.value && longitude.value ? L.marker(initial).addTo(map) : null;
+	if (marker) bindGoogleMaps(marker);
 	map.on('click', function (event) {
 		var point = event.latlng;
 		latitude.value = point.lat.toFixed(6);
 		longitude.value = point.lng.toFixed(6);
 		if (marker) marker.setLatLng(point);
-		else marker = L.marker(point).addTo(map);
+		else {
+			marker = L.marker(point).addTo(map);
+			bindGoogleMaps(marker);
+		}
 		updatePinStatus(point.lat, point.lng);
 	});
 	function updatePinStatus(lat, lng) {
@@ -372,7 +381,10 @@ $hidden_count = count($centers) - $visible_count;
 		}
 		var point = L.latLng(lat, lng);
 		if (marker) marker.setLatLng(point);
-		else marker = L.marker(point).addTo(map);
+		else {
+			marker = L.marker(point).addTo(map);
+			bindGoogleMaps(marker);
+		}
 		map.panTo(point);
 		updatePinStatus(lat, lng);
 	}

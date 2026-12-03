@@ -4,6 +4,7 @@ USE `MDRRMO_DULAG`;
 CREATE TABLE IF NOT EXISTS `flood_alerts` (
 	`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 	`water_level_m` DECIMAL(6,3) NOT NULL,
+	`water_level_cm` DECIMAL(8,2) NULL,
 	`warning_level` ENUM('green','yellow','red') NOT NULL,
 	`title` VARCHAR(120) NOT NULL,
 	`body` TEXT NULL,
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS `announcements` (
 	`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 	`title` VARCHAR(160) NOT NULL,
 	`body` TEXT NOT NULL,
-	`level` ENUM('info','yellow','red') NOT NULL DEFAULT 'info',
+	`level` ENUM('info','green','yellow','red') NOT NULL DEFAULT 'info',
 	`barangay` VARCHAR(80) NULL DEFAULT NULL,
 	`is_published` TINYINT(1) NOT NULL DEFAULT 0,
 	`push_sent` TINYINT(1) NOT NULL DEFAULT 0,
