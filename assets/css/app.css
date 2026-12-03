@@ -270,6 +270,36 @@
   border-radius: 7px;
   object-fit: cover;
 }
+
+.map-google-maps-popup {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 13rem;
+}
+
+.map-google-maps-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(155, 18, 36, 0.2);
+  border-radius: 0.45rem;
+  padding: 0.38rem 0.6rem;
+  background: #fff4f5;
+  color: #861329;
+  font-size: 0.74rem;
+  font-weight: 750;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.map-google-maps-link:hover,
+.map-google-maps-link:focus-visible {
+  border-color: #9b1224;
+  background: #9b1224;
+  color: #fff;
+}
+
 .hazard-legend {
   display: flex;
   flex-wrap: wrap;
@@ -6447,6 +6477,12 @@
     font-size: clamp(2rem, 3.2vw, 2.7rem);
   }
 
+  .community-reports-page .community-reports-hero .hero__copy h1 {
+    max-width: none;
+    font-size: clamp(2rem, 2.7vw, 2.55rem);
+    line-height: 1.12;
+  }
+
   .community-reports-page .community-reports-hero .lede {
     max-width: 58rem;
     font-size: 0.98rem;
@@ -6481,6 +6517,13 @@
   .community-reports-page .community-reports-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
+  }
+
+  @media (min-width: 1320px) {
+    .community-reports-page .community-reports-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: clamp(1rem, 1.5vw, 1.4rem);
+    }
   }
 
   .community-reports-page .community-report-panel,

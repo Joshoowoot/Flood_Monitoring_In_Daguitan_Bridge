@@ -642,7 +642,7 @@
 .announce-page .official-resources {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: 0.85rem;
   width: 100%;
   margin: 0;
@@ -1912,7 +1912,7 @@ body.announce-page:not(.resident-portal) #notices .announce-item__heading {
 }
 
 .resident-portal.announce-page .official-resource-card .fb-page-shell__embed iframe {
-  height: 160px;
+  height: 260px;
 }
 
 .resident-portal.announce-page .pagasa-info-card {
@@ -1955,5 +1955,154 @@ body.announce-page:not(.resident-portal) #notices .announce-item__heading {
 
   .resident-portal.announce-page #safety .hotline-panel__list li span {
     text-align: left;
+  }
+}
+
+.resident-portal.announce-page .announce-hero .hero__copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "eyebrow"
+    "title"
+    "lede"
+    "actions";
+  align-items: start;
+  gap: 0.45rem;
+  min-height: 0;
+  padding: clamp(1.15rem, 2vw, 1.8rem);
+}
+
+.resident-portal.announce-page .announce-hero .eyebrow {
+  grid-area: eyebrow;
+  margin: 0;
+}
+
+.resident-portal.announce-page .announce-hero h1 {
+  grid-area: title;
+  max-width: 64rem;
+  margin: 0;
+}
+
+.resident-portal.announce-page .announce-hero .lede {
+  grid-area: lede;
+  max-width: 70ch;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.resident-portal.announce-page .announce-hero .hero__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.15rem 0 0;
+}
+
+.resident-portal.announce-page .announce-hero .hero__actions .btn {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  justify-content: center;
+}
+
+.resident-portal.announce-page #live-advisory .announce-card {
+  padding: clamp(1rem, 1.6vw, 1.35rem);
+}
+
+.resident-portal.announce-page #live-advisory .announce-card__head {
+  margin-bottom: 0.65rem;
+}
+
+.resident-portal.announce-page #announceBody .status-badge {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 0.4rem;
+}
+
+.resident-portal.announce-page #announceBody > p:not(.status-badge):not(.announce-card__empty) {
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.resident-portal.announce-page #live-advisory .announce-card .issuer {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+}
+
+.resident-portal.announce-page #notices .announce-list {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+  scrollbar-gutter: auto;
+}
+
+.resident-portal.announce-page #notices .announce-item {
+  min-height: 9rem;
+  aspect-ratio: auto;
+}
+
+.resident-portal.announce-page #notices .announce-item__trigger {
+  justify-content: flex-start;
+  gap: 0.7rem;
+  padding: 1rem;
+}
+
+.resident-portal.announce-page #notices .announce-item__meta {
+  flex-wrap: wrap;
+  gap: 0.4rem 0.55rem;
+}
+
+.resident-portal.announce-page #notices .announce-item__heading {
+  margin-top: 0;
+}
+
+.resident-portal.announce-page #notices .announce-item__title {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .resident-portal.announce-page .announce-hero .hero__copy {
+    padding: 1.1rem;
+  }
+
+  .resident-portal.announce-page .announce-hero h1 {
+    font-size: clamp(1.75rem, 6.8vw, 2.1rem);
+  }
+
+  .resident-portal.announce-page .announce-hero .lede {
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .resident-portal.announce-page .announce-hero .hero__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    width: 100%;
+  }
+
+  .resident-portal.announce-page .announce-hero .hero__actions .btn {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.55rem 0.6rem;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .resident-portal.announce-page .announce-hero .hero__actions .btn:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .resident-portal.announce-page #safety .hotline-panel {
+    padding: 1rem;
+  }
+
+  .resident-portal.announce-page #safety .hotline-panel__list li.hotline-item {
+    gap: 0.65rem;
+    padding: 0.95rem;
   }
 }

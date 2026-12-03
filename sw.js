@@ -1,5 +1,5 @@
 /* Cache the static emergency guide; never store authenticated portal pages or live readings. */
-const CACHE_NAME = 'daguitan-flood-monitor-v10';
+const CACHE_NAME = 'daguitan-flood-monitor-v11';
 const PRECACHE = [
   './manifest.webmanifest',
   './assets/css/landing.css',

@@ -80,7 +80,7 @@ foreach ($sensor_groups as $group_sensors)
 			<section class="admin-sensor-group" aria-label="<?php echo html_escape($group_title); ?>">
 				<header>
 					<h2><?php echo html_escape($group_title); ?></h2>
-					<span><?php echo count($group_sensors); ?> components</span>
+					<span><?php echo count($group_sensors); ?> component<?php echo count($group_sensors) === 1 ? '' : 's'; ?></span>
 				</header>
 				<div class="admin-sensor-grid">
 					<?php foreach ($group_sensors as $key => $title): ?>
@@ -112,7 +112,7 @@ foreach ($sensor_groups as $group_sensors)
 				<div><dt>Telemetry source</dt><dd><?php echo html_escape($m['source']); ?></dd></div>
 				<div><dt>Packet age</dt><dd id="admPacketAge"><?php echo html_escape($packet_age_label); ?></dd></div>
 				<div><dt>Cloud sync queue</dt><dd id="admCloudSync"><?php echo (int) $sync['pending_total'] > 0 ? (int) $sync['pending_total'] . ' pending' : 'Queue clear'; ?></dd></div>
-				<div><dt>Pending upload</dt><dd id="admPendingSync"><?php echo (int) $sync['pending_total']; ?> row(s)</dd></div>
+				<div><dt>Pending upload</dt><dd id="admPendingSync"><?php echo (int) $sync['pending_total']; ?> row<?php echo (int) $sync['pending_total'] === 1 ? '' : 's'; ?></dd></div>
 			</dl>
 			<div class="admin-sensor-summary__actions">
 				<div>

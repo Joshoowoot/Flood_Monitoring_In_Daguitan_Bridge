@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS `water_readings` (
 	`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 	`record_uid` CHAR(36) NOT NULL,
 	`water_level_m` DECIMAL(6,3) NOT NULL,
+	`water_level_cm` DECIMAL(8,2) NULL,
 	`distance_cm` DECIMAL(8,2) DEFAULT NULL,
 	`sensor_height_cm` DECIMAL(8,2) DEFAULT NULL,
 	`received_at` INT UNSIGNED NOT NULL,

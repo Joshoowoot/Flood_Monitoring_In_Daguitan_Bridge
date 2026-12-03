@@ -1083,7 +1083,7 @@ class Auth_model extends CI_Model {
 		{
 			return;
 		}
-		if ((int) $this->db->count_all('users') > 0)
+		if ($this->db->limit(1)->get('users')->num_rows() > 0)
 		{
 			return;
 		}
@@ -1120,6 +1120,49 @@ class Auth_model extends CI_Model {
 	}
 
 	protected function ensure_security_schema()
+	{
+		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
+		// Bump the marker version whenever authentication schema requirements change.
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'auth_security_schema_v1_'
+			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
+		if (is_file($marker))
+		{
+			return;
+		}
+
+		$lock = @fopen($marker . '.lock', 'c');
+		if ($lock === FALSE || ! flock($lock, LOCK_EX))
+		{
+			if (is_resource($lock))
+			{
+				fclose($lock);
+			}
+			log_message('error', 'Could not lock authentication schema initialization; running compatibility checks without a cache lock.');
+			$this->apply_security_schema();
+			return;
+		}
+
+		try
+		{
+			if (is_file($marker))
+			{
+				return;
+			}
+
+			$this->apply_security_schema();
+			if (file_put_contents($marker, 'ready', LOCK_EX) === FALSE)
+			{
+				log_message('error', 'Could not cache authentication schema initialization; compatibility checks will run again.');
+			}
+		}
+		finally
+		{
+			flock($lock, LOCK_UN);
+			fclose($lock);
+		}
+	}
+
+	protected function apply_security_schema()
 	{
 		if ($this->db->table_exists('users'))
 		{

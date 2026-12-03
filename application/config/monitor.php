@@ -3,28 +3,37 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 /*
 | Arduino / ESP32 ingest settings.
-| Keep this key the same as API_KEY in arduino/daguitan_flood_monitor.ino
+| Set monitor_api_key in the ignored application/config/secrets.php file.
 |
 | Preferred ESP32 URL (no spaces):
 |   http://YOUR_PC_LAN_IP/Flood_Monitoring_In_Daguitan_Bridge/daguitan/ingest.php
 */
-$config['monitor_api_key'] = 'daguitan-esp32-key';
+$config['monitor_api_key'] = '';
+$monitor_secrets_file = APPPATH . 'config' . DIRECTORY_SEPARATOR . 'secrets.php';
+if (is_file($monitor_secrets_file))
+{
+	include $monitor_secrets_file;
+}
+unset($monitor_secrets_file);
 
 /*
-| Height from the ultrasonic sensor face down to the river bed (cm).
-| Water level (m) = (sensor_height_cm - measured_distance_cm) / 100
+| Vertical calibration reference from the ultrasonic sensor to the surveyed
+| zero-water datum beside the riverbank. Validate this against the installed
+| color markings before relying on classified readings.
 */
 $config['monitor_sensor_height_cm'] = 400;
 
 /* Seconds without a reading before the station is marked offline. */
 $config['monitor_offline_after'] = 90;
 
-/* Water-level thresholds in meters. */
-$config['monitor_threshold_yellow_m'] = 0.10;
-$config['monitor_threshold_red_m'] = 0.20;
+/* Starting alert thresholds in centimeters; confirm by physical calibration. */
+$config['monitor_threshold_white_cm'] = 13.44;
+$config['monitor_threshold_green_cm'] = 24.12;
+$config['monitor_threshold_yellow_cm'] = 35.26;
+$config['monitor_threshold_red_cm'] = 42.50;
 
-$config['monitor_station'] = 'Daguitan Bridge Monitoring Station';
-$config['monitor_location'] = 'Daguitan Bridge, Dulag, Leyte';
+$config['monitor_station'] = 'Daguitan Riverbank Monitoring Station';
+$config['monitor_location'] = 'Riverbank beside Daguitan Bridge, Dulag, Leyte';
 /* OpenStreetMap point for Daguitan Bridge; adjust if the sensor GPS is surveyed. */
 $config['monitor_latitude']  = 10.9367438;
 $config['monitor_longitude'] = 125.0222287;

@@ -14,6 +14,15 @@ class Notification_model extends CI_Model {
 
 	public function ensure_schema()
 	{
+		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
+		// Bump the marker version whenever notification schema requirements change.
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'notification_schema_v1_'
+			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
+		if (is_file($marker))
+		{
+			return;
+		}
+
 		if ( ! $this->db->table_exists('notifications'))
 		{
 			$this->db->query("CREATE TABLE IF NOT EXISTS `notifications` (
@@ -57,6 +66,14 @@ class Notification_model extends CI_Model {
 				PRIMARY KEY (`endpoint_hash`),
 				KEY `idx_push_subscriptions_user` (`user_id`, `audience`)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+		}
+
+		if ($this->db->table_exists('notifications')
+			&& $this->db->table_exists('notification_reads')
+			&& $this->db->table_exists('push_subscriptions')
+			&& file_put_contents($marker, 'ready', LOCK_EX) === FALSE)
+		{
+			log_message('error', 'Could not cache notification schema initialization; compatibility checks will run again.');
 		}
 	}
 
@@ -537,11 +554,16 @@ class Notification_model extends CI_Model {
 
 	public function on_flood_alert($level, $title, $alert_id, $notify_admin = TRUE)
 	{
-		if ( ! in_array($level, array('yellow', 'red'), TRUE))
+		if ( ! in_array($level, array('green', 'yellow', 'red'), TRUE))
 		{
 			return;
 		}
-		$label = ($level === 'red') ? 'Critical flood alert' : 'Flood advisory';
+		$labels = array(
+			'green' => 'Alert Level 1 · Green Warning',
+			'yellow' => 'Alert Level 2 · Yellow Warning',
+			'red' => 'Alert Level 3 · Red Warning',
+		);
+		$label = $labels[$level];
 		if ($notify_admin)
 		{
 			$this->notify_admins(

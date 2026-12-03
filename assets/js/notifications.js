@@ -697,7 +697,7 @@
   fetchList(false);
   setInterval(function () {
     if (!document.hidden && navigator.onLine) fetchList(false);
-  }, cfg.pollMs || 5000);
+  }, cfg.pollMs || 10000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && navigator.onLine) fetchList(false);
   });

@@ -260,10 +260,11 @@ class Sync_model extends CI_Model {
 	{
 		$uid = ! empty($row['record_uid']) ? $row['record_uid'] : $this->new_uid();
 		$sql = 'INSERT INTO `water_readings`
-			(`record_uid`, `water_level_m`, `distance_cm`, `sensor_height_cm`, `received_at`)
-			VALUES (?, ?, ?, ?, ?)
+			(`record_uid`, `water_level_m`, `water_level_cm`, `distance_cm`, `sensor_height_cm`, `received_at`)
+			VALUES (?, ?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE
 				`water_level_m` = VALUES(`water_level_m`),
+				`water_level_cm` = VALUES(`water_level_cm`),
 				`distance_cm` = VALUES(`distance_cm`),
 				`sensor_height_cm` = VALUES(`sensor_height_cm`),
 				`received_at` = VALUES(`received_at`)';
@@ -271,6 +272,7 @@ class Sync_model extends CI_Model {
 		$ok = $cloud->query($sql, array(
 			$uid,
 			$row['water_level_m'],
+			isset($row['water_level_cm']) ? $row['water_level_cm'] : NULL,
 			$row['distance_cm'],
 			$row['sensor_height_cm'],
 			$row['received_at'],
@@ -430,7 +432,7 @@ class Sync_model extends CI_Model {
 		{
 			$required_columns = array(
 				'users' => array('record_uid', 'username', 'name', 'phone', 'email', 'email_verified_at', 'barangay', 'role', 'password_hash'),
-				'water_readings' => array('record_uid', 'water_level_m', 'distance_cm', 'sensor_height_cm', 'received_at'),
+				'water_readings' => array('record_uid', 'water_level_m', 'water_level_cm', 'distance_cm', 'sensor_height_cm', 'received_at'),
 			);
 			foreach ($required_columns as $table => $columns)
 			{
@@ -482,6 +484,7 @@ class Sync_model extends CI_Model {
 			`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			`record_uid` CHAR(36) NOT NULL,
 			`water_level_m` DECIMAL(6,3) NOT NULL,
+			`water_level_cm` DECIMAL(8,2) NULL,
 			`distance_cm` DECIMAL(8,2) DEFAULT NULL,
 			`sensor_height_cm` DECIMAL(8,2) DEFAULT NULL,
 			`received_at` INT UNSIGNED NOT NULL,
@@ -546,6 +549,52 @@ class Sync_model extends CI_Model {
 	}
 
 	protected function ensure_local_schema()
+	{
+		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
+		// Bump the marker version whenever local schema requirements change.
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'sync_local_schema_v1_'
+			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
+		if (is_file($marker))
+		{
+			return;
+		}
+
+		$lock = @fopen($marker . '.lock', 'c');
+		if ($lock === FALSE)
+		{
+			log_message('error', 'Could not lock local schema initialization; running compatibility checks without a cache lock.');
+			$this->apply_local_schema();
+			return;
+		}
+		if ( ! flock($lock, LOCK_EX))
+		{
+			fclose($lock);
+			log_message('error', 'Could not lock local schema initialization; running compatibility checks without a cache lock.');
+			$this->apply_local_schema();
+			return;
+		}
+
+		try
+		{
+			if (is_file($marker))
+			{
+				return;
+			}
+
+			$this->apply_local_schema();
+			if (file_put_contents($marker, 'ready', LOCK_EX) === FALSE)
+			{
+				log_message('error', 'Could not cache local schema initialization; compatibility checks will run again.');
+			}
+		}
+		finally
+		{
+			flock($lock, LOCK_UN);
+			fclose($lock);
+		}
+	}
+
+	protected function apply_local_schema()
 	{
 		$this->db->query("CREATE TABLE IF NOT EXISTS `resident_deletions` (
 			`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

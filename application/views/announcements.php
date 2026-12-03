@@ -48,12 +48,12 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261112-resource-cards2-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-public-footer-team-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261129-announcement-layout-v31">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261204-resident-announcements-ux-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
 	<?php if ( ! empty($resident_portal) ) : ?>
@@ -393,9 +393,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="M2.5 12s3.3-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.3 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">General safety</p>
-						<h3>Stay informed</h3>
-						<p class="card-copy">Check live water level and trend on the monitor before traveling near the bridge.</p>
+						<p class="safety-guidance-card__level">Alert Level 1 · Green Warning</p>
+						<h3>Prepare and monitor</h3>
+						<p class="card-copy">Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers.</p>
 					</div>
 				</article>
 				<article class="glass-card reveal safety-guidance-card safety-guidance-card--advisory">
@@ -403,9 +403,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">Yellow level</p>
-						<h3>Yellow advisory</h3>
-						<p class="card-copy">Stay alert, avoid the riverbank, and prepare to move if water keeps rising.</p>
+						<p class="safety-guidance-card__level">Alert Level 2 · Yellow Warning</p>
+						<h3>Pre-emptive evacuation</h3>
+						<p class="card-copy">Households in flood-prone areas should evacuate pre-emptively. Barangay announcements should be made through loudspeakers.</p>
 					</div>
 				</article>
 				<article class="glass-card reveal safety-guidance-card safety-guidance-card--emergency">
@@ -413,9 +413,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3.3 8.5-8 10-4.7-1.5-8-5-8-10V6l8-3Z"/><path d="M12 8v5M12 16h.01"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">Red level</p>
-						<h3>Emergency / red</h3>
-						<p class="card-copy">Follow MDRRMO instructions. Do not cross flowing water or wait on the bridge.</p>
+						<p class="safety-guidance-card__level">Alert Level 3 · Red Warning</p>
+						<h3>Forced evacuation</h3>
+						<p class="card-copy">Forced evacuation is directed by authorized local authorities. The two-minute warning siren requires MDRRMO approval before automatic activation.</p>
 					</div>
 				</article>
 			</div>
@@ -472,9 +472,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<p class="official-resource-card__eyebrow">MDRRMO Dulag · Official Facebook</p>
 						<h2>MDRRMO Dulag</h2>
 					</div>
-					<a href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">Open Facebook page</a>
+					<a href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">View posts on Facebook</a>
 				</div>
-				<p class="fb-page-shell__intro">Recent official posts from MDRRMO Dulag.</p>
+				<p class="fb-page-shell__intro">Recent official posts from MDRRMO Dulag appear below. If Facebook does not load the timeline, use the link above to view the posts.</p>
 				<div class="fb-page-shell__embed">
 					<iframe
 						title="Scrollable MDRRMO Dulag Facebook timeline"
@@ -485,7 +485,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						scrolling="yes"
 						frameborder="0"
 						allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-						loading="eager">
+						loading="lazy">
 					</iframe>
 				</div>
 			</article>
@@ -529,8 +529,20 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 		</div>
 		<div class="footer__bar">
 			<div class="footer__bar-inner">
-				<p>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte. Developed for community flood awareness.</p>
-				<p class="footer__credit">Designed and developed by J. Abina, E. Amor, and J. Lagunzad</p>
+				<p class="footer__copyright">
+					<span>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte.</span>
+					<span class="footer__copyright-note">Community flood awareness for Dulag, Leyte.</span>
+				</p>
+				<a class="footer__team-link" href="<?php echo html_escape(site_url('about') . '#developersTitle'); ?>" aria-label="Meet the developers: John Roque B. Abina, Euan Josh Amor, and Jennie Merrielle G. Lagunzad">
+					<span class="footer__team-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7.5" r="3.5"/><path d="M16 4.3a3.5 3.5 0 0 1 0 6.8M20 20v-1.5a3.5 3.5 0 0 0-2.7-3.4"/></svg>
+					</span>
+					<span class="footer__team-copy">
+						<span class="footer__team-kicker">Designed &amp; developed by</span>
+						<strong>J. Abina · E. Amor · J. Lagunzad</strong>
+					</span>
+					<span class="footer__team-action">Meet the team <span aria-hidden="true">→</span></span>
+				</a>
 			</div>
 		</div>
 	</footer>
@@ -584,14 +596,14 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 			'statusUrl' => $status_url,
 			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 2000,
+			'pollMs' => 5000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261129-announcement-modal-v3"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>

@@ -170,22 +170,31 @@
     };
 
     if (kind === 'water') {
+      var green = Number(data.thresholds.green);
       var yellow = Number(data.thresholds.yellow);
       var red = Number(data.thresholds.red);
-      var zeroY = y(Math.max(min, Math.min(max, yellow)));
+      var greenY = y(Math.max(min, Math.min(max, green)));
+      var yellowY = y(Math.max(min, Math.min(max, yellow)));
       var redY = y(Math.max(min, Math.min(max, red)));
       svgElement('rect', {
         x: plot.left,
-        y: zeroY,
+        y: greenY,
         width: plot.width,
-        height: Math.max(0, plot.top + plot.height - zeroY),
+        height: Math.max(0, plot.top + plot.height - greenY),
+        fill: 'rgba(120, 124, 132, 0.07)'
+      }, svg);
+      svgElement('rect', {
+        x: plot.left,
+        y: yellowY,
+        width: plot.width,
+        height: Math.max(0, greenY - yellowY),
         fill: 'rgba(47, 118, 82, 0.10)'
       }, svg);
       svgElement('rect', {
         x: plot.left,
         y: redY,
         width: plot.width,
-        height: Math.max(0, zeroY - redY),
+        height: Math.max(0, yellowY - redY),
         fill: 'rgba(145, 98, 15, 0.10)'
       }, svg);
       svgElement('rect', {
@@ -197,11 +206,12 @@
       }, svg);
     }
 
-    drawAxes(svg, plot, min, max, kind === 'water' ? 'm' : 'cm/min');
+    drawAxes(svg, plot, min, max, kind === 'water' ? 'cm' : 'cm/min');
     if (kind === 'water') {
       [
-        { value: Number(data.thresholds.yellow), label: 'Monitor ' + number(data.thresholds.yellow, 2) + ' m', color: colors.gold },
-        { value: Number(data.thresholds.red), label: 'Critical ' + number(data.thresholds.red, 2) + ' m', color: colors.burgundy }
+        { value: Number(data.thresholds.green), label: 'Alert Level 1 · Green ' + number(data.thresholds.green, 2) + ' cm', color: colors.green },
+        { value: Number(data.thresholds.yellow), label: 'Alert Level 2 · Yellow ' + number(data.thresholds.yellow, 2) + ' cm', color: colors.gold },
+        { value: Number(data.thresholds.red), label: 'Alert Level 3 · Red ' + number(data.thresholds.red, 2) + ' cm', color: colors.burgundy }
       ].forEach(function (threshold) {
         if (threshold.value < min || threshold.value > max) return;
         var thresholdY = y(threshold.value);
@@ -253,7 +263,7 @@
         class: 'analytics-dot'
       }, svg);
       var detail = kind === 'water'
-        ? fullTimestamp(point.ts) + ' · Average ' + number(value, 3) + ' m · Range ' + number(point.min_level_m, 3) + '–' + number(point.max_level_m, 3) + ' m · ' + Number(point.readings) + ' readings'
+        ? fullTimestamp(point.ts) + ' · Average ' + number(value, 2) + ' cm · Range ' + number(point.min_level_cm, 2) + '–' + number(point.max_level_cm, 2) + ' cm · ' + Number(point.readings) + ' readings'
         : fullTimestamp(point.ts) + ' · ' + number(value, 3) + ' cm/min';
       var title = svgElement('title', {}, circle);
       title.textContent = detail;
@@ -268,9 +278,9 @@
     appendLegend(container, kind === 'water'
       ? [
         { label: 'Recorded water level', color: colors.maroon },
-        { label: 'Safe · < ' + number(data.thresholds.yellow, 2) + ' m', color: colors.green },
-        { label: 'Monitor · ' + number(data.thresholds.yellow, 2) + '–' + number(data.thresholds.red, 2) + ' m', color: colors.gold },
-        { label: 'Critical · ≥ ' + number(data.thresholds.red, 2) + ' m', color: colors.burgundy }
+        { label: 'Alert Level 1 · Green ' + number(data.thresholds.green, 2) + '–<' + number(data.thresholds.yellow, 2) + ' cm', color: colors.green },
+        { label: 'Alert Level 2 · Yellow ' + number(data.thresholds.yellow, 2) + '–<' + number(data.thresholds.red, 2) + ' cm', color: colors.gold },
+        { label: 'Alert Level 3 · Red ≥ ' + number(data.thresholds.red, 2) + ' cm', color: colors.burgundy }
       ]
       : [{ label: 'Change between recorded interval averages', color: colors.rain }]);
   }
@@ -344,9 +354,9 @@
 
     var defs = type === 'alerts'
       ? [
-        { key: 'red', label: 'Critical', color: colors.burgundy },
-        { key: 'yellow', label: 'Monitor', color: colors.gold },
-        { key: 'green', label: 'Safe', color: colors.green }
+        { key: 'red', label: 'Alert Level 3 · Red', color: colors.burgundy },
+        { key: 'yellow', label: 'Alert Level 2 · Yellow', color: colors.gold },
+        { key: 'green', label: 'Alert Level 1 · Green', color: colors.green }
       ]
       : [
         { key: 'received', label: 'Received', color: colors.burgundy },
@@ -413,7 +423,7 @@
         showEmpty(container, 'Water-level data is unavailable because the sensor readings table is not present.');
         return;
       }
-      renderLineChart(container, data.water.points || [], 'avg_level_m', 'water');
+      renderLineChart(container, data.water.points || [], 'avg_level_cm', 'water');
     },
     rainfall: function (container) {
       if (!data.rainfall || !data.rainfall.available) {

@@ -14,7 +14,6 @@ class Portal extends CI_Controller {
 			redirect('login');
 			return;
 		}
-		$this->load->model('Monitor_model');
 		if ($this->session->userdata('auth_role') !== 'user')
 		{
 			redirect('login');
@@ -24,6 +23,10 @@ class Portal extends CI_Controller {
 	public function index()
 	{
 		$barangay = (string) $this->session->userdata('auth_barangay');
+		$auth_name = (string) $this->session->userdata('auth_name');
+		$auth_phone = (string) $this->session->userdata('auth_phone');
+		release_auth_session_lock();
+		$this->load->model('Monitor_model');
 		$live = $this->Monitor_model->get_status($barangay);
 		$this->load->model('Admin_portal_model');
 		$live['monitor'] = $this->Admin_portal_model->enrich_monitor($live['monitor']);
@@ -65,10 +68,10 @@ class Portal extends CI_Controller {
 			'monitor'      => $live['monitor'],
 			'announcement' => $live['announcement'],
 			'weather'      => $live['weather'],
-			'auth_name'    => $this->session->userdata('auth_name'),
+			'auth_name'    => $auth_name,
 			'resident_barangay' => $barangay,
 			'announcements' => $this->Monitor_model->list_published_announcements($barangay),
-			'auth_phone'   => $this->session->userdata('auth_phone'),
+			'auth_phone'   => $auth_phone,
 			'logout_url'   => site_url('auth/logout'),
 			'status_url'   => $base . '/index.php/api/status',
 			'notify_audience' => 'user',
@@ -82,7 +85,7 @@ class Portal extends CI_Controller {
 				'pushStatusUrl' => $base . '/index.php/api/notifications/push_status',
 				'pushSubscriptionUrl' => $base . '/index.php/api/notifications/push_subscription',
 				'serviceWorkerUrl' => $base . '/sw.js',
-				'pollMs'     => 5000,
+				'pollMs'     => 10000,
 			),
 			'actions_map'  => $actions,
 			'actions'      => isset($actions[$level]) ? $actions[$level] : $actions['green'],
@@ -95,6 +98,9 @@ class Portal extends CI_Controller {
 	public function announcements()
 	{
 		$barangay = (string) $this->session->userdata('auth_barangay');
+		$auth_name = (string) $this->session->userdata('auth_name');
+		release_auth_session_lock();
+		$this->load->model('Monitor_model');
 		$live = $this->Monitor_model->get_status($barangay);
 		$base = rtrim(base_url(), '/');
 		$this->load->view('announcements', array_merge(array(
@@ -107,7 +113,7 @@ class Portal extends CI_Controller {
 			'signup_url'        => site_url('signup'),
 			'logout_url'        => site_url('auth/logout'),
 			'auth_role'         => 'user',
-			'auth_name'         => $this->session->userdata('auth_name'),
+			'auth_name'         => $auth_name,
 			'resident_barangay' => $barangay,
 			'page_title'        => 'Resident Announcements',
 			'resident_portal'   => TRUE,
@@ -385,8 +391,10 @@ class Portal extends CI_Controller {
 			return;
 		}
 
+		$user_id = (int) $this->session->userdata('auth_id');
+		release_auth_session_lock();
 		$this->load->model('Auth_model');
-		$filename = $this->Auth_model->resident_profile_image((int) $this->session->userdata('auth_id'));
+		$filename = $this->Auth_model->resident_profile_image($user_id);
 		$avatars = $this->Auth_model->resident_profile_avatars();
 		$avatar_keys = array_keys($avatars);
 		$default_avatar_file = $avatars[$avatar_keys[0]]['file'];
@@ -475,7 +483,6 @@ class Portal extends CI_Controller {
 	public function profile()
 	{
 		$this->load->model('Auth_model');
-		$this->load->model('Sync_model');
 		$this->load->model('Hazard_model');
 		$base = rtrim(base_url(), '/');
 		$user_id = (int) $this->session->userdata('auth_id');
@@ -641,6 +648,7 @@ class Portal extends CI_Controller {
 							'auth_phone' => $this->Auth_model->normalize_phone($form_values['phone']),
 							'auth_barangay' => $form_values['barangay'],
 						));
+						$this->load->model('Sync_model');
 						$sync = $this->Sync_model->try_copy_now(FALSE);
 						$this->session->set_flashdata('profile_notice', $this->profile_save_notice('Profile details updated.', $sync));
 						$this->session->unset_userdata('profile_form_token');
@@ -666,6 +674,7 @@ class Portal extends CI_Controller {
 						}
 						else
 						{
+							$this->load->model('Sync_model');
 							$sync = $this->Sync_model->try_copy_now(FALSE);
 							$this->session->set_flashdata('profile_notice', $this->profile_save_notice('Password updated.', $sync));
 							$this->session->unset_userdata('profile_form_token');
@@ -682,13 +691,21 @@ class Portal extends CI_Controller {
 		}
 
 		$form_token = (string) $this->session->userdata('profile_form_token');
+		$auth_name = (string) $this->session->userdata('auth_name');
+		$auth_user = (string) $this->session->userdata('auth_user');
+		$auth_phone = (string) $this->session->userdata('auth_phone');
+		$auth_barangay = (string) $this->session->userdata('auth_barangay');
+		if ($this->input->method(TRUE) === 'GET')
+		{
+			release_auth_session_lock();
+		}
 		$this->load->view('dash/profile', array_merge(array(
 			'asset_url'  => $base . '/assets/',
 			'page_title' => 'My Profile',
-			'auth_name'  => $this->session->userdata('auth_name'),
-			'auth_user'  => $this->session->userdata('auth_user'),
-			'auth_phone' => $this->session->userdata('auth_phone'),
-			'auth_barangay' => $this->session->userdata('auth_barangay'),
+			'auth_name'  => $auth_name,
+			'auth_user'  => $auth_user,
+			'auth_phone' => $auth_phone,
+			'auth_barangay' => $auth_barangay,
 			'barangays' => $this->Hazard_model->barangays(),
 			'profile_notice' => $notice,
 			'profile_error' => $error,
@@ -716,12 +733,15 @@ class Portal extends CI_Controller {
 
 	public function help()
 	{
+		$auth_name = (string) $this->session->userdata('auth_name');
+		release_auth_session_lock();
+		$this->load->model('Monitor_model');
 		$base = rtrim(base_url(), '/');
 		$live = $this->Monitor_model->get_status();
 		$this->load->view('dash/help', array_merge(array(
 			'asset_url'  => $base . '/assets/',
 			'page_title' => 'Help and How to Use',
-			'auth_name'  => $this->session->userdata('auth_name'),
+			'auth_name'  => $auth_name,
 			'monitor'    => $live['monitor'],
 			'status_url' => $base . '/index.php/api/status',
 			'logout_url' => site_url('auth/logout'),
@@ -784,7 +804,7 @@ class Portal extends CI_Controller {
 				'pushStatusUrl' => $base . '/index.php/api/notifications/push_status',
 				'pushSubscriptionUrl' => $base . '/index.php/api/notifications/push_subscription',
 				'serviceWorkerUrl' => $base . '/sw.js',
-				'pollMs' => 5000,
+				'pollMs' => 10000,
 			),
 		);
 	}

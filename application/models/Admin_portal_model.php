@@ -10,6 +10,7 @@ class Admin_portal_model extends CI_Model {
 	public function __construct()
 	{
 		parent::__construct();
+		$this->load->helper('flood_warning');
 		$this->load->model('Monitor_model');
 		$this->load->model('Sync_model');
 		$this->settings_file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'admin_settings.json';
@@ -19,9 +20,11 @@ class Admin_portal_model extends CI_Model {
 
 	public function settings()
 	{
+		$thresholds = $this->Monitor_model->warning_thresholds_cm();
 		$defaults = array(
-			'monitor_threshold_yellow_m' => (float) $this->Monitor_model_cfg('monitor_threshold_yellow_m', 0.1),
-			'monitor_threshold_red_m'    => (float) $this->Monitor_model_cfg('monitor_threshold_red_m', 0.2),
+			'monitor_threshold_green_cm' => $thresholds['green'],
+			'monitor_threshold_yellow_cm' => $thresholds['yellow'],
+			'monitor_threshold_red_cm' => $thresholds['red'],
 			'monitor_sensor_height_cm'   => (int) $this->Monitor_model_cfg('monitor_sensor_height_cm', 400),
 			'monitor_offline_after'      => (int) $this->Monitor_model_cfg('monitor_offline_after', 90),
 			'notify_residents_email'     => FALSE,
@@ -45,8 +48,9 @@ class Admin_portal_model extends CI_Model {
 		$current = $this->settings();
 		$numeric_values = array();
 		$numeric_fields = array(
-			'monitor_threshold_yellow_m' => 'Yellow advisory threshold',
-			'monitor_threshold_red_m' => 'Red critical threshold',
+			'monitor_threshold_green_cm' => 'Alert Level 1 threshold',
+			'monitor_threshold_yellow_cm' => 'Alert Level 2 threshold',
+			'monitor_threshold_red_cm' => 'Alert Level 3 threshold',
 			'monitor_sensor_height_cm' => 'Sensor height',
 			'monitor_offline_after' => 'Sensor offline interval',
 		);
@@ -60,13 +64,14 @@ class Admin_portal_model extends CI_Model {
 			$numeric_values[$field] = (float) $value;
 		}
 
-		if ($numeric_values['monitor_threshold_yellow_m'] < 0)
+		if ($numeric_values['monitor_threshold_green_cm'] <= 13.44
+			|| $numeric_values['monitor_threshold_yellow_cm'] <= $numeric_values['monitor_threshold_green_cm'])
 		{
-			return array('ok' => FALSE, 'error' => 'Yellow advisory threshold must be zero or greater.');
+			return array('ok' => FALSE, 'error' => 'Alert thresholds must be above the internal baseline and increase from Level 1 to Level 2.');
 		}
-		if ($numeric_values['monitor_threshold_red_m'] <= $numeric_values['monitor_threshold_yellow_m'])
+		if ($numeric_values['monitor_threshold_red_cm'] <= $numeric_values['monitor_threshold_yellow_cm'])
 		{
-			return array('ok' => FALSE, 'error' => 'Critical threshold must be higher than the advisory threshold.');
+			return array('ok' => FALSE, 'error' => 'Alert Level 3 threshold must be higher than Alert Level 2.');
 		}
 		if ($numeric_values['monitor_sensor_height_cm'] < 1
 			|| floor($numeric_values['monitor_sensor_height_cm']) !== $numeric_values['monitor_sensor_height_cm'])
@@ -80,8 +85,10 @@ class Admin_portal_model extends CI_Model {
 		}
 
 		$next = array(
-			'monitor_threshold_yellow_m' => $numeric_values['monitor_threshold_yellow_m'],
-			'monitor_threshold_red_m'    => $numeric_values['monitor_threshold_red_m'],
+			'monitor_threshold_green_cm' => $numeric_values['monitor_threshold_green_cm'],
+			'monitor_threshold_yellow_cm' => $numeric_values['monitor_threshold_yellow_cm'],
+			'monitor_threshold_red_cm' => $numeric_values['monitor_threshold_red_cm'],
+			'monitor_threshold_white_cm' => 13.44,
 			'monitor_sensor_height_cm'   => (int) $numeric_values['monitor_sensor_height_cm'],
 			'monitor_offline_after'      => (int) $numeric_values['monitor_offline_after'],
 			'notify_residents_email'     => FALSE,
@@ -132,7 +139,7 @@ class Admin_portal_model extends CI_Model {
 		}));
 		$total = count($recipients);
 		$message = $this->sms_service->build_automatic_alert_message($monitor);
-		$sent = 0;
+		$queued = 0;
 		$error = '';
 		$ok = FALSE;
 
@@ -147,7 +154,7 @@ class Admin_portal_model extends CI_Model {
 		else
 		{
 			$result = $this->sms_service->send_broadcast($recipients, $message['message']);
-			$sent = isset($result['sent']) ? (int) $result['sent'] : 0;
+			$queued = isset($result['queued']) ? (int) $result['queued'] : 0;
 			$error = isset($result['error']) ? (string) $result['error'] : '';
 			$ok = ! empty($result['ok']);
 		}
@@ -155,7 +162,8 @@ class Admin_portal_model extends CI_Model {
 		$summary = array(
 			'timestamp' => time(),
 			'level' => isset($monitor['warning_level']) ? (string) $monitor['warning_level'] : '',
-			'sent' => $sent,
+			'queued' => $queued,
+			'not_queued' => max(0, $total - $queued),
 			'total' => $total,
 			'ok' => $ok,
 			'error' => $error,
@@ -170,12 +178,12 @@ class Admin_portal_model extends CI_Model {
 		if ( ! $summary['ok'] || ! $summary['history_saved'])
 		{
 			log_message('error', 'Automatic SMS alert for ' . $summary['level'] . ' status: '
-				. $summary['sent'] . ' of ' . $summary['total'] . ' queued. ' . $summary['error']);
+				. $summary['queued'] . ' of ' . $summary['total'] . ' queued. ' . $summary['error']);
 		}
 		else
 		{
 			log_message('info', 'Automatic SMS alert for ' . $summary['level'] . ' status: '
-				. $summary['sent'] . ' of ' . $summary['total'] . ' queued by iProg.');
+				. $summary['queued'] . ' of ' . $summary['total'] . ' queued by iProg.');
 		}
 
 		return $summary;
@@ -197,8 +205,9 @@ class Admin_portal_model extends CI_Model {
 			'settings'     => $settings,
 			'infra'        => $infra,
 			'thresholds'   => array(
-				'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-				'red'    => (float) $settings['monitor_threshold_red_m'],
+				'green' => (float) $settings['monitor_threshold_green_cm'],
+				'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+				'red'    => (float) $settings['monitor_threshold_red_cm'],
 				'height' => (int) $settings['monitor_sensor_height_cm'],
 			),
 		);
@@ -210,43 +219,31 @@ class Admin_portal_model extends CI_Model {
 		{
 			$settings = $this->settings();
 		}
-		$level = isset($monitor['water_level_m']) ? (float) $monitor['water_level_m'] : 0.0;
-		$rate = isset($monitor['rate_cm_min']) ? (float) $monitor['rate_cm_min'] : 0.0;
-		$yellow = (float) $settings['monitor_threshold_yellow_m'];
-		$red = (float) $settings['monitor_threshold_red_m'];
-
-		$monitor['threshold_yellow_m'] = $yellow;
-		$monitor['threshold_red_m'] = $red;
+		$base_thresholds = $this->Monitor_model->warning_thresholds_cm();
+		$thresholds = flood_warning_thresholds_cm(array(
+			'monitor_threshold_white_cm' => $base_thresholds['white'],
+			'monitor_threshold_green_cm' => $settings['monitor_threshold_green_cm'],
+			'monitor_threshold_yellow_cm' => $settings['monitor_threshold_yellow_cm'],
+			'monitor_threshold_red_cm' => $settings['monitor_threshold_red_cm'],
+		));
+		$level_cm = isset($monitor['water_level_cm']) && is_numeric($monitor['water_level_cm'])
+			? (float) $monitor['water_level_cm']
+			: NULL;
+		$warning = flood_warning_classify_cm($level_cm, $thresholds);
+		$monitor['warning_level'] = $warning['level'];
+		$monitor['warning_label'] = $warning['label'];
+		$monitor['alert_level_number'] = $warning['number'];
+		$monitor['thresholds_cm'] = $thresholds;
+		$monitor['threshold_green_cm'] = $thresholds['green'];
+		$monitor['threshold_yellow_cm'] = $thresholds['yellow'];
+		$monitor['threshold_red_cm'] = $thresholds['red'];
 
 		return $monitor;
 	}
 
-	public function estimate_time_to_threshold($level, $rate_cm_min, $warning_level, $yellow, $red)
+	public function estimate_time_to_threshold($level_cm, $rate_cm_min, $warning_level, $green, $yellow, $red)
 	{
-		if ($rate_cm_min <= 0.03)
-		{
-			return array('minutes' => NULL, 'label' => 'Not rising');
-		}
-		$target = ($warning_level === 'green') ? $yellow : (($warning_level === 'yellow') ? $red : NULL);
-		if ($target === NULL)
-		{
-			return array('minutes' => NULL, 'label' => 'At or above critical band');
-		}
-		$gap_cm = ($target - $level) * 100;
-		if ($gap_cm <= 0)
-		{
-			return array('minutes' => 0, 'label' => 'Threshold reached');
-		}
-		$minutes = $gap_cm / $rate_cm_min;
-		if ($minutes > 24 * 60)
-		{
-			return array('minutes' => $minutes, 'label' => '> 24 hours');
-		}
-		if ($minutes >= 60)
-		{
-			return array('minutes' => $minutes, 'label' => round($minutes / 60, 1) . ' hr');
-		}
-		return array('minutes' => $minutes, 'label' => round($minutes) . ' min');
+		return $this->Monitor_model->estimate_time_to_threshold($level_cm, $rate_cm_min, $warning_level, $green, $yellow, $red);
 	}
 
 	public function infrastructure($monitor, $sync)
@@ -258,7 +255,7 @@ class Admin_portal_model extends CI_Model {
 			'esp32' => array(
 				'label'  => 'ESP32 controller',
 				'status' => $online ? 'online' : (($monitor['sensor_status'] === 'waiting') ? 'warning' : 'offline'),
-				'detail' => $online ? 'Receiving packets' : 'No recent telemetry',
+				'detail' => $online ? 'Receiving valid measurements' : (($monitor['sensor_status'] === 'invalid') ? 'Latest packet contains an invalid measurement' : 'No recent telemetry'),
 			),
 			'ultrasonic' => array(
 				'label'  => 'JSN-SR04T ultrasonic',
@@ -288,13 +285,14 @@ class Admin_portal_model extends CI_Model {
 			}
 			$out[] = array(
 				'ts'            => (int) $row['ts'],
-				'water_level_m' => (float) $row['water_level_m'],
+				'water_level_cm' => (float) $row['water_level_cm'],
 			);
 		}
 		return array(
 			'points' => $out,
-			'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-			'red'    => (float) $settings['monitor_threshold_red_m'],
+			'green' => (float) $settings['monitor_threshold_green_cm'],
+			'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+			'red'    => (float) $settings['monitor_threshold_red_cm'],
 		);
 	}
 
@@ -311,24 +309,25 @@ class Admin_portal_model extends CI_Model {
 
 		if ($available)
 		{
+			$level_cm_sql = $this->water_level_cm_sql_expression();
 			$query = $this->db->query(
 				'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
-				. 'AVG(water_level_m) AS avg_level_m, MIN(water_level_m) AS min_level_m, '
-				. 'MAX(water_level_m) AS max_level_m, COUNT(*) AS readings, MAX(received_at) AS latest_ts '
+				. 'AVG(' . $level_cm_sql . ') AS avg_level_cm, MIN(' . $level_cm_sql . ') AS min_level_cm, '
+				. 'MAX(' . $level_cm_sql . ') AS max_level_cm, COUNT(*) AS readings, MAX(received_at) AS latest_ts '
 				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
 				. 'GROUP BY bucket ORDER BY bucket ASC',
 				array($start_ts, $step, $start_ts, $end_ts)
 			);
 			foreach ($query->result_array() as $row)
 			{
-				$average = (float) $row['avg_level_m'];
+				$average = (float) $row['avg_level_cm'];
 				$latest_ts = (int) $row['latest_ts'];
 				$points[] = array(
 					'ts' => $start_ts + ((int) $row['bucket'] * $step),
-					'water_level_m' => $average,
-					'avg_level_m' => $average,
-					'min_level_m' => (float) $row['min_level_m'],
-					'max_level_m' => (float) $row['max_level_m'],
+					'water_level_cm' => $average,
+					'avg_level_cm' => $average,
+					'min_level_cm' => (float) $row['min_level_cm'],
+					'max_level_cm' => (float) $row['max_level_cm'],
 					'readings' => (int) $row['readings'],
 				);
 			}
@@ -339,8 +338,9 @@ class Admin_portal_model extends CI_Model {
 			'step_seconds' => $step,
 			'latest_ts' => $latest_ts,
 			'points' => $points,
-			'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-			'red' => (float) $settings['monitor_threshold_red_m'],
+			'green' => (float) $settings['monitor_threshold_green_cm'],
+			'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+			'red' => (float) $settings['monitor_threshold_red_cm'],
 		);
 	}
 
@@ -357,10 +357,11 @@ class Admin_portal_model extends CI_Model {
 
 		if ($water_available)
 		{
+			$level_cm_sql = $this->water_level_cm_sql_expression();
 			$query = $this->db->query(
 				'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
-				. 'AVG(water_level_m) AS avg_level_m, MIN(water_level_m) AS min_level_m, '
-				. 'MAX(water_level_m) AS max_level_m, COUNT(*) AS readings '
+				. 'AVG(' . $level_cm_sql . ') AS avg_level_cm, MIN(' . $level_cm_sql . ') AS min_level_cm, '
+				. 'MAX(' . $level_cm_sql . ') AS max_level_cm, COUNT(*) AS readings '
 				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
 				. 'GROUP BY bucket ORDER BY bucket ASC',
 				array($start_ts, $step, $start_ts, $end_ts)
@@ -369,13 +370,13 @@ class Admin_portal_model extends CI_Model {
 			foreach ($query->result_array() as $row)
 			{
 				$ts = $start_ts + ((int) $row['bucket'] * $step);
-				$average = (float) $row['avg_level_m'];
+				$average = (float) $row['avg_level_cm'];
 				$count = (int) $row['readings'];
 				$water_points[] = array(
 					'ts' => $ts,
-					'avg_level_m' => $average,
-					'min_level_m' => (float) $row['min_level_m'],
-					'max_level_m' => (float) $row['max_level_m'],
+					'avg_level_cm' => $average,
+					'min_level_cm' => (float) $row['min_level_cm'],
+					'max_level_cm' => (float) $row['max_level_cm'],
 					'readings' => $count,
 				);
 				$sensor_points[] = array('ts' => $ts, 'readings' => $count);
@@ -384,10 +385,10 @@ class Admin_portal_model extends CI_Model {
 				if ($previous !== NULL)
 				{
 					$minutes = max(1, ($ts - $previous['ts']) / 60);
-					$rate = round((($average - $previous['avg_level_m']) * 100) / $minutes, 3);
+					$rate = round(($average - $previous['avg_level_cm']) / $minutes, 3);
 				}
 				$trend_points[] = array('ts' => $ts, 'rate_cm_min' => $rate);
-				$previous = array('ts' => $ts, 'avg_level_m' => $average);
+				$previous = array('ts' => $ts, 'avg_level_cm' => $average);
 			}
 		}
 
@@ -449,8 +450,9 @@ class Admin_portal_model extends CI_Model {
 		return array(
 			'step_seconds' => $step,
 			'thresholds' => array(
-				'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-				'red' => (float) $settings['monitor_threshold_red_m'],
+				'green' => (float) $settings['monitor_threshold_green_cm'],
+				'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+				'red' => (float) $settings['monitor_threshold_red_cm'],
 			),
 			'water' => array('available' => $water_available, 'points' => $water_points),
 			'trend' => array('available' => $water_available, 'points' => $trend_points),
@@ -484,8 +486,9 @@ class Admin_portal_model extends CI_Model {
 			}
 			return array(
 				'periods' => $series,
-				'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-				'red'    => (float) $settings['monitor_threshold_red_m'],
+				'green' => (float) $settings['monitor_threshold_green_cm'],
+				'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+				'red'    => (float) $settings['monitor_threshold_red_cm'],
 			);
 		}
 
@@ -493,19 +496,21 @@ class Admin_portal_model extends CI_Model {
 		foreach ($periods as $key => $period)
 		{
 			$start = $now - $period['range'];
+			$level_cm_sql = $this->water_level_cm_sql_expression();
 			$sql = 'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
-				. 'AVG(CASE WHEN water_level_m < ? THEN water_level_m END) AS green, '
-				. 'AVG(CASE WHEN water_level_m >= ? AND water_level_m < ? THEN water_level_m END) AS yellow, '
-				. 'AVG(CASE WHEN water_level_m >= ? THEN water_level_m END) AS red '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN ' . $level_cm_sql . ' END) AS green, '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN ' . $level_cm_sql . ' END) AS yellow, '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? THEN ' . $level_cm_sql . ' END) AS red '
 				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
 				. 'GROUP BY bucket ORDER BY bucket ASC';
 			$query = $this->db->query($sql, array(
 				$start,
 				$period['step'],
-				$settings['monitor_threshold_yellow_m'],
-				$settings['monitor_threshold_yellow_m'],
-				$settings['monitor_threshold_red_m'],
-				$settings['monitor_threshold_red_m'],
+				$settings['monitor_threshold_green_cm'],
+				$settings['monitor_threshold_yellow_cm'],
+				$settings['monitor_threshold_yellow_cm'],
+				$settings['monitor_threshold_red_cm'],
+				$settings['monitor_threshold_red_cm'],
 				$start,
 				$now,
 			));
@@ -541,8 +546,9 @@ class Admin_portal_model extends CI_Model {
 
 		return array(
 			'periods' => $series,
-			'yellow' => (float) $settings['monitor_threshold_yellow_m'],
-			'red'    => (float) $settings['monitor_threshold_red_m'],
+			'green' => (float) $settings['monitor_threshold_green_cm'],
+			'yellow' => (float) $settings['monitor_threshold_yellow_cm'],
+			'red'    => (float) $settings['monitor_threshold_red_cm'],
 		);
 	}
 
@@ -560,11 +566,18 @@ class Admin_portal_model extends CI_Model {
 
 		foreach ($rows as $idx => $row)
 		{
-			$level = (float) $row['water_level_m'];
-			$warning = $this->classify($level, $settings);
+			$level_cm = isset($row['water_level_cm'])
+				&& is_numeric($row['water_level_cm'])
+				&& is_finite((float) $row['water_level_cm'])
+				&& (float) $row['water_level_cm'] >= 0
+				? (float) $row['water_level_cm']
+				: NULL;
+			$warning = $this->classify($level_cm, $settings);
 			$prev = isset($rows[$idx + 1]) ? $rows[$idx + 1] : NULL;
 			$trend = $this->row_trend($row, $prev);
-			$ett = $this->estimate_time_to_threshold($level, $trend['rate_cm_min'], $warning['level'], $settings['monitor_threshold_yellow_m'], $settings['monitor_threshold_red_m']);
+			$ett = $level_cm !== NULL
+				? $this->estimate_time_to_threshold($level_cm, $trend['rate_cm_min'], $warning['level'], $settings['monitor_threshold_green_cm'], $settings['monitor_threshold_yellow_cm'], $settings['monitor_threshold_red_cm'])
+				: array('label' => 'Unavailable');
 			$ts = (int) $row['ts'];
 			$age = time() - $ts;
 			$sensor_status = ($idx === 0 && $age <= $offline_after) ? 'online' : (($age <= $offline_after) ? 'online' : 'offline');
@@ -588,7 +601,7 @@ class Admin_portal_model extends CI_Model {
 
 			$table[] = array(
 				'ts'              => $ts,
-				'water_level_m'   => $level,
+				'water_level_cm'   => $level_cm,
 				'trend_label'     => $trend['trend_label'],
 				'rate_cm_min'     => $trend['rate_cm_min'],
 				'ett_label'       => $ett['label'],
@@ -667,22 +680,36 @@ class Admin_portal_model extends CI_Model {
 			return;
 		}
 
-		if ($monitor['sensor_status'] === 'offline')
-		{
-			$this->insert_alert_if_new('yellow', $monitor['water_level_m'], 'Sensor offline', 'No recent packet from Daguitan Bridge station.', 7200);
-		}
-
-		if ($monitor['warning_level'] === 'green')
+		if (empty($monitor['source']) || $monitor['source'] === 'none' || $monitor['sensor_status'] !== 'online')
 		{
 			return;
 		}
 
-		$title = $monitor['warning_level'] === 'red' ? 'Critical flood threshold' : 'Flood advisory threshold';
-		$body = 'Automated alert from threshold classification at Daguitan Bridge.';
-		$this->insert_alert_if_new($monitor['warning_level'], $monitor['water_level_m'], $title, $body, 3600);
+		if ( ! in_array($monitor['warning_level'], array('green', 'yellow', 'red'), TRUE))
+		{
+			return;
+		}
+
+		$protocols = array(
+			'green' => array(
+				'title' => 'Alert Level 1 · Green Warning',
+				'body' => 'Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers. Follow official MDRRMO guidance.',
+			),
+			'yellow' => array(
+				'title' => 'Alert Level 2 · Yellow Warning',
+				'body' => 'Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers. Follow authorized local guidance.',
+			),
+			'red' => array(
+				'title' => 'Alert Level 3 · Red Warning',
+				'body' => 'Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.',
+			),
+		);
+		$protocol = $protocols[$monitor['warning_level']];
+		$level_cm = isset($monitor['water_level_cm']) ? (float) $monitor['water_level_cm'] : NULL;
+		$this->insert_alert_if_new($monitor['warning_level'], $level_cm, $protocol['title'], $protocol['body'], 3600);
 	}
 
-	protected function insert_alert_if_new($level, $water_level_m, $title, $body, $window_seconds)
+	protected function insert_alert_if_new($level, $water_level_cm, $title, $body, $window_seconds)
 	{
 		$since = time() - (int) $window_seconds;
 		$exists = $this->db
@@ -694,14 +721,19 @@ class Admin_portal_model extends CI_Model {
 		{
 			return;
 		}
-		$this->db->insert('flood_alerts', array(
-			'water_level_m' => $water_level_m,
+		$alert_data = array(
+			'water_level_m' => round((float) $water_level_cm / 100, 3),
 			'warning_level' => in_array($level, array('green', 'yellow', 'red'), TRUE) ? $level : 'yellow',
 			'title'         => $title,
 			'body'          => $body,
 			'triggered_at'  => date('Y-m-d H:i:s'),
 			'status'        => 'active',
-		));
+		);
+		if ($this->db->field_exists('water_level_cm', 'flood_alerts'))
+		{
+			$alert_data['water_level_cm'] = round((float) $water_level_cm, 2);
+		}
+		$this->db->insert('flood_alerts', $alert_data);
 		$alert_id = (int) $this->db->insert_id();
 		if ($alert_id > 0)
 		{
@@ -721,7 +753,7 @@ class Admin_portal_model extends CI_Model {
 				}
 				return;
 			}
-			if (in_array($level, array('yellow', 'red'), TRUE))
+			if (in_array($level, array('green', 'yellow', 'red'), TRUE))
 			{
 				$notify_admin = ($level !== 'red' || ! empty($settings['notify_admin_on_red']));
 				$this->Notification_model->on_flood_alert($level, $title, $alert_id, $notify_admin);
@@ -736,6 +768,13 @@ class Admin_portal_model extends CI_Model {
 			return array('active' => array(), 'history' => array(), 'all' => array());
 		}
 		$rows = $this->db->order_by('triggered_at', 'DESC')->limit($limit)->get('flood_alerts')->result_array();
+		foreach ($rows as &$row)
+		{
+			$row['water_level_cm'] = isset($row['water_level_cm']) && $row['water_level_cm'] !== NULL
+				? (float) $row['water_level_cm']
+				: ((float) $row['water_level_m'] * 100);
+		}
+		unset($row);
 		$active = array();
 		$history = array();
 		foreach ($rows as $row)
@@ -828,7 +867,7 @@ class Admin_portal_model extends CI_Model {
 		$row = array(
 			'title'        => trim((string) $data['title']),
 			'body'         => trim((string) $data['body']),
-			'level'         => isset($data['level']) && in_array($data['level'], array('info', 'yellow', 'red'), TRUE) ? $data['level'] : 'info',
+			'level'         => isset($data['level']) && in_array($data['level'], array('info', 'green', 'yellow', 'red'), TRUE) ? $data['level'] : 'info',
 			'barangay'      => $barangay !== '' ? $barangay : NULL,
 			'is_published' => ! empty($data['is_published']) ? 1 : 0,
 		);
@@ -1243,17 +1282,19 @@ class Admin_portal_model extends CI_Model {
 		}
 
 		$settings = $this->settings();
-		$sql = 'SELECT COUNT(*) AS readings, MIN(water_level_m) AS min_level, '
-			. 'MAX(water_level_m) AS max_level, AVG(water_level_m) AS avg_level, '
-			. 'SUM(CASE WHEN water_level_m < ? THEN 1 ELSE 0 END) AS green_count, '
-			. 'SUM(CASE WHEN water_level_m >= ? AND water_level_m < ? THEN 1 ELSE 0 END) AS yellow_count, '
-			. 'SUM(CASE WHEN water_level_m >= ? THEN 1 ELSE 0 END) AS red_count '
+		$level_cm_sql = $this->water_level_cm_sql_expression();
+		$sql = 'SELECT COUNT(*) AS readings, MIN(' . $level_cm_sql . ') AS min_level, '
+			. 'MAX(' . $level_cm_sql . ') AS max_level, AVG(' . $level_cm_sql . ') AS avg_level, '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN 1 ELSE 0 END) AS green_count, '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN 1 ELSE 0 END) AS yellow_count, '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? THEN 1 ELSE 0 END) AS red_count '
 			. 'FROM water_readings WHERE 1 = 1';
 		$binds = array(
-			$settings['monitor_threshold_yellow_m'],
-			$settings['monitor_threshold_yellow_m'],
-			$settings['monitor_threshold_red_m'],
-			$settings['monitor_threshold_red_m'],
+			$settings['monitor_threshold_green_cm'],
+			$settings['monitor_threshold_yellow_cm'],
+			$settings['monitor_threshold_yellow_cm'],
+			$settings['monitor_threshold_red_cm'],
+			$settings['monitor_threshold_red_cm'],
 		);
 		if ($since_ts !== NULL)
 		{
@@ -1283,12 +1324,19 @@ class Admin_portal_model extends CI_Model {
 
 	protected function row_trend($row, $prev)
 	{
-		if ( ! $prev)
+		if ( ! $prev
+			|| ! isset($row['water_level_cm'], $prev['water_level_cm'])
+			|| ! is_numeric($row['water_level_cm'])
+			|| ! is_numeric($prev['water_level_cm'])
+			|| ! is_finite((float) $row['water_level_cm'])
+			|| ! is_finite((float) $prev['water_level_cm'])
+			|| (float) $row['water_level_cm'] < 0
+			|| (float) $prev['water_level_cm'] < 0)
 		{
-			return array('trend_label' => '—', 'rate_cm_min' => 0.0);
+			return array('trend_label' => 'Unavailable', 'rate_cm_min' => NULL);
 		}
 		$minutes = max(0.2, ($row['ts'] - $prev['ts']) / 60);
-		$rate = (($row['water_level_m'] - $prev['water_level_m']) * 100) / $minutes;
+		$rate = (($row['water_level_cm'] - $prev['water_level_cm'])) / $minutes;
 		$rate = round($rate, 2);
 		if ($rate > 0.03)
 		{
@@ -1301,19 +1349,23 @@ class Admin_portal_model extends CI_Model {
 		return array('trend_label' => 'Stable', 'rate_cm_min' => $rate);
 	}
 
-	protected function classify($level, $settings)
+	protected function classify($level_cm, $settings)
 	{
-		$red = (float) $settings['monitor_threshold_red_m'];
-		$yellow = (float) $settings['monitor_threshold_yellow_m'];
-		if ($level >= $red)
+		return flood_warning_classify_cm($level_cm, flood_warning_thresholds_cm(array(
+			'monitor_threshold_white_cm' => 13.44,
+			'monitor_threshold_green_cm' => $settings['monitor_threshold_green_cm'],
+			'monitor_threshold_yellow_cm' => $settings['monitor_threshold_yellow_cm'],
+			'monitor_threshold_red_cm' => $settings['monitor_threshold_red_cm'],
+		)));
+	}
+
+	protected function water_level_cm_sql_expression()
+	{
+		if ($this->db->field_exists('water_level_cm', 'water_readings'))
 		{
-			return array('level' => 'red', 'label' => 'Critical');
+			return 'COALESCE(water_level_cm, water_level_m * 100)';
 		}
-		if ($level >= $yellow)
-		{
-			return array('level' => 'yellow', 'label' => 'Monitor');
-		}
-		return array('level' => 'green', 'label' => 'Safe');
+		return 'water_level_m * 100';
 	}
 
 	protected function Monitor_model_cfg($key, $default)
@@ -1347,6 +1399,7 @@ class Admin_portal_model extends CI_Model {
 			$this->db->query("CREATE TABLE IF NOT EXISTS `flood_alerts` (
 				`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 				`water_level_m` DECIMAL(6,3) NOT NULL,
+				`water_level_cm` DECIMAL(8,2) NULL,
 				`warning_level` ENUM('green','yellow','red') NOT NULL,
 				`title` VARCHAR(120) NOT NULL,
 				`body` TEXT NULL,
@@ -1365,7 +1418,7 @@ class Admin_portal_model extends CI_Model {
 				`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
 				`title` VARCHAR(160) NOT NULL,
 				`body` TEXT NOT NULL,
-				`level` ENUM('info','yellow','red') NOT NULL DEFAULT 'info',
+				`level` ENUM('info','green','yellow','red') NOT NULL DEFAULT 'info',
 				`barangay` VARCHAR(80) NULL DEFAULT NULL,
 				`is_published` TINYINT(1) NOT NULL DEFAULT 0,
 				`push_sent` TINYINT(1) NOT NULL DEFAULT 0,

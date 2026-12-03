@@ -36,6 +36,19 @@
 #include <esp_timer.h>
 #include <math.h>
 
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
+#ifndef DAGUITAN_WIFI_SSID
+#define DAGUITAN_WIFI_SSID ""
+#endif
+#ifndef DAGUITAN_WIFI_PASSWORD
+#define DAGUITAN_WIFI_PASSWORD ""
+#endif
+#ifndef DAGUITAN_API_KEY
+#define DAGUITAN_API_KEY ""
+#endif
 
 // ======================================================
 // PIN CONFIGURATION
@@ -67,11 +80,8 @@ const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 // WI-FI CONFIGURATION
 // ======================================================
 
-// Replace these with your actual Wi-Fi information.
-// DO NOT share your Wi-Fi password with anyone.
-
-const char* WIFI_SSID     = "HAHA";
-const char* WIFI_PASSWORD = "ayawdireako";
+const char* WIFI_SSID     = DAGUITAN_WIFI_SSID;
+const char* WIFI_PASSWORD = DAGUITAN_WIFI_PASSWORD;
 
 
 // ======================================================
@@ -82,7 +92,7 @@ const char* WIFI_PASSWORD = "ayawdireako";
 const char* PC_IP = "192.168.0.101";
 
 // Must match application/config/monitor.php
-const char* API_KEY = "daguitan-esp32-key";
+const char* API_KEY = DAGUITAN_API_KEY;
 
 
 // ======================================================
@@ -103,13 +113,22 @@ String ingestUrl() {
 // SENSOR CONFIGURATION
 // ======================================================
 
-// TEMPORARY DEVELOPMENT VALUE.
-//
-// This is NOT the final Daguitan Bridge reference height.
-//
-// It will be replaced after measuring/calibrating
-// the prototype.
-const float REFERENCE_HEIGHT_CM = 69.99;
+// Validate this riverbank datum against the installed color markings before enabling transmission.
+const float REFERENCE_HEIGHT_CM = 400.0;
+const bool CALIBRATION_VALIDATED = false;
+
+// Keep these starting thresholds aligned with application/config/monitor.php.
+const float ALERT_LEVEL_1_GREEN_CM = 24.12;
+const float ALERT_LEVEL_2_YELLOW_CM = 35.26;
+const float ALERT_LEVEL_3_RED_CM = 42.50;
+
+const char* warningLabel(float levelCm) {
+  if (!isfinite(levelCm) || levelCm < 0) return "Alert level unavailable";
+  if (levelCm >= ALERT_LEVEL_3_RED_CM) return "Alert Level 3 - Red Warning";
+  if (levelCm >= ALERT_LEVEL_2_YELLOW_CM) return "Alert Level 2 - Yellow Warning";
+  if (levelCm >= ALERT_LEVEL_1_GREEN_CM) return "Alert Level 1 - Green Warning";
+  return "Below Alert Level 1";
+}
 
 
 // ======================================================
@@ -229,6 +248,12 @@ void setup() {
   Serial.println(" ESP32 FIELD MONITORING DEVICE");
   Serial.println("========================================");
   Serial.println("System starting...");
+  if (WIFI_SSID[0] == '\0' || WIFI_PASSWORD[0] == '\0' || API_KEY[0] == '\0') {
+    Serial.println("Provision local secrets.h before connecting this device.");
+  }
+  if (!CALIBRATION_VALIDATED) {
+    Serial.println("Calibration is pending field validation; transmission is disabled.");
+  }
   Serial.println();
 
   connectWifi();
@@ -590,13 +615,7 @@ bool postReading(
     );
 
 
-  /*
-    The backend expects sensor_height_cm
-    and calculates water_level_m.
-
-    Therefore we send the same reference height
-    used by this ESP32.
-  */
+  // The backend derives the water level from raw distance and this calibrated datum.
 
   body +=
     "&sensor_height_cm=";
@@ -608,20 +627,13 @@ bool postReading(
     );
 
 
-  /*
-    Send the validated water level directly.
-
-    The current backend accepts water_level_m,
-    so convert centimeters to meters.
-  */
-
   body +=
-    "&water_level_m=";
+    "&water_level_cm=";
 
   body +=
     String(
-      waterLevelCm / 100.0,
-      3
+      waterLevelCm,
+      2
     );
 
   const uint64_t nowUs = (uint64_t)esp_timer_get_time();
@@ -870,7 +882,7 @@ void loop() {
 
 
   Serial.print(
-    "Raw Water Level       : "
+    "Calculated level estimate: "
   );
 
   Serial.print(
@@ -881,6 +893,14 @@ void loop() {
   Serial.println(
     " cm"
   );
+
+  if (!CALIBRATION_VALIDATED) {
+    Serial.println("Calibration            : PENDING FIELD VALIDATION");
+    Serial.println("Transmission           : DISABLED");
+    Serial.println("----------------------------------------");
+    delay(SAMPLE_EVERY_MS);
+    return;
+  }
 
 
   // ----------------------------------------------------
@@ -920,6 +940,8 @@ void loop() {
     Serial.println(
       " cm"
     );
+    Serial.print("Official alert level   : ");
+    Serial.println(warningLabel(previousValidatedLevel));
 
 
     Serial.println(

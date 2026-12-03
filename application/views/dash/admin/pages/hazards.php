@@ -203,6 +203,7 @@ $initial_type_config = isset($hazard_types[$initial_type]) ? $hazard_types[$init
 </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
 <script>
 (function () {
 	var imageInput = document.getElementById('hazardImage');
@@ -296,7 +297,10 @@ $initial_type_config = isset($hazard_types[$initial_type]) ? $hazard_types[$init
 	function paintMarker(point) {
 		var type = selectedType();
 		if (marker) marker.setLatLng(point).setStyle({ color: '#fff', fillColor: type.color });
-		else marker = L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: type.color, fillOpacity: 0.95 }).addTo(map);
+		else {
+			marker = L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: type.color, fillOpacity: 0.95 }).addTo(map);
+			if (window.DaguitanMapLayers) window.DaguitanMapLayers.bindGoogleMapsPopup(marker);
+		}
 	}
 	function syncManualCoordinates() {
 		var lat = Number(latitude.value);

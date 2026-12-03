@@ -522,7 +522,7 @@ body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.ab
 @media (max-width: 720px) {
   body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.about-page) .footer__inner {
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     padding-right: max(1rem, env(safe-area-inset-right));
     padding-left: max(1rem, env(safe-area-inset-left));
   }
@@ -532,16 +532,18 @@ body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.ab
   }
 
   body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.about-page) .footer__nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
   body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.about-page) .footer__nav a {
-    min-height: 40px;
-    padding: 0.45rem 0.7rem;
-    white-space: nowrap;
+    min-height: 42px;
+    padding: 0.45rem 0.25rem;
+    text-align: center;
+    justify-content: center;
+    white-space: normal;
   }
 
   body.landing-page.landing-home:not(.resident-portal):not(.announce-page):not(.about-page) .footer__bar-inner {

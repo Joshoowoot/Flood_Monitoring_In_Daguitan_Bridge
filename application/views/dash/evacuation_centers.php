@@ -35,12 +35,12 @@ $evacuation_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261129-center-list-scroll-all-devices-v17">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v24-map-filters">
 </head>
 <body class="portal-page resident-portal evacuation-page">
 
@@ -125,25 +125,26 @@ $evacuation_hazard_icon_paths = array(
 				<div class="resident-map-key evacuation-map__key">
 					<div class="resident-map-key__heading">
 						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
-						<span><strong>Map key</strong><small>Colors identify hazard types and important locations.</small></span>
+						<span><strong>Map key</strong><small>Select a category to show only matching map features.</small></span>
 					</div>
-					<div class="hazard-legend" aria-label="Hazard map color legend">
+					<div class="hazard-legend" id="evacuationMapFilterPicker" role="group" aria-label="Filter map features">
+						<button class="resident-map-key__item" type="button" data-map-filter="all" aria-pressed="true"><span>All map features</span></button>
 						<?php foreach ((isset($hazard_types) && is_array($hazard_types)) ? $hazard_types : array() as $type_key => $type): ?>
-						<span class="resident-map-key__item">
+						<button class="resident-map-key__item" type="button" data-map-filter="<?php echo html_escape($type_key); ?>" aria-pressed="false">
 							<span class="resident-map-key__icon" style="--hazard-color: <?php echo html_escape($type['color']); ?>" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><?php echo isset($evacuation_hazard_icon_paths[$type_key]) ? $evacuation_hazard_icon_paths[$type_key] : $evacuation_hazard_icon_paths['flood']; ?></svg></span>
 							<span><?php echo html_escape($type['label']); ?></span>
-						</span>
+						</button>
 						<?php endforeach; ?>
-						<span class="resident-map-key__item">
+						<button class="resident-map-key__item" type="button" data-map-filter="evacuation" aria-pressed="false">
 							<span class="resident-map-key__icon resident-map-key__icon--evacuation" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><path d="M12 6v6m-3-3h6"/></svg></span>
 							<span>Evacuation center</span>
-						</span>
-						<span class="resident-map-key__item">
+						</button>
+						<button class="resident-map-key__item" type="button" data-map-filter="boundary" aria-pressed="false">
 							<span class="resident-map-key__icon resident-map-key__icon--boundary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2V6Z"/><path d="M9 4v14m6-12v14"/></svg></span>
 							<span>Dulag boundary</span>
-						</span>
+						</button>
 					</div>
-					<p class="evacuation-map__key-hint">Select a marker to see its barangay and details.</p>
+					<p class="evacuation-map__key-hint">Choose a key to filter pins. Select All map features to reset; open a marker for details.</p>
 				</div>
 				<div class="resident-map-toolbar">
 					<div class="resident-map-toolbar__label">
@@ -291,7 +292,7 @@ $evacuation_hazard_icon_paths = array(
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261129-center-list-scroll-v3"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=20261128-map-style-icons-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
 	<script>
 		(function () {
 			var centers = <?php echo json_encode($centers, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
@@ -451,7 +452,39 @@ $evacuation_hazard_icon_paths = array(
 				});
 			});
 			var bounds = [];
-			var centerMarkers = [];
+			var mapFilterItems = [];
+			var activeMapFilter = 'all';
+			var selectedMapBarangay = '';
+			var mapFilterPicker = document.getElementById('evacuationMapFilterPicker');
+			function applyMapFilters() {
+				mapFilterItems.forEach(function (item) {
+					var visible = (activeMapFilter === 'all' || item.category === activeMapFilter)
+						&& (item.category !== 'evacuation' || !selectedMapBarangay || item.barangay === selectedMapBarangay);
+					if (visible && !map.hasLayer(item.layer)) item.layer.addTo(map);
+					if (!visible && map.hasLayer(item.layer)) map.removeLayer(item.layer);
+				});
+				if (mapFilterPicker) {
+					mapFilterPicker.querySelectorAll('[data-map-filter]').forEach(function (button) {
+						button.setAttribute('aria-pressed', button.getAttribute('data-map-filter') === activeMapFilter ? 'true' : 'false');
+					});
+				}
+			}
+			function registerMapFilterItem(layer, category, barangay) {
+				mapFilterItems.push({
+					layer: layer,
+					category: category,
+					barangay: String(barangay || '').trim().toLocaleLowerCase()
+				});
+				applyMapFilters();
+			}
+			if (mapFilterPicker) {
+				mapFilterPicker.querySelectorAll('[data-map-filter]').forEach(function (button) {
+					button.addEventListener('click', function () {
+						activeMapFilter = button.getAttribute('data-map-filter') || 'all';
+						applyMapFilters();
+					});
+				});
+			}
 			var evacuationCenterIcon = L.divIcon({
 				className: 'evacuation-map-marker-host',
 				html: '<span class="evacuation-map-marker evacuation-map-marker--center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10m-5-5h10"/></svg></span>',
@@ -478,26 +511,21 @@ $evacuation_hazard_icon_paths = array(
 				details.textContent = 'Barangay ' + center.barangay + ' · ' + center.address;
 				popup.appendChild(name);
 				popup.appendChild(details);
+				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
+				if (googleMapsLink) popup.appendChild(googleMapsLink);
 				var centerMarker = L.marker(point, {
 					icon: evacuationCenterIcon,
 					title: center.name + ' · Barangay ' + center.barangay,
 					riseOnHover: true,
 					zIndexOffset: 200
-				}).addTo(map).bindPopup(popup);
-				centerMarkers.push({
-					layer: centerMarker,
-					barangay: String(center.barangay || '').trim().toLocaleLowerCase()
-				});
+				}).bindPopup(popup);
+				registerMapFilterItem(centerMarker, 'evacuation', center.barangay);
 			});
 			var mapBarangayFilter = document.getElementById('centerBarangayFilter');
 			if (mapBarangayFilter) {
 				var updateCenterMarkers = function () {
-					var selectedBarangay = mapBarangayFilter.value.trim().toLocaleLowerCase();
-					centerMarkers.forEach(function (item) {
-						var shouldShow = !selectedBarangay || item.barangay === selectedBarangay;
-						if (shouldShow && !map.hasLayer(item.layer)) item.layer.addTo(map);
-						if (!shouldShow && map.hasLayer(item.layer)) map.removeLayer(item.layer);
-					});
+					selectedMapBarangay = mapBarangayFilter.value.trim().toLocaleLowerCase();
+					applyMapFilters();
 				};
 				mapBarangayFilter.addEventListener('change', updateCenterMarkers);
 				updateCenterMarkers();
@@ -544,24 +572,28 @@ $evacuation_hazard_icon_paths = array(
 					description.textContent = hazard.description;
 					popup.appendChild(description);
 				}
-				L.marker(point, {
+				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
+				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				var hazardMarker = L.marker(point, {
 					icon: hazardIcon,
 					title: hazard.name + ' · ' + hazardLabel + ' · Barangay ' + hazard.barangay,
 					riseOnHover: true
-				}).addTo(map).bindPopup(popup);
+				}).bindPopup(popup);
+				registerMapFilterItem(hazardMarker, hazard.type);
 			});
 			if (bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28] });
 			fetch(boundaryUrl).then(function (response) {
 				if (!response.ok) throw new Error('Dulag boundary request failed with status ' + response.status);
 				return response.json();
 			}).then(function (boundaryData) {
-				L.geoJSON(boundaryData, {
+				var boundaryOutline = L.geoJSON(boundaryData, {
 					style: { color: '#fff', weight: 7, opacity: 0.9, fillOpacity: 0, interactive: false }
-				}).addTo(map);
+				});
 				var boundary = L.geoJSON(boundaryData, {
 					attribution: 'Boundary: <a href="https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3" target="_blank" rel="noopener noreferrer">NAMRIA / PSA / OCHA via geoBoundaries</a> (<a href="https://creativecommons.org/licenses/by/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY 3.0 IGO</a>)',
 					style: { color: '#9b1224', weight: 3, opacity: 0.98, fillColor: '#d83148', fillOpacity: 0.025, interactive: false }
-				}).addTo(map);
+				});
+				registerMapFilterItem(L.layerGroup([boundaryOutline, boundary]), 'boundary');
 				var boundaryBounds = boundary.getBounds();
 				bounds.forEach(function (point) { boundaryBounds.extend(point); });
 				if (boundaryBounds.isValid()) map.fitBounds(boundaryBounds, { padding: [28, 28], maxZoom: 11 });

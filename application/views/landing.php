@@ -4,10 +4,23 @@ $w = $weather;
 $a = $announcement;
 $trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$gauge_pct = isset($m['gauge_pct']) ? (int) $m['gauge_pct'] : 8;
+$warning_levels = array('below_alert_1' => 'Below Alert Level 1', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
+$warning_level_label = isset($warning_levels[$warning_key]) ? $warning_levels[$warning_key] : 'Alert level unavailable';
+$warning_level_column = isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : '';
 $ett_label = isset($m['ett_label']) ? $m['ett_label'] : '—';
 $rate_prefix = ($m['rate_cm_min'] > 0) ? '+' : '';
 $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
+$station_is_waiting = isset($m['sensor_status']) && $m['sensor_status'] === 'waiting';
+$connection_label = $reading_is_current ? 'LIVE' : ($station_is_waiting ? 'WAITING' : 'OFFLINE');
+$has_reading = isset($m['source']) && $m['source'] !== 'none';
+$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'below_alert_1')
+	? 'Normal'
+	: ($has_reading
+		? number_format((float) $m['water_level_cm'], 2) . ' cm' . ($reading_is_current ? '' : ' · last recorded')
+		: '');
+$client_monitor = $m;
+unset($client_monitor['water_level_m'], $client_monitor['threshold_yellow_m'], $client_monitor['threshold_red_m'], $client_monitor['sensor_height_cm'], $client_monitor['gauge_pct']);
 $wx_theme = isset($w['theme']) ? (string) $w['theme'] : 'cloudy';
 if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 {
@@ -32,10 +45,10 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-warning-dialog-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261203-color-alert-levels-v3">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261201-footer-mobile-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
@@ -145,7 +158,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 		<section class="hero" id="home">
 			<div class="hero__copy reveal">
 				<p class="eyebrow">Daguitan Bridge · Dulag, Leyte</p>
-				<h1>Stay Informed. Stay Prepared. Stay Safe.</h1>
+				<h1><span>Stay Informed.</span> <span>Stay Prepared.</span> <strong>Stay Safe.</strong></h1>
 				<p class="lede">Real-time flood monitoring and early warning information for Daguitan Bridge, Dulag, Leyte.</p>
 				<div class="hero__actions">
 					<a class="btn btn--primary" href="#monitor">View Live Status</a>
@@ -153,41 +166,73 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 				</div>
 			</div>
 
-			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" aria-labelledby="statusTitle">
+			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" data-alert-level="<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>" aria-labelledby="statusTitle">
 				<div class="status-panel__wave" aria-hidden="true"></div>
-				<p class="status-panel__kicker" id="statusTitle">Current Flood Status</p>
-				<p class="status-badge status-badge--<?php echo $reading_is_current ? html_escape($warning_key) : 'unavailable'; ?>" id="heroStatusBadge">
-					<span class="status-dot" aria-hidden="true"></span>
-					<span id="heroStatusLabel"><?php echo $reading_is_current ? strtoupper(html_escape($m['warning_label'])) : 'NO LIVE DATA'; ?></span>
-					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Warning level: ' . html_escape($m['warning_label']) : 'Live warning status cannot be confirmed because current sensor data is unavailable.'; ?></span>
-				</p>
-				<p class="status-panel__notice" id="heroGuidance"><?php echo $reading_is_current ? 'Current sensor data is available. Follow the displayed level and official MDRRMO guidance.' : 'Live status cannot be confirmed. The level below is the last saved reading and may not reflect current bridge conditions.'; ?></p>
-				<div class="status-panel__grid">
-					<div>
-						<span class="meta">Water Level</span>
-						<strong class="metric" id="heroWaterLevel" data-count="<?php echo html_escape($m['water_level_m']); ?>" data-suffix=" m">0.00 m</strong>
+				<div class="status-panel__header">
+					<div class="status-panel__title">
+						<span class="status-panel__title-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-5 4 10 3-7 2 2h4"/></svg>
+						</span>
+						<div>
+							<p class="status-panel__kicker" id="statusTitle">Flood alert status</p>
+							<p class="status-panel__station">Daguitan Bridge Station</p>
+						</div>
 					</div>
-					<div>
-						<span class="meta">Trend</span>
-						<strong id="heroTrend"><?php echo $trend_arrow; ?> <?php echo html_escape($m['trend_label']); ?></strong>
-					</div>
-					<div>
-						<span class="status-panel__freshness-label">Sensor data received</span>
-						<time id="heroUpdated" datetime="<?php echo html_escape($m['last_updated_iso']); ?>"><?php echo html_escape($m['last_updated']); ?></time>
-					</div>
+					<span class="status-panel__connection" id="heroConnection"><?php echo html_escape($connection_label); ?></span>
 				</div>
-				<div class="gauge gauge--<?php echo html_escape($warning_key); ?>" id="heroGauge" aria-hidden="true">
-					<div class="gauge__fill" id="heroGaugeFill" style="--level: <?php echo (int) $gauge_pct; ?>%"></div>
+				<div class="status-panel__reading">
+					<div class="status-panel__reading-main">
+						<span class="status-panel__reading-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z"/><path d="M9 15c.8 1.1 1.8 1.6 3 1.6"/></svg>
+						</span>
+						<div>
+							<span class="status-panel__reading-label" id="heroReadingLabel"><?php echo $reading_is_current ? 'Current alert' : ($has_reading ? 'Last recorded alert' : 'Alert status unavailable'); ?></span>
+							<button class="status-badge status-badge--<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?> status-panel__level-badge" id="heroStatusBadge" type="button" data-warning-details="<?php echo html_escape($warning_key); ?>" aria-expanded="false" aria-controls="warningDetails" title="<?php echo $reading_is_current ? 'View impacts and safety guidance for this level' : 'Live sensor data is unavailable'; ?>"<?php echo $reading_is_current && in_array($warning_key, array('green', 'yellow', 'red'), TRUE) ? '' : ' disabled'; ?>>
+								<span class="status-dot" aria-hidden="true"></span>
+								<strong id="heroStatusLabel"><?php echo $has_reading ? html_escape($warning_level_label) : 'NO LIVE DATA'; ?></strong>
+							</button>
+							<small class="status-panel__water-level" id="heroWaterLevel"><?php echo $has_reading ? html_escape($water_level_display) : 'Water level unavailable'; ?></small>
+						</div>
+					</div>
+					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Current alert status: ' . html_escape($warning_level_label) : ($has_reading ? 'Last recorded alert status: ' . html_escape($warning_level_label) . '. This is historical data and may not reflect current river conditions.' : 'Live alert status cannot be confirmed because no sensor data is available.'); ?></span>
+				</div>
+				<div class="alert-level-track" id="heroAlertTrack" data-status="<?php echo $reading_is_current ? 'current' : ($has_reading ? 'historical' : 'unavailable'); ?>" role="group" aria-label="Three-level flood alert scale">
+					<div class="alert-level-track__segment alert-level-track__segment--green<?php echo $warning_key === 'green' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="green" aria-hidden="true"><strong>ALERT LEVEL 1</strong><span>GREEN</span></div>
+					<div class="alert-level-track__segment alert-level-track__segment--yellow<?php echo $warning_key === 'yellow' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="yellow" aria-hidden="true"><strong>ALERT LEVEL 2</strong><span>YELLOW</span></div>
+					<div class="alert-level-track__segment alert-level-track__segment--red<?php echo $warning_key === 'red' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="red" aria-hidden="true"><strong>ALERT LEVEL 3</strong><span>RED</span></div>
+					<span class="alert-level-track__marker" id="heroLevelMarker" style="grid-column: <?php echo html_escape($warning_level_column); ?>;"<?php echo $has_reading ? '' : ' hidden'; ?>><?php echo $reading_is_current ? 'LIVE' : 'LAST SAVED'; ?></span>
+					<span class="sr-only" id="heroLevelScaleSr"><?php echo $has_reading ? ($reading_is_current ? 'Current alert level: ' : 'Last saved alert level: ') . html_escape($warning_level_label) : 'No alert level is available.'; ?></span>
+				</div>
+				<div class="status-panel__grid">
+					<div class="status-panel__metric">
+						<span class="status-panel__metric-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 16 5-5 4 4 7-8"/><path d="M16 7h4v4"/></svg>
+						</span>
+						<div>
+							<span class="meta" id="heroTrendLabel"><?php echo $reading_is_current ? 'Trend' : 'Recorded trend'; ?></span>
+							<strong id="heroTrend"><?php echo $trend_arrow; ?> <?php echo html_escape($m['trend_label']); ?></strong>
+						</div>
+					</div>
+					<div class="status-panel__metric status-panel__metric--time">
+						<span class="status-panel__metric-icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+						</span>
+						<div>
+							<span class="meta" id="heroUpdatedLabel"><?php echo $reading_is_current ? 'Updated' : 'Last updated'; ?></span>
+							<time id="heroUpdated" datetime="<?php echo html_escape($m['last_updated_iso']); ?>"><?php echo html_escape($m['last_updated']); ?></time>
+						</div>
+					</div>
 				</div>
 			</article>
 
 			<div class="metric-grid metric-grid--inline hero__metrics" id="monitor">
-				<article class="glass-card reveal">
+				<article class="glass-card alert-level-card reveal" data-alert-level="<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>">
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11z"/></svg>
 					</div>
-					<h3>Water Level</h3>
-					<p class="metric" id="cardWater"><?php echo number_format($m['water_level_m'], 2); ?> m</p>
+					<h3 id="cardWaterLabel">Alert Level</h3>
+					<p class="metric alert-level-card__value" id="cardWater"><?php echo $has_reading ? html_escape($warning_level_label) : 'No live data'; ?></p>
+					<span class="metric-note" id="cardWaterReading"><?php echo $has_reading ? html_escape($water_level_display) : 'No live alert status'; ?></span>
 				</article>
 				<article class="glass-card reveal">
 					<div class="glass-card__icon" aria-hidden="true">
@@ -207,7 +252,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>
 					</div>
-					<h3>Est. time-to-threshold</h3>
+					<h3>Est. time to next alert level</h3>
 					<p class="metric" id="cardEtt"><?php echo html_escape($ett_label); ?></p>
 				</article>
 			</div>
@@ -223,51 +268,54 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 						<div class="warn-board__intro-copy">
 							<p class="card-kicker">Flood safety guide</p>
 							<h2 id="warningLevelsTitle">Know the warning levels</h2>
-							<p>Select a color to see its water-level range, possible impacts, and recommended actions.</p>
+							<p>Select a warning to view the marker reached, barangay protocol, and recommended resident actions.</p>
 						</div>
 					</div>
 					<span class="warn-board__hint">
 						<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z"/><path d="M10 9v4m0-7h.01"/></svg>
-						Choose a level for guidance
+						Choose a warning for guidance
 					</span>
 				</div>
-				<div class="warn-board__list" role="list" aria-label="Flood warning levels">
-					<div class="warning-track__item<?php echo $warning_key === 'green' ? ' is-active' : ''; ?>" role="listitem" data-level="green">
-						<button class="warning-track__button" type="button" data-warning-details="green" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'green' ? ' aria-current="true"' : ''; ?>>
+				<div class="warn-board__list" role="list" aria-label="Flood warning protocols">
+					<div class="warning-track__item<?php echo $warning_key === 'green' && $has_reading ? ' is-active' : ''; ?>" role="listitem" data-level="green">
+						<button class="warning-track__button" type="button" data-warning-details="green" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'green' && $has_reading ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
-								<span class="warning-chip warning-chip--green"><span aria-hidden="true">●</span> GREEN</span>
-								<strong>Safe</strong>
-								<span class="warn-board__current">Current level</span>
+								<span class="warning-chip warning-chip--green"><span aria-hidden="true">●</span> GREEN WARNING</span>
+								<span class="warn-board__current"<?php echo $warning_key !== 'green' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
+								<strong class="warn-board__level">ALERT LEVEL 1</strong>
+								<span class="warn-board__phase">Preparedness and monitoring</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Below advisory level. Keep monitoring local conditions.</span>
-								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Floodwater has reached the green marker. Listen for barangay loudspeaker updates and prepare to follow evacuation guidance.</span>
+								<span class="warn-board__action">View protocol &amp; actions <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
-					<div class="warning-track__item<?php echo $warning_key === 'yellow' ? ' is-active' : ''; ?>" role="listitem" data-level="yellow">
-						<button class="warning-track__button" type="button" data-warning-details="yellow" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'yellow' ? ' aria-current="true"' : ''; ?>>
+					<div class="warning-track__item<?php echo $warning_key === 'yellow' && $has_reading ? ' is-active' : ''; ?>" role="listitem" data-level="yellow">
+						<button class="warning-track__button" type="button" data-warning-details="yellow" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'yellow' && $has_reading ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
-								<span class="warning-chip warning-chip--yellow"><span aria-hidden="true">●</span> YELLOW</span>
-								<strong>Monitor</strong>
-								<span class="warn-board__current">Current level</span>
+								<span class="warning-chip warning-chip--yellow"><span aria-hidden="true">●</span> YELLOW WARNING</span>
+								<span class="warn-board__current"<?php echo $warning_key !== 'yellow' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
+								<strong class="warn-board__level">ALERT LEVEL 2</strong>
+								<span class="warn-board__phase">Pre-emptive evacuation</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Water is in the caution range. Stay alert and follow local advisories.</span>
-								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Floodwater has reached the yellow marker. Follow barangay loudspeaker updates and prepare for pre-emptive evacuation from flood-prone areas.</span>
+								<span class="warn-board__action">View protocol &amp; actions <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
-					<div class="warning-track__item warning-track__item--critical<?php echo $warning_key === 'red' ? ' is-active' : ''; ?>" role="listitem" data-level="red">
-						<button class="warning-track__button" type="button" data-warning-details="red" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'red' ? ' aria-current="true"' : ''; ?>>
+					<div class="warning-track__item warning-track__item--critical<?php echo $warning_key === 'red' && $has_reading ? ' is-active' : ''; ?>" role="listitem" data-level="red">
+						<button class="warning-track__button" type="button" data-warning-details="red" aria-expanded="false" aria-controls="warningDetails"<?php echo $warning_key === 'red' && $has_reading ? ' aria-current="true"' : ''; ?>>
 							<span class="warn-board__spec">
-								<span class="warning-chip warning-chip--red"><span aria-hidden="true">●</span> RED</span>
-								<strong>Critical</strong>
-								<span class="warn-board__current">Current level</span>
+								<span class="warning-chip warning-chip--red"><span aria-hidden="true">●</span> RED WARNING</span>
+								<span class="warn-board__current"<?php echo $warning_key !== 'red' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
+								<strong class="warn-board__level">ALERT LEVEL 3</strong>
+								<span class="warn-board__phase">Forced evacuation</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Critical level reached. Move away from the river and follow MDRRMO instructions.</span>
-								<span class="warn-board__action">See safety guidance <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
+								<span class="warn-board__status">Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.</span>
+								<span class="warn-board__action">View protocol &amp; actions <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
 					</div>
@@ -372,22 +420,22 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V7l8-4z"/></svg>
 					</div>
-					<h3>Before flooding</h3>
-					<p class="card-copy">Keep a go-bag, store drinking water, and agree on a household meeting point.</p>
+					<h3>Alert Level 1 · Green Warning</h3>
+					<p class="card-copy">Prepare and monitor conditions. Barangay announcements should be made through loudspeakers.</p>
 				</article>
 				<article class="glass-card reveal">
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 4.3L2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/></svg>
 					</div>
-					<h3>Yellow advisory</h3>
-					<p class="card-copy">Stay alert, avoid the riverbank, and prepare to move if water keeps rising.</p>
+					<h3>Alert Level 2 · Yellow Warning</h3>
+					<p class="card-copy">Households in flood-prone areas should evacuate pre-emptively. Barangay loudspeaker announcements should be made.</p>
 				</article>
 				<article class="glass-card reveal">
 					<div class="glass-card__icon" aria-hidden="true">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
 					</div>
-					<h3>Red / critical</h3>
-					<p class="card-copy">Follow MDRRMO instructions. Do not cross flowing water or wait on the bridge.</p>
+					<h3>Alert Level 3 · Red Warning</h3>
+					<p class="card-copy">Forced evacuation is directed by authorized local authorities. The two-minute warning siren requires MDRRMO approval before automatic activation.</p>
 				</article>
 			</div>
 			<article class="hotline-panel glass-card reveal">
@@ -422,12 +470,12 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 					<div class="phone__screen">
 						<div class="phone__bar">🌊 Daguitan Monitor</div>
 						<div class="phone__status">
-							<small>CURRENT FLOOD STATUS</small>
-							<strong id="phoneStatus"><?php echo strtoupper(html_escape($m['warning_label'])); ?></strong>
-							<span id="phoneMeta"><?php echo number_format($m['water_level_m'], 2); ?> m · <?php echo html_escape($m['trend_label']); ?></span>
+							<small id="phoneStatusKicker"><?php echo $reading_is_current ? 'CURRENT ALERT LEVEL' : ($has_reading ? 'LAST RECORDED ALERT LEVEL' : 'ALERT LEVEL UNAVAILABLE'); ?></small>
+							<strong id="phoneStatus"><?php echo $has_reading ? html_escape($warning_level_label) : 'NO LIVE DATA'; ?></strong>
+							<span id="phoneMeta"><?php echo $has_reading ? ($reading_is_current ? 'Current trend: ' : 'Last recorded · not live: ') . html_escape($m['trend_label']) : 'No sensor reading'; ?></span>
 						</div>
 						<div class="phone__tiles">
-							<span id="phoneWater"><?php echo number_format($m['water_level_m'], 2); ?> m</span><span id="phoneTrend"><?php echo $trend_arrow; ?> <?php echo html_escape($m['trend_label']); ?></span>
+							<span id="phoneLevel"><?php echo $has_reading ? 'ALERT LEVEL ' . (isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : '') : 'NO ALERT'; ?></span><span id="phoneTrend"><?php echo $trend_arrow; ?> <?php echo html_escape($m['trend_label']); ?></span>
 							<span id="phoneRate"><?php echo $rate_prefix . number_format($m['rate_cm_min'], 2); ?></span><span id="phoneEtt"><?php echo html_escape($ett_label); ?></span>
 						</div>
 					</div>
@@ -453,29 +501,40 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 		</div>
 		<div class="footer__bar">
 			<div class="footer__bar-inner">
-				<p>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte. Developed for community flood awareness.</p>
-				<p class="footer__credit">Designed and developed by J. Abina, E. Amor, and J. Lagunzad</p>
+				<p class="footer__copyright">
+					<span>© <?php echo date('Y'); ?> Municipality of Dulag, Leyte.</span>
+					<span class="footer__copyright-note">Community flood awareness for Dulag, Leyte.</span>
+				</p>
+				<a class="footer__team-link" href="<?php echo html_escape(site_url('about') . '#developersTitle'); ?>" aria-label="Meet the developers: John Roque B. Abina, Euan Josh Amor, and Jennie Merrielle G. Lagunzad">
+					<span class="footer__team-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7.5" r="3.5"/><path d="M16 4.3a3.5 3.5 0 0 1 0 6.8M20 20v-1.5a3.5 3.5 0 0 0-2.7-3.4"/></svg>
+					</span>
+					<span class="footer__team-copy">
+						<span class="footer__team-kicker">Designed &amp; developed by</span>
+						<strong>J. Abina · E. Amor · J. Lagunzad</strong>
+					</span>
+					<span class="footer__team-action">Meet the team <span aria-hidden="true">→</span></span>
+				</a>
 			</div>
 		</div>
 	</footer>
 
 	<script>
 		window.DAGUITAN = <?php echo json_encode(array(
-			'monitor' => $m,
-			'thresholds' => array('yellow' => (float) $yellow_m, 'red' => (float) $red_m),
+			'monitor' => $client_monitor,
 			'weather' => $w,
 			'announcement' => $a,
 			'statusUrl' => $status_url,
 			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 2000,
+			'pollMs' => 5000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-forecast-icons-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261023-alert-controls1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261201-warning-dialog-copy-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>

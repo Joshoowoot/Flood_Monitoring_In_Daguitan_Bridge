@@ -188,11 +188,11 @@
     alertAudio.src = new URL(level === "red" ? "RED.mp3" : "YELLOW.mp3", audioBaseUrl).href;
     alertAudio.load();
     panel.dataset.level = level;
-    severity.textContent = level === "red" ? "CRITICAL · ACT NOW" : "MONITOR · BE PREPARED";
-    title.textContent = level === "red" ? "Critical flood warning" : "Monitor warning";
+    severity.textContent = level === "red" ? "ALERT LEVEL 3 · RED WARNING" : "ALERT LEVEL 2 · YELLOW WARNING";
+    title.textContent = level === "red" ? "Alert Level 3 · Red Warning" : "Alert Level 2 · Yellow Warning";
     message.textContent = level === "red"
-      ? "Move to a safer place and follow official evacuation instructions."
-      : "Stay alert and prepare to move if conditions worsen.";
+      ? "Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren requires MDRRMO approval before any automatic activation."
+      : "Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers.";
     status.textContent = "Trying to play the alert. If your browser blocks it, select Play alarm.";
     panel.hidden = false;
     updateControls();

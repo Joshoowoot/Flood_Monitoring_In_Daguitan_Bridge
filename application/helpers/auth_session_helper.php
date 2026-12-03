@@ -81,3 +81,14 @@ if ( ! function_exists('maintain_resident_session'))
 		return TRUE;
 	}
 }
+
+if ( ! function_exists('release_auth_session_lock'))
+{
+	function release_auth_session_lock()
+	{
+		if (session_status() === PHP_SESSION_ACTIVE)
+		{
+			session_write_close();
+		}
+	}
+}

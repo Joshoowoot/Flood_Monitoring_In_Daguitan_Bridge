@@ -6,8 +6,8 @@ $warning_level = isset($monitor['warning_level']) && in_array($monitor['warning_
 	? $monitor['warning_level']
 	: '';
 $selected_level = $warning_level !== '' ? $warning_level : 'green';
-$warning_labels = array('green' => 'Safe', 'yellow' => 'Monitor', 'red' => 'Critical');
-$warning_label = $warning_level !== '' ? $warning_labels[$warning_level] : 'Unavailable';
+$warning_labels = array('green' => 'Alert Level 1 · Green Warning', 'yellow' => 'Alert Level 2 · Yellow Warning', 'red' => 'Alert Level 3 · Red Warning');
+$warning_label = $warning_level !== '' ? $warning_labels[$warning_level] : 'Below Alert Level 1';
 $sensor_label = isset($monitor['sensor_label']) ? $monitor['sensor_label'] : 'Status unavailable';
 $last_updated = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'Not available';
 $status_url = isset($status_url) ? $status_url : site_url('api/status');
@@ -96,24 +96,24 @@ $status_url = isset($status_url) ? $status_url : site_url('api/status');
 				</div>
 				<p class="help-action-guide__disclaimer">Monitor readings are for awareness and do not replace official evacuation orders. If readings are unavailable or delayed, use official announcements and contact local officials for guidance.</p>
 				<div class="help-level-tabs" role="tablist" aria-label="Select a flood warning level">
-					<button class="help-level-tab" id="helpTabGreen" type="button" role="tab" aria-controls="helpPanelGreen" aria-selected="<?php echo $selected_level === 'green' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'green' ? '0' : '-1'; ?>" data-level="green">Safe</button>
-					<button class="help-level-tab" id="helpTabYellow" type="button" role="tab" aria-controls="helpPanelYellow" aria-selected="<?php echo $selected_level === 'yellow' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'yellow' ? '0' : '-1'; ?>" data-level="yellow">Monitor</button>
-					<button class="help-level-tab" id="helpTabRed" type="button" role="tab" aria-controls="helpPanelRed" aria-selected="<?php echo $selected_level === 'red' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'red' ? '0' : '-1'; ?>" data-level="red">Critical</button>
+					<button class="help-level-tab" id="helpTabGreen" type="button" role="tab" aria-controls="helpPanelGreen" aria-selected="<?php echo $selected_level === 'green' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'green' ? '0' : '-1'; ?>" data-level="green">Alert Level 1 · Green</button>
+					<button class="help-level-tab" id="helpTabYellow" type="button" role="tab" aria-controls="helpPanelYellow" aria-selected="<?php echo $selected_level === 'yellow' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'yellow' ? '0' : '-1'; ?>" data-level="yellow">Alert Level 2 · Yellow</button>
+					<button class="help-level-tab" id="helpTabRed" type="button" role="tab" aria-controls="helpPanelRed" aria-selected="<?php echo $selected_level === 'red' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'red' ? '0' : '-1'; ?>" data-level="red">Alert Level 3 · Red</button>
 				</div>
 				<div class="help-level-panel" id="helpPanelGreen" role="tabpanel" aria-labelledby="helpTabGreen" data-level-panel="green" <?php echo $selected_level === 'green' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Safe · Stay prepared</p>
-					<h3>Keep informed before conditions change</h3>
-					<ul><li>Check the dashboard and official announcements regularly.</li><li>Keep your Go Bag, essential medicines, and important documents ready.</li><li>Know your barangay-assigned evacuation location and a safe route.</li></ul>
+					<p class="help-level-panel__eyebrow">Alert Level 1 · Green Warning</p>
+					<h3>Preparedness and monitoring are required</h3>
+					<ul><li>Monitor the dashboard and official announcements regularly.</li><li>Barangay announcements should be made through loudspeakers.</li><li>Keep your Go Bag, essential medicines, documents, and evacuation route ready.</li></ul>
 				</div>
 				<div class="help-level-panel" id="helpPanelYellow" role="tabpanel" aria-labelledby="helpTabYellow" data-level-panel="yellow" <?php echo $selected_level === 'yellow' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Monitor · Prepare to act</p>
-					<h3>Pay close attention and get ready</h3>
-					<ul><li>Watch for updated readings and instructions from MDRRMO and barangay officials.</li><li>Move essential items, medicines, and documents where they can be collected quickly.</li><li>Avoid riverbanks and other flood-prone areas; be ready to leave if instructed.</li></ul>
+					<p class="help-level-panel__eyebrow">Alert Level 2 · Yellow Warning</p>
+					<h3>Pre-emptive evacuation is required in flood-prone areas</h3>
+					<ul><li>Households in flood-prone areas should evacuate pre-emptively.</li><li>Barangay announcements should be made through loudspeakers.</li><li>Follow evacuation routes and instructions from authorized local officials.</li></ul>
 				</div>
 				<div class="help-level-panel" id="helpPanelRed" role="tabpanel" aria-labelledby="helpTabRed" data-level-panel="red" <?php echo $selected_level === 'red' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Critical · Prioritize safety</p>
+					<p class="help-level-panel__eyebrow">Alert Level 3 · Red Warning</p>
 					<h3>Follow official instructions immediately</h3>
-					<ul><li>If evacuation is ordered, leave promptly for the location directed by local officials.</li><li>Do not walk, drive, or ride through floodwater; avoid bridges and fast-moving water.</li><li>Help children, older adults, persons with disabilities, and neighbors who may need assistance, if safe to do so.</li></ul>
+					<ul><li>Forced evacuation is under the direction of authorized local authorities.</li><li>The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.</li><li>Do not walk, drive, or ride through floodwater; follow the evacuation route directed by officials.</li></ul>
 				</div>
 				<div class="help-guide-links">
 					<a href="<?php echo html_escape(site_url('portal/announcements')); ?>">Official announcements <span aria-hidden="true">→</span></a>
@@ -147,7 +147,7 @@ $status_url = isset($status_url) ? $status_url : site_url('api/status');
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/help-guide.js?v=20261006a"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/help-guide.js?v=cm-alert-levels-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

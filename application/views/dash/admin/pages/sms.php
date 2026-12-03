@@ -2,7 +2,24 @@
 <?php
 $sms_auto_enabled = ! empty($sms_auto_enabled);
 $sms_auto_last_result = isset($sms_auto_last_result) && is_array($sms_auto_last_result) ? $sms_auto_last_result : NULL;
+$sms_sender_name_configured = ! empty($sms_sender_name_configured);
 $recipient_count = count($recipients);
+$sms_status_labels = array(
+	'queued' => 'Queued',
+	'processing' => 'Processing',
+	'sent' => 'Sent',
+	'delivered' => 'Delivered',
+	'failed' => 'Failed',
+	'unknown' => 'Unknown',
+);
+$sms_status_notes = array(
+	'queued' => 'Accepted by iProg; delivery is not yet confirmed.',
+	'processing' => 'iProg is processing the message. Check the status again later.',
+	'sent' => 'iProg reports sent, submitted, or completed; this does not confirm handset receipt.',
+	'delivered' => 'iProg reports delivered; this provider status is not independent confirmation.',
+	'failed' => 'iProg reports delivery failed. Contact iProg with the message reference for its carrier rejection reason.',
+	'unknown' => 'Unrecognized provider status; treat delivery as unconfirmed.',
+);
 ?>
 <div class="admin-sms-page">
 <section class="glass-card admin-sms-card">
@@ -23,6 +40,10 @@ $recipient_count = count($recipients);
 		</form>
 		<p>Checks the API token and current SMS credit balance. This test does not send a text message.</p>
 		<p>iProg's shared sender supports Globe/TM, DITO, and GOMO. Smart/TNT numbers need an approved custom sender name and supported route; individual sends check this before submission.</p>
+		<div class="admin-sms-sender-status<?php echo $sms_sender_name_configured ? ' is-configured' : ''; ?>" role="status">
+			<strong>Custom sender name: <?php echo $sms_sender_name_configured ? 'Loaded by this server' : 'Not configured'; ?></strong>
+			<span><?php echo $sms_sender_name_configured ? 'Configuration is present, but iProg must still approve it for the account.' : 'The app will use the shared/default sender. Smart/TNT require an iProg-approved custom sender name.'; ?></span>
+		</div>
 	</div>
 	<div class="admin-sms-auto<?php echo $sms_auto_enabled ? ' is-enabled' : ''; ?>">
 		<div class="admin-sms-auto__details">
@@ -73,10 +94,12 @@ $recipient_count = count($recipients);
 	<?php endif; ?>
 	<?php if ($sms_auto_last_result !== NULL): ?>
 		<?php
-		$auto_sent = isset($sms_auto_last_result['sent']) ? (int) $sms_auto_last_result['sent'] : 0;
+		$auto_queued = isset($sms_auto_last_result['queued'])
+			? (int) $sms_auto_last_result['queued']
+			: (isset($sms_auto_last_result['sent']) ? (int) $sms_auto_last_result['sent'] : 0);
 		$auto_total = isset($sms_auto_last_result['total']) ? (int) $sms_auto_last_result['total'] : 0;
 		$auto_ok = ! empty($sms_auto_last_result['ok']);
-		$auto_label = $auto_ok ? 'Queued by iProg' : ($auto_sent > 0 ? 'Partially queued' : 'Not queued');
+		$auto_label = $auto_ok ? 'Queued by iProg' : ($auto_queued > 0 ? 'Partially queued' : 'Not queued');
 		$auto_timestamp = isset($sms_auto_last_result['timestamp']) ? (int) $sms_auto_last_result['timestamp'] : 0;
 		?>
 		<div class="admin-sms-auto-result" role="status">
@@ -84,7 +107,7 @@ $recipient_count = count($recipients);
 				<strong>Last automatic alert</strong>
 				<span><?php echo $auto_timestamp > 0 ? html_escape(date('M j, Y · g:i A', $auto_timestamp)) : 'Time unavailable'; ?></span>
 			</div>
-			<span class="sync-pill<?php echo $auto_ok ? ' sync-pill--synced' : ''; ?>"><?php echo html_escape($auto_label); ?> · <?php echo $auto_sent; ?> of <?php echo $auto_total; ?></span>
+			<span class="sync-pill<?php echo $auto_ok ? ' sync-pill--synced' : ''; ?>"><?php echo html_escape($auto_label); ?> · <?php echo $auto_queued; ?> of <?php echo $auto_total; ?></span>
 			<p>iProg queue acceptance does not confirm delivery to residents’ phones.</p>
 			<?php if ( ! empty($sms_auto_last_result['error'])): ?><p class="admin-sms-auto-result__error"><?php echo html_escape($sms_auto_last_result['error']); ?></p><?php endif; ?>
 		</div>
@@ -92,17 +115,45 @@ $recipient_count = count($recipients);
 	<?php if (! empty($sms_results)): ?>
 		<div class="admin-sms-results" role="status" aria-label="SMS gateway results">
 			<strong>iProg request results</strong>
-			<p>Queued means iProg accepted the request. It does not confirm delivery to the phone.</p>
+			<p>Queue acceptance does not confirm handset delivery. Shared iProg sender IDs do not support Smart/TNT; those networks require an approved custom sender name configured on the server as <code>IPROG_SMS_SENDER_NAME</code>.</p>
 			<ul>
 			<?php foreach ($sms_results as $sms_result): ?>
 				<li>
 					<div class="admin-sms-results__recipient">
-						<strong><?php echo html_escape($sms_result['name'] !== '' ? $sms_result['name'] : 'Unknown recipient'); ?></strong>
-						<?php if ($sms_result['phone'] !== ''): ?><span>Destination: +<?php echo html_escape($sms_result['phone']); ?></span><?php endif; ?>
+						<?php if (isset($sms_result['delivery_status'])): ?>
+							<strong>iProg message status</strong>
+							<span>Reference: <?php echo html_escape($sms_result['message_id']); ?></span>
+						<?php else: ?>
+							<strong><?php echo html_escape($sms_result['name'] !== '' ? $sms_result['name'] : 'Unknown recipient'); ?></strong>
+							<?php if ($sms_result['phone'] !== ''): ?><span>Destination: <?php echo html_escape($sms_result['phone']); ?></span><?php endif; ?>
+						<?php endif; ?>
 					</div>
-					<?php if (! empty($sms_result['ok'])): ?>
-						<span class="sync-pill sync-pill--synced">Submitted to iProg</span>
-						<?php if ($sms_result['message_id'] !== ''): ?><small>Reference: <?php echo html_escape($sms_result['message_id']); ?></small><?php endif; ?>
+					<?php if (isset($sms_result['delivery_status'])): ?>
+						<?php
+						$status_key = isset($sms_status_labels[$sms_result['delivery_status']]) ? $sms_result['delivery_status'] : 'unknown';
+						$status_label = $sms_status_labels[$status_key];
+						?>
+						<span class="sync-pill admin-sms-status admin-sms-status--<?php echo html_escape($status_key); ?>">iProg status: <?php echo html_escape($status_label); ?></span>
+						<small><?php echo html_escape($sms_status_notes[$status_key]); ?></small>
+						<?php if ( ! empty($sms_result['provider_detail'])): ?>
+							<small>iProg detail: <?php echo html_escape($sms_result['provider_detail']); ?></small>
+						<?php endif; ?>
+						<?php if ($status_key === 'unknown' && isset($sms_result['raw_status'])): ?>
+							<small>Raw provider status: <?php echo html_escape($sms_result['raw_status']); ?></small>
+						<?php endif; ?>
+					<?php elseif (! empty($sms_result['ok'])): ?>
+						<span class="sync-pill">Accepted by iProg</span>
+						<?php if ($sms_result['message_id'] !== ''): ?>
+							<form method="post" action="<?php echo site_url('admin/sms'); ?>" class="admin-sms-results__check">
+								<?php echo csrf_field(); ?>
+								<input type="hidden" name="sms_admin_token" value="<?php echo html_escape($sms_admin_token); ?>">
+								<input type="hidden" name="action" value="check_delivery_status">
+								<input type="hidden" name="message_id" value="<?php echo html_escape($sms_result['message_id']); ?>">
+								<button class="btn btn--ghost btn--compact" type="submit">Check iProg status</button>
+							</form>
+						<?php else: ?>
+							<small>iProg did not return a reference, so delivery status cannot be checked.</small>
+						<?php endif; ?>
 					<?php else: ?>
 						<span class="sync-pill">Not submitted</span>
 						<small><?php echo html_escape($sms_result['error']); ?></small>
@@ -112,37 +163,32 @@ $recipient_count = count($recipients);
 			</ul>
 		</div>
 	<?php endif; ?>
-	<form method="post" action="<?php echo site_url('admin/sms'); ?>" class="admin-sms-form" data-recipient-count="<?php echo (int) $recipient_count; ?>">
+	<form method="post" action="<?php echo site_url('admin/sms'); ?>" class="admin-sms-form">
 		<?php echo csrf_field(); ?>
 		<input type="hidden" name="sms_admin_token" value="<?php echo html_escape($sms_admin_token); ?>">
 		<input type="hidden" name="action" value="broadcast">
 		<label class="admin-sms-form__label" for="smsMessage"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>Message to broadcast</label>
 		<div class="admin-sms-template-actions">
-			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="🚨 MDRRMO DULAG ALERT
-Bridge: Daguitan Bridge
-Status: YELLOW
-Action: Avoid the riverbank and follow MDRRMO instructions.
-Time: [TIME]
-Info: Stay informed and monitor official updates."><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Emergency alert</span></button>
-			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="⚠️ FLOOD WATCH
-Bridge: Daguitan Bridge
-Status: MONITOR
-Action: Be alert and avoid unnecessary travel near the river.
-Time: [TIME]
-Source: MDRRMO Dulag"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M12 4v2"/></svg><span>Monitoring update</span></button>
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 1 - GREEN WARNING
+Prepare and monitor conditions. Barangay loudspeaker announcements should be made.
+Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M12 4v2"/></svg><span>Level 1 · Green</span></button>
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 2 - YELLOW WARNING
+Pre-emptive evacuation is required for flood-prone households. Barangay loudspeaker announcements should be made.
+Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 2 · Yellow</span></button>
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 3 - RED WARNING
+Forced evacuation is directed by authorized local authorities. Two-minute warning siren requires MDRRMO approval before automatic activation.
+Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 3 · Red</span></button>
 		</div>
 		<p class="admin-sms-form__hint" id="smsFormHint">Broadcasts go to all <?php echo $recipient_count; ?> listed mobile numbers, regardless of the directory search below.</p>
-		<textarea id="smsMessage" name="message" rows="6" maxlength="320" required aria-describedby="smsCharacterCount smsSegmentEstimate smsFormHint" placeholder="Example: 🚨 MDRRMO DULAG ALERT
-Bridge: Daguitan Bridge
-Status: YELLOW
-Action: Avoid the riverbank and follow MDRRMO instructions.
-Time: 2:11 PM"></textarea>
+		<textarea id="smsMessage" name="message" rows="6" maxlength="320" required aria-describedby="smsCharacterCount smsSegmentEstimate smsFormHint" placeholder="		Example: MDRRMO DULAG: ALERT LEVEL 2 - YELLOW WARNING
+		Pre-emptive evacuation is required for flood-prone households.
+		Daguitan Bridge | 2:11 PM"></textarea>
 		<div class="admin-sms-form__metrics" role="status" aria-live="polite">
 			<span id="smsCharacterCount">0 / 320 characters</span>
 			<span id="smsSegmentEstimate">Estimated: 0 SMS segments</span>
 		</div>
 		<div class="admin-sms-form__foot">
-			<span>Maximum 320 characters. Confirm the message and audience before sending.</span>
+			<span>Maximum 320 characters. Press Send to submit this message to all listed mobile numbers.</span>
 			<button class="btn btn--primary" type="submit"<?php echo empty($recipients) ? ' disabled' : ''; ?>>Send to all <?php echo $recipient_count; ?> residents</button>
 		</div>
 	</form>
@@ -266,12 +312,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 	textarea.addEventListener('input', updateMessageMetrics);
-	form.addEventListener('submit', function (event) {
-		const count = Number(form.dataset.recipientCount) || 0;
-		if (!window.confirm('Send this message to all ' + count + ' residents with a mobile number on file?')) {
-			event.preventDefault();
-			return;
-		}
+	form.addEventListener('submit', function () {
 		const submitButton = form.querySelector('button[type="submit"]');
 		if (submitButton) {
 			submitButton.disabled = true;
@@ -288,11 +329,6 @@ document.addEventListener('DOMContentLoaded', function () {
 				return;
 			}
 			sendForm.querySelector('[name="message"]').value = message;
-			const phone = sendForm.dataset.phone || 'this resident';
-			if (!window.confirm('Send this SMS to ' + phone + '?')) {
-				event.preventDefault();
-				return;
-			}
 			const submitButton = sendForm.querySelector('button[type="submit"]');
 			if (submitButton) {
 				submitButton.disabled = true;

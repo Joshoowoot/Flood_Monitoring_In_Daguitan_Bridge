@@ -9,6 +9,7 @@ class Monitor_model extends CI_Model {
 		parent::__construct();
 		date_default_timezone_set('Asia/Manila');
 		$this->config->load('monitor', TRUE);
+		$this->load->helper('flood_warning');
 		$this->load->model('Sync_model');
 		$this->migrate_json_if_needed();
 		$this->ensure_announcement_barangay_column();
@@ -27,20 +28,38 @@ class Monitor_model extends CI_Model {
 		$current = $this->latest_reading();
 		$history = $this->recent_history(40);
 
-		$level = isset($current['water_level_m']) ? (float) $current['water_level_m'] : 0.0;
+		$level_cm = $this->reading_level_cm($current);
+		$level_m = $level_cm !== NULL ? $level_cm / 100 : NULL;
 		$received = isset($current['received_at']) ? (int) $current['received_at'] : 0;
 		$offline_after = (int) $this->cfg('monitor_offline_after', 90);
-		$has_reading = $received > 0;
-		$age = $has_reading ? (time() - $received) : PHP_INT_MAX;
-		$online = $has_reading && $age <= $offline_after;
+		$has_packet = $received > 0;
+		$valid_measurement = $level_cm !== NULL && is_finite((float) $level_cm) && (float) $level_cm >= 0;
+		$has_reading = $has_packet && $valid_measurement;
+		$age = $has_packet ? (time() - $received) : PHP_INT_MAX;
+		$online = $has_packet && $age <= $offline_after;
 
 		$trend = $this->compute_trend($history);
-		$warning = $this->classify_warning($level);
+		$thresholds = $this->warning_thresholds_cm();
+		$display_thresholds = array(
+			'green' => $thresholds['green'],
+			'yellow' => $thresholds['yellow'],
+			'red' => $thresholds['red'],
+		);
+		$warning = $has_reading ? $this->classify_warning($level_cm, $thresholds) : array(
+			'level' => 'unavailable',
+			'label' => 'Alert level unavailable',
+			'number' => NULL,
+		);
 
-		if ( ! $has_reading)
+		if ( ! $has_packet)
 		{
 			$sensor_status = 'waiting';
 			$sensor_label = 'Waiting';
+		}
+		elseif ( ! $valid_measurement)
+		{
+			$sensor_status = 'invalid';
+			$sensor_label = 'Invalid measurement';
 		}
 		elseif ($online)
 		{
@@ -53,28 +72,25 @@ class Monitor_model extends CI_Model {
 			$sensor_label = 'Offline';
 		}
 
-		$iso = $has_reading
+		$iso = $has_packet
 			? date('c', $received)
 			: '';
-		$display_time = $has_reading
+		$display_time = $has_packet
 			? date('M j, Y · g:i A', $received)
 			: 'No reading received';
 
-		$max_level = max(0.3, (float) $this->cfg('monitor_threshold_red_m', 0.2) * 1.2, $level * 1.1);
-		$gauge = (int) min(100, max(4, round(($level / $max_level) * 100)));
-		$yellow = (float) $this->cfg('monitor_threshold_yellow_m', 0.1);
-		$red = (float) $this->cfg('monitor_threshold_red_m', 0.2);
 		$sensor_height_cm = (int) $this->cfg('monitor_sensor_height_cm', 400);
-		$ett = $online
-			? $this->estimate_time_to_threshold($level, $trend['rate_cm_min'], $warning['level'], $yellow, $red)
-			: array('minutes' => NULL, 'label' => $has_reading ? 'Station offline' : 'Waiting for telemetry');
+		$ett = $online && $has_reading
+			? $this->estimate_time_to_threshold($level_cm, $trend['rate_cm_min'], $warning['level'], $thresholds['green'], $thresholds['yellow'], $thresholds['red'])
+			: array('minutes' => NULL, 'label' => ! $valid_measurement && $has_packet ? 'Invalid sensor measurement' : ($has_reading ? 'Station offline' : 'Waiting for telemetry'));
 
 		$monitor = array(
 			'station'          => $this->cfg('monitor_station', 'Daguitan Bridge Monitoring Station'),
-			'location'         => $this->cfg('monitor_location', 'Daguitan Bridge, Dulag, Leyte'),
+			'location'         => $this->cfg('monitor_location', 'Riverbank beside Daguitan Bridge, Dulag, Leyte'),
 			'latitude'         => (float) $this->cfg('monitor_latitude', 10.9367438),
 			'longitude'        => (float) $this->cfg('monitor_longitude', 125.0222287),
-			'water_level_m'    => round($level, 2),
+			'water_level_cm'   => $level_cm !== NULL ? round($level_cm, 2) : NULL,
+			'water_level_m'    => $level_m !== NULL ? round($level_m, 4) : NULL,
 			'trend'            => $trend['trend'],
 			'trend_label'      => $trend['trend_label'],
 			'rate_cm_min'      => $trend['rate_cm_min'],
@@ -84,14 +100,17 @@ class Monitor_model extends CI_Model {
 			'ett_label'        => $ett['label'],
 			'warning_level'    => $warning['level'],
 			'warning_label'    => $warning['label'],
-			'threshold_yellow_m' => $yellow,
-			'threshold_red_m'    => $red,
+			'alert_level_number' => $warning['number'],
+			'thresholds_cm'    => $display_thresholds,
+			'threshold_green_cm' => $thresholds['green'],
+			'threshold_yellow_cm' => $thresholds['yellow'],
+			'threshold_red_cm' => $thresholds['red'],
 			'sensor_height_cm'   => $sensor_height_cm,
 			'last_updated'     => $display_time,
 			'last_updated_iso' => $iso,
-			'gauge_pct'        => $gauge,
+			'gauge_pct'        => $has_reading ? (int) min(100, max(4, round(($level_cm / max(50, $thresholds['red'] * 1.2)) * 100))) : 0,
 			'source'           => $has_reading ? 'arduino' : 'none',
-			'age_seconds'      => $has_reading ? $age : null,
+			'age_seconds'      => $has_packet ? $age : null,
 		);
 
 		$announcement = $this->announcement_from($monitor, $online, $has_reading);
@@ -115,13 +134,17 @@ class Monitor_model extends CI_Model {
 		$age = $received > 0 ? time() - $received : PHP_INT_MAX;
 		$online = $received > 0 && $age <= (int) $this->cfg('monitor_offline_after', 90);
 
-		if ($online)
+		if ($online && $this->reading_level_cm($current) !== NULL)
 		{
 			return array('status' => 'online', 'label' => 'Monitoring station online', 'detail' => 'Latest sensor data is available.');
 		}
 
 		if ($received > 0)
 		{
+			if ($this->reading_level_cm($current) === NULL)
+			{
+				return array('status' => 'invalid', 'label' => 'Invalid sensor measurement', 'detail' => 'No flood alert classification is available for the latest packet.');
+			}
 			return array('status' => 'offline', 'label' => 'Monitoring station offline', 'detail' => 'Sign-in is available while the station reconnects.');
 		}
 
@@ -812,27 +835,55 @@ class Monitor_model extends CI_Model {
 			return array('ok' => FALSE, 'error' => 'unauthorized', 'code' => 401);
 		}
 
-		$sensor_height_cm = isset($input['sensor_height_cm'])
-			? (float) $input['sensor_height_cm']
-			: (float) $this->cfg('monitor_sensor_height_cm', 400);
-
-		$level = NULL;
-		if (isset($input['water_level_m']) && $input['water_level_m'] !== '')
+		$sensor_height_cm = isset($input['sensor_height_cm']) && $input['sensor_height_cm'] !== ''
+			? $input['sensor_height_cm']
+			: $this->cfg('monitor_sensor_height_cm', 400);
+		if ( ! is_numeric($sensor_height_cm) || ! is_finite((float) $sensor_height_cm) || (float) $sensor_height_cm <= 0 || (float) $sensor_height_cm > 2000)
 		{
-			$level = (float) $input['water_level_m'];
+			return array('ok' => FALSE, 'error' => 'invalid_sensor_height', 'code' => 400);
 		}
-		elseif (isset($input['distance_cm']) && $input['distance_cm'] !== '')
+		$sensor_height_cm = (float) $sensor_height_cm;
+
+		$distance_cm = NULL;
+		if (isset($input['distance_cm']) && $input['distance_cm'] !== '')
 		{
-			$distance = (float) $input['distance_cm'];
-			$level = ($sensor_height_cm - $distance) / 100.0;
+			if ( ! is_numeric($input['distance_cm']) || ! is_finite((float) $input['distance_cm']) || (float) $input['distance_cm'] < 0 || (float) $input['distance_cm'] > 2000)
+			{
+				return array('ok' => FALSE, 'error' => 'invalid_distance', 'code' => 400);
+			}
+			$distance_cm = (float) $input['distance_cm'];
 		}
 
-		if ($level === NULL)
+		$level_cm = NULL;
+		if ($distance_cm !== NULL)
+		{
+			$level_cm = $sensor_height_cm - $distance_cm;
+		}
+		elseif (isset($input['water_level_cm']) && $input['water_level_cm'] !== '')
+		{
+			if ( ! is_numeric($input['water_level_cm']) || ! is_finite((float) $input['water_level_cm']))
+			{
+				return array('ok' => FALSE, 'error' => 'invalid_water_level', 'code' => 400);
+			}
+			$level_cm = (float) $input['water_level_cm'];
+		}
+		elseif (isset($input['water_level_m']) && $input['water_level_m'] !== '')
+		{
+			if ( ! is_numeric($input['water_level_m']) || ! is_finite((float) $input['water_level_m']))
+			{
+				return array('ok' => FALSE, 'error' => 'invalid_water_level', 'code' => 400);
+			}
+			$level_cm = (float) $input['water_level_m'] * 100;
+		}
+		else
 		{
 			return array('ok' => FALSE, 'error' => 'missing_reading', 'code' => 400);
 		}
 
-		$level = max(0, min(20, $level));
+		if ( ! is_finite($level_cm) || $level_cm < 0 || $level_cm > 2000)
+		{
+			return array('ok' => FALSE, 'error' => 'invalid_water_level', 'code' => 400);
+		}
 		$now = time();
 		$received_at = $now;
 		if (isset($input['reading_age_seconds']) && $input['reading_age_seconds'] !== '')
@@ -859,17 +910,22 @@ class Monitor_model extends CI_Model {
 
 		$previous_reading = $this->latest_reading();
 		$previous_warning_level = $previous_reading
-			? $this->classify_warning((float) $previous_reading['water_level_m'])['level']
+			? $this->classify_warning($this->reading_level_cm($previous_reading))['level']
 			: 'unknown';
 
-		$ok = $this->db->insert('water_readings', array(
+		$reading_data = array(
 			'record_uid'       => $uid,
-			'water_level_m'    => round($level, 3),
-			'distance_cm'      => isset($input['distance_cm']) ? (float) $input['distance_cm'] : NULL,
+			'water_level_m'    => round($level_cm / 100, 3),
+			'distance_cm'      => $distance_cm,
 			'sensor_height_cm' => $sensor_height_cm,
 			'received_at'      => $received_at,
 			'sync_status'      => 'pending',
-		));
+		);
+		if ($this->db->field_exists('water_level_cm', 'water_readings'))
+		{
+			$reading_data['water_level_cm'] = round($level_cm, 2);
+		}
+		$ok = $this->db->insert('water_readings', $reading_data);
 
 		if ( ! $ok)
 		{
@@ -938,6 +994,7 @@ class Monitor_model extends CI_Model {
 			$history[] = array(
 				'ts'            => (int) $row['received_at'],
 				'water_level_m' => (float) $row['water_level_m'],
+				'water_level_cm' => $this->reading_level_cm($row),
 				'sync_status'   => isset($row['sync_status']) ? $row['sync_status'] : 'pending',
 			);
 		}
@@ -968,35 +1025,24 @@ class Monitor_model extends CI_Model {
 		return array_reverse($newest_first);
 	}
 
-	protected function classify_warning($level)
+	protected function classify_warning($level_cm, $thresholds = NULL)
 	{
-		$red = (float) $this->cfg('monitor_threshold_red_m', 0.2);
-		$yellow = (float) $this->cfg('monitor_threshold_yellow_m', 0.1);
-
-		if ($level >= $red)
-		{
-			return array('level' => 'red', 'label' => 'Critical');
-		}
-		if ($level >= $yellow)
-		{
-			return array('level' => 'yellow', 'label' => 'Monitor');
-		}
-		return array('level' => 'green', 'label' => 'Safe');
+		return flood_warning_classify_cm($level_cm, $thresholds === NULL ? $this->warning_thresholds_cm() : $thresholds);
 	}
 
-	public function estimate_time_to_threshold($level, $rate_cm_min, $warning_level, $yellow, $red)
+	public function estimate_time_to_threshold($level_cm, $rate_cm_min, $warning_level, $green, $yellow, $red)
 	{
 		$rate_cm_min = (float) $rate_cm_min;
 		if ( ! is_finite($rate_cm_min) || $rate_cm_min <= 0.01)
 		{
 			return array('minutes' => NULL, 'label' => 'No rising trend');
 		}
-		$target = ($warning_level === 'green') ? $yellow : (($warning_level === 'yellow') ? $red : NULL);
+		$target = ($warning_level === 'below_alert_1') ? $green : (($warning_level === 'green') ? $yellow : (($warning_level === 'yellow') ? $red : NULL));
 		if ($target === NULL)
 		{
-			return array('minutes' => NULL, 'label' => 'At or above critical band');
+			return array('minutes' => NULL, 'label' => 'At or above Alert Level 3');
 		}
-		$gap_cm = ($target - $level) * 100;
+		$gap_cm = $target - $level_cm;
 		if ($gap_cm <= 0)
 		{
 			return array('minutes' => 0, 'label' => 'Threshold reached');
@@ -1013,8 +1059,68 @@ class Monitor_model extends CI_Model {
 		return array('minutes' => $minutes, 'label' => round($minutes) . ' min');
 	}
 
+	public function warning_thresholds_cm()
+	{
+		$values = array(
+			'monitor_threshold_white_cm' => $this->cfg('monitor_threshold_white_cm', 13.44),
+			'monitor_threshold_green_cm' => $this->cfg('monitor_threshold_green_cm', 24.12),
+			'monitor_threshold_yellow_cm' => $this->cfg('monitor_threshold_yellow_cm', 35.26),
+			'monitor_threshold_red_cm' => $this->cfg('monitor_threshold_red_cm', 42.50),
+		);
+		$settings_file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'admin_settings.json';
+		if (is_file($settings_file))
+		{
+			$contents = @file_get_contents($settings_file);
+			$stored = ($contents !== FALSE) ? json_decode($contents, TRUE) : NULL;
+			if (is_array($stored))
+			{
+				foreach (array('green', 'yellow', 'red') as $level)
+				{
+					$key = 'monitor_threshold_' . $level . '_cm';
+					if (isset($stored[$key]) && is_numeric($stored[$key]) && is_finite((float) $stored[$key]))
+					{
+						$values[$key] = (float) $stored[$key];
+					}
+				}
+			}
+			else
+			{
+				log_message('error', 'Admin monitoring thresholds are unreadable; configured defaults are being used.');
+			}
+		}
+
+		return flood_warning_thresholds_cm(array(
+			'monitor_threshold_white_cm' => $values['monitor_threshold_white_cm'],
+			'monitor_threshold_green_cm' => $values['monitor_threshold_green_cm'],
+			'monitor_threshold_yellow_cm' => $values['monitor_threshold_yellow_cm'],
+			'monitor_threshold_red_cm' => $values['monitor_threshold_red_cm'],
+		));
+	}
+
+	protected function reading_level_cm($row)
+	{
+		if (isset($row['water_level_cm']) && $row['water_level_cm'] !== NULL && $row['water_level_cm'] !== '')
+		{
+			return is_numeric($row['water_level_cm']) && is_finite((float) $row['water_level_cm'])
+				&& (float) $row['water_level_cm'] >= 0
+				? (float) $row['water_level_cm']
+				: NULL;
+		}
+		if (isset($row['water_level_m']) && is_numeric($row['water_level_m']) && is_finite((float) $row['water_level_m']) && (float) $row['water_level_m'] >= 0)
+		{
+			return (float) $row['water_level_m'] * 100;
+		}
+		return NULL;
+	}
+
 	protected function compute_trend($history)
 	{
+		$history = array_values(array_filter($history, function ($row) {
+			return isset($row['water_level_cm'])
+				&& is_numeric($row['water_level_cm'])
+				&& is_finite((float) $row['water_level_cm'])
+				&& (float) $row['water_level_cm'] >= 0;
+		}));
 		$rate = 0.0;
 		if (count($history) >= 2)
 		{
@@ -1029,7 +1135,7 @@ class Monitor_model extends CI_Model {
 				}
 			}
 			$minutes = max(0.2, ($latest['ts'] - $prev['ts']) / 60);
-			$rate = (($latest['water_level_m'] - $prev['water_level_m']) * 100) / $minutes;
+			$rate = ($latest['water_level_cm'] - $prev['water_level_cm']) / $minutes;
 		}
 
 		$rate = round($rate, 4);
@@ -1061,9 +1167,9 @@ class Monitor_model extends CI_Model {
 		{
 			return array(
 				'active' => TRUE,
-				'level'  => 'yellow',
+				'level'  => 'info',
 				'title'  => 'Sensor Offline',
-				'body'   => 'No recent reading from the Daguitan Bridge station. Last known water level is shown until the Arduino reconnects.',
+				'body'   => 'No recent reading is available from the riverbank station. Any displayed measurement and alert level are historical and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.',
 				'issuer' => 'MDRRMO Dulag',
 			);
 		}
@@ -1073,8 +1179,8 @@ class Monitor_model extends CI_Model {
 			return array(
 				'active' => TRUE,
 				'level'  => 'red',
-				'title'  => 'Critical Flood Warning',
-				'body'   => 'Water at Daguitan Bridge has reached the critical threshold. Follow MDRRMO instructions and stay away from the river.',
+				'title'  => 'Alert Level 3 · Red Warning',
+				'body'   => 'Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation. Follow official instructions and stay away from floodwater.',
 				'issuer' => 'MDRRMO Dulag',
 			);
 		}
@@ -1084,8 +1190,19 @@ class Monitor_model extends CI_Model {
 			return array(
 				'active' => TRUE,
 				'level'  => 'yellow',
-				'title'  => 'Flood Advisory',
-				'body'   => 'Water is approaching caution levels at Daguitan Bridge. Stay alert and monitor updates.',
+				'title'  => 'Alert Level 2 · Yellow Warning',
+				'body'   => 'Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers. Follow authorized local guidance.',
+				'issuer' => 'MDRRMO Dulag',
+			);
+		}
+
+		if ($monitor['warning_level'] === 'green')
+		{
+			return array(
+				'active' => TRUE,
+				'level'  => 'green',
+				'title'  => 'Alert Level 1 · Green Warning',
+				'body'   => 'Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers. Follow official MDRRMO guidance.',
 				'issuer' => 'MDRRMO Dulag',
 			);
 		}
@@ -1144,18 +1261,18 @@ class Monitor_model extends CI_Model {
 
 	protected function migrate_json_if_needed()
 	{
+		$file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'monitor.json';
+		if ( ! is_file($file))
+		{
+			return;
+		}
+
 		if ( ! $this->db->table_exists('water_readings'))
 		{
 			return;
 		}
 
-		if ((int) $this->db->count_all('water_readings') > 0)
-		{
-			return;
-		}
-
-		$file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'monitor.json';
-		if ( ! is_file($file))
+		if ($this->db->select('id')->limit(1)->get('water_readings')->num_rows() > 0)
 		{
 			return;
 		}
