@@ -4,7 +4,7 @@ $w = $weather;
 $a = $announcement;
 $trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$warning_levels = array('below_alert_1' => 'Below Alert Level 1', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_levels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
 $warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
 $warning_level_label = isset($warning_levels[$warning_key]) ? $warning_levels[$warning_key] : 'Alert level unavailable';
 $warning_level_column = isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : '';
@@ -14,10 +14,10 @@ $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'onl
 $station_is_waiting = isset($m['sensor_status']) && $m['sensor_status'] === 'waiting';
 $connection_label = $reading_is_current ? 'LIVE' : ($station_is_waiting ? 'WAITING' : 'OFFLINE');
 $has_reading = isset($m['source']) && $m['source'] !== 'none';
-$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'below_alert_1')
+$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'normal')
 	? 'Normal'
 	: ($has_reading
-		? number_format((float) $m['water_level_cm'], 2) . ' cm' . ($reading_is_current ? '' : ' · last recorded')
+		? number_format((float) $m['water_level_cm'] / 100, 2) . ' m' . ($reading_is_current ? '' : ' · last recorded')
 		: '');
 $client_monitor = $m;
 unset($client_monitor['water_level_m'], $client_monitor['threshold_yellow_m'], $client_monitor['threshold_red_m'], $client_monitor['sensor_height_cm'], $client_monitor['gauge_pct']);
@@ -45,7 +45,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261203-color-alert-levels-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261204-water-level-m-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1-type1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261201-footer-mobile-v1">
@@ -284,6 +284,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'green' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 1</strong>
 								<span class="warn-board__phase">Preparedness and monitoring</span>
+								<span class="warn-board__threshold" id="warningThresholdGreen">≥ <?php echo number_format((float) $m['threshold_green_cm'] / 100, 2); ?> m</span>
 							</span>
 							<span class="warn-board__status-group">
 								<span class="warn-board__status">Floodwater has reached the green marker. Listen for barangay loudspeaker updates and prepare to follow evacuation guidance.</span>
@@ -298,6 +299,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'yellow' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 2</strong>
 								<span class="warn-board__phase">Pre-emptive evacuation</span>
+								<span class="warn-board__threshold" id="warningThresholdYellow">≥ <?php echo number_format((float) $m['threshold_yellow_cm'] / 100, 2); ?> m</span>
 							</span>
 							<span class="warn-board__status-group">
 								<span class="warn-board__status">Floodwater has reached the yellow marker. Follow barangay loudspeaker updates and prepare for pre-emptive evacuation from flood-prone areas.</span>
@@ -312,6 +314,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'red' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 3</strong>
 								<span class="warn-board__phase">Forced evacuation</span>
+								<span class="warn-board__threshold" id="warningThresholdRed">≥ <?php echo number_format((float) $m['threshold_red_cm'] / 100, 2); ?> m</span>
 							</span>
 							<span class="warn-board__status-group">
 								<span class="warn-board__status">Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.</span>
@@ -534,7 +537,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-m-v2"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>

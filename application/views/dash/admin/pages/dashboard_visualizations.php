@@ -4,7 +4,7 @@ $summary = isset($summary) && is_array($summary) ? $summary : array();
 $analytics_data = isset($analytics_data) && is_array($analytics_data) ? $analytics_data : array();
 $reading_count = isset($summary['readings']) ? (int) $summary['readings'] : 0;
 $has_water_summary = ! empty($summary['available']) && $reading_count > 0;
-$thresholds = isset($analytics_data['thresholds']) ? $analytics_data['thresholds'] : array('green' => 24.12, 'yellow' => 35.26, 'red' => 42.50);
+$thresholds = isset($analytics_data['thresholds']) ? $analytics_data['thresholds'] : array('green' => 13.44, 'yellow' => 24.12, 'red' => 35.26);
 $current = isset($analytics_data['current']) ? $analytics_data['current'] : array();
 $sensor_status = isset($current['sensor_status']) ? (string) $current['sensor_status'] : 'unavailable';
 $sensor_status_class = in_array($sensor_status, array('online', 'offline', 'waiting'), TRUE) ? $sensor_status : 'unavailable';

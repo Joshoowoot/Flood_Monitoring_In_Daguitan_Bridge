@@ -6,7 +6,7 @@ $resident_announcements = (isset($announcements) && is_array($announcements)) ? 
 $resident_barangay = isset($resident_barangay) ? trim((string) $resident_barangay) : '';
 $trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$warning_level_labels = array('below_alert_1' => 'Below Alert Level 1', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_level_labels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
 $warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
 $warning_level_label = isset($warning_level_labels[$warning_key]) ? $warning_level_labels[$warning_key] : 'Alert level unavailable';
 $ett_label = isset($m['ett_label']) ? $m['ett_label'] : '—';
@@ -14,7 +14,7 @@ $rate_prefix = ($m['rate_cm_min'] > 0) ? '+' : '';
 $has_reading = isset($m['source']) && $m['source'] !== 'none';
 $logout_url = isset($logout_url) ? $logout_url : site_url('auth/logout');
 $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
-$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'below_alert_1')
+$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'normal')
 	? 'Normal'
 	: ($has_reading
 		? number_format((float) $m['water_level_cm'], 2) . ' cm' . ($reading_is_current ? '' : ' · last recorded')

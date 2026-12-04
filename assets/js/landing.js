@@ -405,7 +405,7 @@
     green: "ALERT LEVEL 1 — GREEN",
     yellow: "ALERT LEVEL 2 — YELLOW",
     red: "ALERT LEVEL 3 — RED",
-    below_alert_1: "Below Alert Level 1",
+    normal: "Normal",
   };
   const alertLevelNumbers = { green: "1", yellow: "2", red: "3" };
   const warningDetails = document.getElementById("warningDetails");
@@ -468,6 +468,16 @@
     setText("warningDetailsCommunityIntro", protocol.intro);
     fillList("warningDetailsEffects", protocol.effects);
     fillList("warningDetailsActions", protocol.actions);
+  };
+  const updateWarningThresholds = (monitor) => {
+    [
+      ["warningThresholdGreen", monitor?.threshold_green_cm],
+      ["warningThresholdYellow", monitor?.threshold_yellow_cm],
+      ["warningThresholdRed", monitor?.threshold_red_cm],
+    ].forEach(([id, thresholdCm]) => {
+      if (!Number.isFinite(Number(thresholdCm))) return;
+      setText(id, `≥ ${(Number(thresholdCm) / 100).toFixed(2)} m`);
+    });
   };
   const updateWarningDetails = () => {
     if (warningDetailsTrigger) {
@@ -555,7 +565,7 @@
         : hasReading
           ? "Station offline; displayed alert level is historical"
           : "Live sensor data is unavailable";
-      if (current && !alertLevelNumbers[monitor?.warning_level]) badge.title = "Below Alert Level 1; no official warning level is active";
+      if (current && !alertLevelNumbers[monitor?.warning_level]) badge.title = "Normal; no official warning level is active";
     }
     const statusPanel = document.querySelector(".status-panel");
     statusPanel?.classList.toggle("is-offline", !current);
@@ -564,9 +574,9 @@
     }
     setText("heroStatusLabel", label);
     const waterLevelText = hasReading
-      ? (current && monitor.warning_level === "below_alert_1"
+      ? (current && monitor.warning_level === "normal"
         ? "Normal"
-        : `${Number(monitor.water_level_cm).toFixed(2)} cm${current ? "" : " · last recorded"}`)
+        : `${(Number(monitor.water_level_cm) / 100).toFixed(2)} m${current ? "" : " · last recorded"}`)
       : "";
     setText("heroWaterLevel", hasReading
       ? waterLevelText
@@ -657,6 +667,7 @@
 
   const renderMonitor = (payload) => {
     const m = payload.monitor;
+    updateWarningThresholds(m);
     const a = payload.announcement;
     if (!m) return;
 
@@ -735,7 +746,7 @@
 
     const actionRoot = document.getElementById("portalActions");
     const actionMap = data.actions || {};
-    const actionItems = actionMap[m.warning_level] || (m.warning_level === "below_alert_1" ? ["Continue monitoring official updates and keep your household prepared."] : []);
+    const actionItems = actionMap[m.warning_level] || (m.warning_level === "normal" ? ["Continue monitoring official updates and keep your household prepared."] : []);
     const titles = data.guidanceTitles || ["Do this first", "Then", "Keep in mind"];
     if (actionRoot && Array.isArray(actionItems)) {
       const signature = `${m.warning_level}|${actionItems.join("|")}`;

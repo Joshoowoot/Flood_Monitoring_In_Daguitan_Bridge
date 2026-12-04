@@ -7,7 +7,7 @@ $warning_level = isset($monitor['warning_level']) && in_array($monitor['warning_
 	: '';
 $selected_level = $warning_level !== '' ? $warning_level : 'green';
 $warning_labels = array('green' => 'Alert Level 1 · Green Warning', 'yellow' => 'Alert Level 2 · Yellow Warning', 'red' => 'Alert Level 3 · Red Warning');
-$warning_label = $warning_level !== '' ? $warning_labels[$warning_level] : 'Below Alert Level 1';
+$warning_label = $warning_level !== '' ? $warning_labels[$warning_level] : 'Normal';
 $sensor_label = isset($monitor['sensor_label']) ? $monitor['sensor_label'] : 'Status unavailable';
 $last_updated = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'Not available';
 $status_url = isset($status_url) ? $status_url : site_url('api/status');

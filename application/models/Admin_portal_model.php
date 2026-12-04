@@ -64,10 +64,10 @@ class Admin_portal_model extends CI_Model {
 			$numeric_values[$field] = (float) $value;
 		}
 
-		if ($numeric_values['monitor_threshold_green_cm'] <= 13.44
+		if ($numeric_values['monitor_threshold_green_cm'] < 13.44
 			|| $numeric_values['monitor_threshold_yellow_cm'] <= $numeric_values['monitor_threshold_green_cm'])
 		{
-			return array('ok' => FALSE, 'error' => 'Alert thresholds must be above the internal baseline and increase from Level 1 to Level 2.');
+			return array('ok' => FALSE, 'error' => 'Alert Level 1 cannot be below the white limit, and alert thresholds must increase from Level 1 to Level 2.');
 		}
 		if ($numeric_values['monitor_threshold_red_cm'] <= $numeric_values['monitor_threshold_yellow_cm'])
 		{

@@ -3,7 +3,7 @@ $m = $monitor;
 $a = $announcement;
 $admin_water_level_display = $m['water_level_cm'] === NULL
 	? '—'
-	: (($m['sensor_status'] === 'online' && $m['warning_level'] === 'below_alert_1')
+	: (($m['sensor_status'] === 'online' && $m['warning_level'] === 'normal')
 		? 'Normal'
 		: number_format((float) $m['water_level_cm'], 2) . ' cm');
 ?>

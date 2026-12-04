@@ -855,11 +855,10 @@ class Monitor_model extends CI_Model {
 		}
 
 		$level_cm = NULL;
-		if ($distance_cm !== NULL)
-		{
-			$level_cm = $sensor_height_cm - $distance_cm;
-		}
-		elseif (isset($input['water_level_cm']) && $input['water_level_cm'] !== '')
+		// Prefer an explicit water level when the device supplies one. The ESP32
+		// sends its validated/calibrated level alongside raw distance; deriving
+		// it again here can disagree with that validated value.
+		if (isset($input['water_level_cm']) && $input['water_level_cm'] !== '')
 		{
 			if ( ! is_numeric($input['water_level_cm']) || ! is_finite((float) $input['water_level_cm']))
 			{
@@ -874,6 +873,10 @@ class Monitor_model extends CI_Model {
 				return array('ok' => FALSE, 'error' => 'invalid_water_level', 'code' => 400);
 			}
 			$level_cm = (float) $input['water_level_m'] * 100;
+		}
+		elseif ($distance_cm !== NULL)
+		{
+			$level_cm = $sensor_height_cm - $distance_cm;
 		}
 		else
 		{
@@ -1037,7 +1040,7 @@ class Monitor_model extends CI_Model {
 		{
 			return array('minutes' => NULL, 'label' => 'No rising trend');
 		}
-		$target = ($warning_level === 'below_alert_1') ? $green : (($warning_level === 'green') ? $yellow : (($warning_level === 'yellow') ? $red : NULL));
+		$target = ($warning_level === 'normal') ? $green : (($warning_level === 'green') ? $yellow : (($warning_level === 'yellow') ? $red : NULL));
 		if ($target === NULL)
 		{
 			return array('minutes' => NULL, 'label' => 'At or above Alert Level 3');
@@ -1063,9 +1066,9 @@ class Monitor_model extends CI_Model {
 	{
 		$values = array(
 			'monitor_threshold_white_cm' => $this->cfg('monitor_threshold_white_cm', 13.44),
-			'monitor_threshold_green_cm' => $this->cfg('monitor_threshold_green_cm', 24.12),
-			'monitor_threshold_yellow_cm' => $this->cfg('monitor_threshold_yellow_cm', 35.26),
-			'monitor_threshold_red_cm' => $this->cfg('monitor_threshold_red_cm', 42.50),
+			'monitor_threshold_green_cm' => $this->cfg('monitor_threshold_green_cm', 13.44),
+			'monitor_threshold_yellow_cm' => $this->cfg('monitor_threshold_yellow_cm', 24.12),
+			'monitor_threshold_red_cm' => $this->cfg('monitor_threshold_red_cm', 35.26),
 		);
 		$settings_file = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'admin_settings.json';
 		if (is_file($settings_file))

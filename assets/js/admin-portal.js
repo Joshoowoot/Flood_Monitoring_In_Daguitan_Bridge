@@ -52,9 +52,9 @@
     var h = rect.height;
     var isLivePage = Boolean(document.querySelector('.admin-live-page'));
     var pad = { t: 20, r: 18, b: 38, l: 55 };
-    var green = parseFloat(cfg.chart.green || cfg.thresholds.green || 24.12);
-    var yellow = parseFloat(cfg.chart.yellow || cfg.thresholds.yellow || 35.26);
-    var red = parseFloat(cfg.chart.red || cfg.thresholds.red || 42.5);
+    var green = parseFloat(cfg.chart.green || cfg.thresholds.green || 13.44);
+    var yellow = parseFloat(cfg.chart.yellow || cfg.thresholds.yellow || 24.12);
+    var red = parseFloat(cfg.chart.red || cfg.thresholds.red || 35.26);
     var maxValue = Math.max.apply(null, points.map(function (point) { return Number(point.water_level_cm); }));
     var maxY = Math.max(red * 1.18, maxValue * 1.15, 50);
     var innerW = w - pad.l - pad.r;
@@ -171,8 +171,8 @@
     var latest = points[points.length - 1];
     var lastX = xScale(Number(latest.ts));
     var lastY = yScale(latest.water_level_cm);
-    var latestColor = Number(latest.water_level_cm) >= red ? '#98283b'
-      : (Number(latest.water_level_cm) >= yellow ? '#a87616' : (Number(latest.water_level_cm) >= green ? '#287a50' : '#7b838c'));
+    var latestColor = Number(latest.water_level_cm) > red ? '#98283b'
+      : (Number(latest.water_level_cm) > yellow ? '#a87616' : (Number(latest.water_level_cm) > green ? '#287a50' : '#7b838c'));
     ctx.beginPath();
     ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(121, 23, 43, 0.16)';
@@ -253,9 +253,9 @@
     var w = rect.width;
     var h = rect.height;
     var pad = { t: 18, r: 20, b: 38, l: 52 };
-    var green = Number(cfg.historyChart.green) || 24.12;
-    var yellow = Number(cfg.historyChart.yellow) || 35.26;
-    var red = Number(cfg.historyChart.red) || 42.5;
+    var green = Number(cfg.historyChart.green) || 13.44;
+    var yellow = Number(cfg.historyChart.yellow) || 24.12;
+    var red = Number(cfg.historyChart.red) || 35.26;
     var start = Number(period.start);
     var end = Number(period.end);
     var values = [];
@@ -397,24 +397,24 @@
   function updateThreshold(m) {
     var level = Number(m.water_level_cm);
     var hasReading = m.water_level_cm != null && Number.isFinite(level);
-    var green = Number(m.threshold_green_cm || cfg.thresholds.green || 24.12);
-    var yellow = Number(m.threshold_yellow_cm || cfg.thresholds.yellow || 35.26);
-    var red = Number(m.threshold_red_cm || cfg.thresholds.red || 42.5);
+    var green = Number(m.threshold_green_cm || cfg.thresholds.green || 13.44);
+    var yellow = Number(m.threshold_yellow_cm || cfg.thresholds.yellow || 24.12);
+    var red = Number(m.threshold_red_cm || cfg.thresholds.red || 35.26);
     var context = !hasReading
       ? (m.sensor_status === 'waiting' ? 'Waiting for telemetry' : 'Water level unavailable')
-      : (level >= red ? 'Alert Level 3 threshold reached'
-        : (level >= yellow ? (red - level).toFixed(2) + ' cm to Alert Level 3'
-          : (level >= green ? (yellow - level).toFixed(2) + ' cm to Alert Level 2' : (green - level).toFixed(2) + ' cm to Alert Level 1')));
+      : (level > red ? 'Alert Level 3 threshold reached'
+        : (level > yellow ? (red - level).toFixed(2) + ' cm to Alert Level 3'
+          : (level > green ? (yellow - level).toFixed(2) + ' cm to Alert Level 2' : (green - level).toFixed(2) + ' cm to Alert Level 1')));
     var distance = '—';
     var distanceTarget = hasReading ? context : 'Waiting for telemetry';
     if (!hasReading) {
       distanceTarget = m.sensor_status === 'waiting' ? 'Waiting for telemetry' : 'Water level unavailable';
-    } else if (level >= red) {
+    } else if (level > red) {
       distanceTarget = 'Alert Level 3 threshold reached';
-    } else if (level >= yellow) {
+    } else if (level > yellow) {
       distance = Math.max(0, red - level).toFixed(2) + ' cm';
       distanceTarget = 'to Alert Level 3';
-    } else if (level >= green) {
+    } else if (level > green) {
       distance = Math.max(0, yellow - level).toFixed(2) + ' cm';
       distanceTarget = 'to Alert Level 2';
     } else {

@@ -155,7 +155,7 @@ function admin_nav_icon($key) {
 			'statusUrl'  => isset($status_url) ? $status_url : '',
 			'weatherUrl' => site_url('api/weather'),
 			'pollMs'     => 5000,
-			'thresholds' => isset($thresholds) ? $thresholds : array('green' => 24.12, 'yellow' => 35.26, 'red' => 42.50),
+			'thresholds' => isset($thresholds) ? $thresholds : array('green' => 13.44, 'yellow' => 24.12, 'red' => 35.26),
 		);
 		if (isset($chart))
 		{

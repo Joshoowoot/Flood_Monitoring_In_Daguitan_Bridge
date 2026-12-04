@@ -1,9 +1,10 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $m = $monitor;
 $i = $infra;
-$green = isset($thresholds['green']) ? (float) $thresholds['green'] : 24.12;
-$yellow = isset($thresholds['yellow']) ? (float) $thresholds['yellow'] : 35.26;
-$red = isset($thresholds['red']) ? (float) $thresholds['red'] : 42.50;
+$green = isset($thresholds['green']) ? (float) $thresholds['green'] : 13.44;
+$yellow = isset($thresholds['yellow']) ? (float) $thresholds['yellow'] : 24.12;
+$red = isset($thresholds['red']) ? (float) $thresholds['red'] : 35.26;
+$white = $green;
 $level = isset($m['water_level_cm']) && is_numeric($m['water_level_cm']) ? (float) $m['water_level_cm'] : NULL;
 $is_live = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
 $is_waiting = isset($m['sensor_status']) && $m['sensor_status'] === 'waiting';
@@ -14,9 +15,9 @@ $age_label = $age === NULL ? 'No telemetry received' : ($age < 60 ? $age . ' sec
 $freshness_label = $is_live ? 'Live · packet received ' . $age_label : ($is_waiting ? 'Waiting for first telemetry' : ($is_invalid ? 'Invalid measurement · packet received ' . $age_label : 'Offline · last packet ' . $age_label));
 $threshold_context = ! $has_reading
 	? ($is_waiting ? 'Waiting for telemetry' : 'Water level unavailable')
-	: (($level >= $red) ? 'Alert Level 3 threshold reached'
-	: (($level >= $yellow) ? number_format($red - $level, 2) . ' cm to Alert Level 3'
-	: (($level >= $green) ? number_format($yellow - $level, 2) . ' cm to Alert Level 2' : number_format($green - $level, 2) . ' cm to Alert Level 1')));
+	: (($level > $red) ? 'Alert Level 3 threshold reached'
+	: (($level > $yellow) ? number_format($red - $level, 2) . ' cm to Alert Level 3'
+	: (($level > $green) ? number_format($yellow - $level, 2) . ' cm to Alert Level 2' : number_format($green - $level, 2) . ' cm to Alert Level 1')));
 $threshold_max = max(0.01, $red * 1.25);
 $level_percent = $has_reading ? min(100, max(0, ($level / $threshold_max) * 100)) : 0;
 $green_percent = min(100, max(0, ($green / $threshold_max) * 100));
@@ -97,7 +98,7 @@ $empty_message = empty($chart['available'])
 		</article>
 		<article class="glass-card admin-live-metric">
 			<div class="admin-live-metric__top"><span>Distance to next alert level</span><span class="admin-live-metric__icon" aria-hidden="true">⌖</span></div>
-			<p class="admin-live-metric__value" id="admThresholdDistance"><?php echo ! $has_reading || $level >= $red ? '—' : number_format(($level >= $yellow ? $red : ($level >= $green ? $yellow : $green)) - $level, 2) . ' cm'; ?></p>
+			<p class="admin-live-metric__value" id="admThresholdDistance"><?php echo ! $has_reading || $level > $red ? '—' : number_format(($level > $yellow ? $red : ($level > $green ? $yellow : $green)) - $level, 2) . ' cm'; ?></p>
 			<p class="admin-live-metric__detail" id="admThresholdTarget"><?php echo html_escape($threshold_context); ?></p>
 			<span class="admin-live-sr-only" id="admThresholdContext"><?php echo html_escape($is_waiting ? 'Waiting for telemetry' : $threshold_context); ?></span>
 		</article>
@@ -120,7 +121,7 @@ $empty_message = empty($chart['available'])
 				<i class="admin-threshold-track__marker" style="left: <?php echo number_format($yellow_percent, 2, '.', ''); ?>%" aria-hidden="true"></i>
 				<i class="admin-threshold-track__marker admin-threshold-track__marker--red" style="left: <?php echo number_format($red_percent, 2, '.', ''); ?>%" aria-hidden="true"></i>
 			</div>
-			<div class="admin-live-threshold__scale"><span><i class="admin-live-band-dot admin-live-band-dot--green"></i>Alert Level 1 · Green <strong><?php echo number_format($green, 2); ?>–&lt;<?php echo number_format($yellow, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--yellow"></i>Alert Level 2 · Yellow <strong><?php echo number_format($yellow, 2); ?>–&lt;<?php echo number_format($red, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--red"></i>Alert Level 3 · Red <strong>&ge; <?php echo number_format($red, 2); ?> cm</strong></span></div>
+			<div class="admin-live-threshold__scale"><span><i class="admin-live-band-dot"></i>Normal · White <strong>0–<?php echo number_format($white, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--green"></i>Alert Level 1 · Green <strong>&gt;<?php echo number_format($green, 2); ?>–<?php echo number_format($yellow, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--yellow"></i>Alert Level 2 · Yellow <strong>&gt;<?php echo number_format($yellow, 2); ?>–<?php echo number_format($red, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--red"></i>Alert Level 3 · Red <strong>&gt; <?php echo number_format($red, 2); ?> cm</strong></span></div>
 		</div>
 	</section>
 

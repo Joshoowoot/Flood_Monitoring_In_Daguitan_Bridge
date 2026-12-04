@@ -17,7 +17,7 @@
     green: "Alert Level 1 · Green Warning",
     yellow: "Alert Level 2 · Yellow Warning",
     red: "Alert Level 3 · Red Warning",
-    below_alert_1: "Below Alert Level 1"
+    normal: "Normal"
   };
 
   const selectLevel = (level, moveFocus) => {

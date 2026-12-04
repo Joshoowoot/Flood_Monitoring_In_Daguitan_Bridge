@@ -21,27 +21,31 @@ $push_delivery_status = ! empty($push_delivery_configured)
 		</header>
 		<p class="admin-settings-card__intro">Official warning levels are based on validated water level in centimeters. Confirm these starting thresholds against the riverbank markings before operational use.</p>
 		<div class="admin-settings-threshold-ranges" aria-label="Current warning ranges">
+			<div class="admin-settings-threshold-range">
+				<strong>Normal · White</strong>
+				<span>0 to <?php echo html_escape($green_cm); ?> cm</span>
+			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--green">
 				<strong>Alert Level 1 · Green</strong>
-				<span><?php echo html_escape($green_cm); ?> to below <?php echo html_escape($yellow_cm); ?> cm</span>
+				<span>Above <?php echo html_escape($green_cm); ?> to <?php echo html_escape($yellow_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--yellow">
 				<strong>Alert Level 2 · Yellow</strong>
-				<span><?php echo html_escape($yellow_cm); ?> to below <?php echo html_escape($red_cm); ?> cm</span>
+				<span>Above <?php echo html_escape($yellow_cm); ?> to <?php echo html_escape($red_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--red">
 				<strong>Alert Level 3 · Red</strong>
-				<span><?php echo html_escape($red_cm); ?> cm and above</span>
+				<span>Above <?php echo html_escape($red_cm); ?> cm</span>
 			</div>
 		</div>
 		<div class="admin-settings-fields">
 			<label class="admin-settings-field" for="settingsGreenThreshold">
 				<span>Alert Level 1 · Green starting threshold</span>
 				<span class="admin-settings-input-wrap">
-					<input id="settingsGreenThreshold" type="number" step="0.01" min="0.01" name="monitor_threshold_green_cm" value="<?php echo html_escape($green_cm); ?>" aria-describedby="settingsGreenHelp" required>
+					<input id="settingsGreenThreshold" type="number" step="0.01" min="13.44" name="monitor_threshold_green_cm" value="<?php echo html_escape($green_cm); ?>" aria-describedby="settingsGreenHelp" required>
 					<span>cm</span>
 				</span>
-				<small id="settingsGreenHelp">Readings from this value enter official Alert Level 1.</small>
+				<small id="settingsGreenHelp">Readings above this value enter official Alert Level 1.</small>
 			</label>
 			<label class="admin-settings-field" for="settingsYellowThreshold">
 				<span>Alert Level 2 · Yellow starting threshold</span>
@@ -49,7 +53,7 @@ $push_delivery_status = ! empty($push_delivery_configured)
 					<input id="settingsYellowThreshold" type="number" step="0.01" min="0.01" name="monitor_threshold_yellow_cm" value="<?php echo html_escape($yellow_cm); ?>" aria-describedby="settingsYellowHelp" required>
 					<span>cm</span>
 				</span>
-				<small id="settingsYellowHelp">Readings from this value enter official Alert Level 2.</small>
+				<small id="settingsYellowHelp">Readings above this value enter official Alert Level 2.</small>
 			</label>
 			<label class="admin-settings-field" for="settingsRedThreshold">
 				<span>Alert Level 3 · Red starting threshold</span>
@@ -57,7 +61,7 @@ $push_delivery_status = ! empty($push_delivery_configured)
 					<input id="settingsRedThreshold" type="number" step="0.01" min="0.01" name="monitor_threshold_red_cm" value="<?php echo html_escape($red_cm); ?>" aria-describedby="settingsRedHelp" required>
 					<span>cm</span>
 				</span>
-				<small id="settingsRedHelp">Readings from this value enter official Alert Level 3.</small>
+				<small id="settingsRedHelp">Readings above this value enter official Alert Level 3.</small>
 			</label>
 		</div>
 	</section>

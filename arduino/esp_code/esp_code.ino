@@ -46,13 +46,13 @@ const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 // Prototype water-level boundaries (cm), based on the supplied
 // final converted values. These are waterLevelCm values, not sensor
 // distance measurements.
-//   Below 24.12 cm: Normal / White
-//   24.12 cm and above: Alert Level 1 / Green
-//   35.26 cm and above: Alert Level 2 / Yellow
-//   42.50 cm and above: Alert Level 3 / Red
-const float GREEN_ALERT1_THRESHOLD_CM = 24.12f;
-const float YELLOW_ALERT2_THRESHOLD_CM = 35.26f;
-const float RED_ALERT3_THRESHOLD_CM = 42.50f;
+//   0-13.44 cm: White
+//   Above 13.44 to 24.12 cm: Alert Level 1 / Green
+//   Above 24.12 to 35.26 cm: Alert Level 2 / Yellow
+//   Above 35.26 cm: Alert Level 3 / Red
+const float GREEN_ALERT1_THRESHOLD_CM = 13.44f;
+const float YELLOW_ALERT2_THRESHOLD_CM = 24.12f;
+const float RED_ALERT3_THRESHOLD_CM = 35.26f;
 
 // Siren relay input: GPIO26. Set false if your tested relay is active-HIGH.
 const int RELAY_PIN = 26;
@@ -64,7 +64,7 @@ const int RELAY_OFF_LEVEL = RELAY_ACTIVE_LOW ? HIGH : LOW;
 bool sirenCommandedOn = false;
 
 void updateLocalSiren(float validatedWaterLevelCm) {
-  bool shouldSound = (validatedWaterLevelCm >= RED_ALERT3_THRESHOLD_CM);
+  bool shouldSound = (validatedWaterLevelCm > RED_ALERT3_THRESHOLD_CM);
   if (shouldSound != sirenCommandedOn) {
     digitalWrite(RELAY_PIN, shouldSound ? RELAY_ON_LEVEL : RELAY_OFF_LEVEL);
     sirenCommandedOn = shouldSound;
@@ -74,9 +74,9 @@ void updateLocalSiren(float validatedWaterLevelCm) {
 }
 
 const char* warningName(float level) {
-  if (level >= RED_ALERT3_THRESHOLD_CM) return "ALERT LEVEL 3 / RED";
-  if (level >= YELLOW_ALERT2_THRESHOLD_CM) return "ALERT LEVEL 2 / YELLOW";
-  if (level >= GREEN_ALERT1_THRESHOLD_CM) return "ALERT LEVEL 1 / GREEN";
+  if (level > RED_ALERT3_THRESHOLD_CM) return "ALERT LEVEL 3 / RED";
+  if (level > YELLOW_ALERT2_THRESHOLD_CM) return "ALERT LEVEL 2 / YELLOW";
+  if (level > GREEN_ALERT1_THRESHOLD_CM) return "ALERT LEVEL 1 / GREEN";
   return "NORMAL / WHITE";
 }
 
@@ -108,15 +108,15 @@ const char* warningName(float level) {
 // Replace these with your actual Wi-Fi information.
 // DO NOT share your Wi-Fi password with anyone.
 
-const char* WIFI_SSID     = "HAHA";
-const char* WIFI_PASSWORD = "ExtendCutie";
+const char* WIFI_SSID     = "TEST";
+const char* WIFI_PASSWORD = "freewifi@dict2025";
 
 // ======================================================
 // SERVER CONFIGURATION
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "192.168.0.101";
+const char* PC_IP = "192.168.1.73";
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -146,7 +146,7 @@ String ingestUrl() {
 //
 // It will be replaced after measuring/calibrating
 // the prototype.
-const float REFERENCE_HEIGHT_CM = 66.85;
+const float REFERENCE_HEIGHT_CM = 70.37;
 
 
 // ======================================================

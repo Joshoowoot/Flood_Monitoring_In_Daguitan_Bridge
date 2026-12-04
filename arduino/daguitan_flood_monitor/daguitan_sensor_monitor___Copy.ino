@@ -118,15 +118,15 @@ const float REFERENCE_HEIGHT_CM = 400.0;
 const bool CALIBRATION_VALIDATED = false;
 
 // Keep these starting thresholds aligned with application/config/monitor.php.
-const float ALERT_LEVEL_1_GREEN_CM = 24.12;
-const float ALERT_LEVEL_2_YELLOW_CM = 35.26;
-const float ALERT_LEVEL_3_RED_CM = 42.50;
+const float ALERT_LEVEL_1_GREEN_CM = 13.44;
+const float ALERT_LEVEL_2_YELLOW_CM = 24.12;
+const float ALERT_LEVEL_3_RED_CM = 35.26;
 
 const char* warningLabel(float levelCm) {
   if (!isfinite(levelCm) || levelCm < 0) return "Alert level unavailable";
-  if (levelCm >= ALERT_LEVEL_3_RED_CM) return "Alert Level 3 - Red Warning";
-  if (levelCm >= ALERT_LEVEL_2_YELLOW_CM) return "Alert Level 2 - Yellow Warning";
-  if (levelCm >= ALERT_LEVEL_1_GREEN_CM) return "Alert Level 1 - Green Warning";
+  if (levelCm > ALERT_LEVEL_3_RED_CM) return "Alert Level 3 - Red Warning";
+  if (levelCm > ALERT_LEVEL_2_YELLOW_CM) return "Alert Level 2 - Yellow Warning";
+  if (levelCm > ALERT_LEVEL_1_GREEN_CM) return "Alert Level 1 - Green Warning";
   return "Below Alert Level 1";
 }
 
