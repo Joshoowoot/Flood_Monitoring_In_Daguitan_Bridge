@@ -11,6 +11,7 @@ $report_export_query = http_build_query(array_filter(array(
 	return $value !== '';
 }));
 $report_export_url = site_url('admin/community-reports-export-pdf') . ($report_export_query !== '' ? '?' . $report_export_query : '');
+$report_csv_export_url = site_url('admin/community_reports_export') . ($report_export_query !== '' ? '?' . $report_export_query : '');
 $status_counts = array_fill_keys(array_keys($report_statuses), 0);
 foreach ($reports as $report)
 {
@@ -113,6 +114,9 @@ foreach ($report_trend_totals as $type => $count)
 		</div>
 		<div class="admin-community-reports__queue-actions">
 			<p>Open a report to review the full submission and follow-up options.</p>
+			<a class="btn btn--ghost btn--compact admin-community-reports__download" href="<?php echo html_escape($report_csv_export_url); ?>">
+				<span>Download CSV</span>
+			</a>
 			<a class="btn btn--ghost btn--compact admin-community-reports__download" href="<?php echo html_escape($report_export_url); ?>">
 				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20v-16.5Z"/><path d="M14 3.5v4h4M8.5 13h7M8.5 16h7"/></svg>
 				<span>Download formal PDF</span>

@@ -239,12 +239,13 @@
 
   downloadButton.addEventListener("click", () => {
     try {
+      const generatedAt = new Date();
       const plan = readPlan();
       const reviewed = plan.lastReviewedAt ? formatDate(new Date(plan.lastReviewedAt)) : "Not yet reviewed";
       const supportNeeds = plan.supportNeeds.length ? plan.supportNeeds.map((item) => `- ${item}`).join("\n") : "- None listed";
       const contents = [
         "FAMILY EVACUATION PLAN",
-        `Downloaded: ${formatDate(new Date())}`,
+        `Downloaded: ${formatDate(generatedAt)}`,
         `Last reviewed: ${reviewed}`,
         "",
         `Family meeting point: ${plan.meetingPoint || "Not set"}`,
@@ -267,7 +268,12 @@
       const downloadUrl = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = downloadUrl;
-      link.download = "family-evacuation-plan.txt";
+      const datePart = [
+        generatedAt.getFullYear(),
+        String(generatedAt.getMonth() + 1).padStart(2, "0"),
+        String(generatedAt.getDate()).padStart(2, "0"),
+      ].join("-");
+      link.download = `family-evacuation-plan-generated-${datePart}.txt`;
       document.body.appendChild(link);
       link.click();
       link.remove();

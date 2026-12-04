@@ -984,12 +984,14 @@ class Monitor_model extends CI_Model {
 			return array();
 		}
 
-		$rows = $this->db
+		$this->db
 			->order_by('received_at', 'DESC')
-			->order_by('id', 'DESC')
-			->limit((int) $limit)
-			->get('water_readings')
-			->result_array();
+			->order_by('id', 'DESC');
+		if ((int) $limit > 0)
+		{
+			$this->db->limit((int) $limit);
+		}
+		$rows = $this->db->get('water_readings')->result_array();
 
 		$history = array();
 		foreach ($rows as $row)

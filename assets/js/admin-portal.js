@@ -836,9 +836,10 @@
       24,
       graphTop + graphHeight + 24
     );
+    context.fillText('Generated: ' + new Date().toISOString(), 24, graphTop + graphHeight + 40);
 
     var link = document.createElement('a');
-    link.download = 'daguitan-water-level-history-' + periodKey + '.png';
+    link.download = 'dulag-water-level-chart-' + periodKey + '-generated-' + new Date().toISOString().slice(0, 10) + '.png';
     link.href = exportCanvas.toDataURL('image/png');
     document.body.appendChild(link);
     link.click();

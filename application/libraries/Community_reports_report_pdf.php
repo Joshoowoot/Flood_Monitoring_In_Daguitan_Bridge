@@ -3,43 +3,41 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Community_reports_report_pdf extends Residents_report_pdf
 {
+	protected $page_width = 595.28;
+	protected $page_height = 841.89;
 	protected $rows_per_page = 1;
 
 	protected function render_page($rows, $all_rows, $page_number, $page_count, $options)
 	{
 		$content = "q\n";
-		$content .= $this->image(32, 18, 50, 50);
-		$content .= $this->text(94, 27, 'REPUBLIC OF THE PHILIPPINES', 'F1', 7.5, '4B5563');
-		$content .= $this->text(94, 41, 'PROVINCE OF LEYTE | MUNICIPALITY OF DULAG', 'F2', 8.5, '202124');
-		$content .= $this->text(94, 55, 'MUNICIPAL DISASTER RISK REDUCTION AND MANAGEMENT OFFICE', 'F2', 8, '202124');
-		$content .= $this->text(94, 69, 'Daguitan Bridge Flood Monitoring Station', 'F1', 7.5, '4B5563');
-		$content .= $this->line(32, 83, 760, 83, '7A1E2C', 1.5);
-
-		$content .= $this->text(32, 105, 'COMMUNITY FLOOD AND HAZARD REPORT', 'F2', 14, '651B2A');
-		$content .= $this->text(514, 105, $this->fit_text('Generated: ' . $this->option($options, 'generated', date('F j, Y g:i:s A')), 246, 7), 'F1', 7, '6B7280');
-		$content .= $this->text(32, 122, $this->fit_text('Filters: ' . $this->option($options, 'filters', 'All statuses | All barangays'), 720, 7.5), 'F1', 7.5, '343A40');
-		$content .= $this->text(32, 136, 'Administrative review copy | Resident-submitted information; handle in accordance with office policy.', 'F1', 6.8, '6B7280');
+		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
+		$content .= $this->render_document_metadata(
+			'COMMUNITY FLOOD AND HAZARD REPORT',
+			'Resident-submitted observations for administrative review; not a verified field inspection.',
+			$this->option($options, 'reporting_period', 'All matching reports through ' . $this->option($options, 'generated', date('Y-m-d'))),
+			$options
+		);
 
 		$summary = $this->summarize_reports($all_rows);
 		$metrics = array(
 			array('Reports included', number_format($summary['total'])),
-			array('Most reported issue', $this->fit_text($summary['top_type'], 155, 8)),
+			array('Most reported issue', $this->fit_text($summary['top_type'], 108, 7.2)),
 			array('Awaiting / under review', number_format($summary['pending'])),
 			array('Resolved', number_format($summary['resolved'])),
 		);
 		$x = 32;
 		foreach ($metrics as $metric)
 		{
-			$content .= $this->rect($x, 148, 174, 38, 'F8F5F0');
-			$content .= $this->text($x + 8, 163, $metric[0], 'F1', 6.5, '6B7280');
-			$content .= $this->text($x + 8, 179, $metric[1], 'F2', 9, '343A40');
-			$x += 184;
+			$content .= $this->rect($x, 168, 126, 38, 'F8F5F0');
+			$content .= $this->text($x + 7, 183, $this->fit_text($metric[0], 112, 6), 'F1', 6, '6B7280');
+			$content .= $this->text($x + 7, 199, $this->fit_text($metric[1], 112, 8.5), 'F2', 8.5, '343A40');
+			$x += 135;
 		}
 
 		if (empty($rows))
 		{
-			$content .= $this->rect(32, 201, 728, 42, 'FAF8F5');
-			$content .= $this->text(42, 226, 'No community reports match the selected filters.', 'F1', 8.5, '4B5563');
+			$content .= $this->rect(32, 216, $this->page_width - 64, 42, 'FAF8F5');
+			$content .= $this->text(42, 241, 'No community reports match the selected filters.', 'F1', 8.5, '4B5563');
 		}
 		else
 		{
@@ -54,21 +52,21 @@ class Community_reports_report_pdf extends Residents_report_pdf
 			$created_timestamp = $created_at !== '' ? strtotime($created_at) : FALSE;
 			$created_label = $created_timestamp === FALSE ? 'Not recorded' : date('F j, Y g:i A', $created_timestamp);
 
-			$content .= $this->rect(32, 201, 728, 25, '651B2A');
-			$content .= $this->text(40, 218, 'REPORT #' . $report_id . '  |  ' . $this->fit_text($type, 420, 8), 'F2', 8, 'FFFFFF');
-			$content .= $this->text(626, 218, $this->fit_text('STATUS: ' . strtoupper($status), 125, 7), 'F2', 7, 'FFFFFF');
+			$content .= $this->rect(32, 216, $this->page_width - 64, 25, '651B2A');
+			$content .= $this->text(40, 233, 'REPORT #' . $report_id . '  |  ' . $this->fit_text($type, 395, 8), 'F2', 8, 'FFFFFF');
+			$content .= $this->text(442, 233, $this->fit_text('STATUS: ' . strtoupper($status), 110, 6.5), 'F2', 6.5, 'FFFFFF');
 
-			$content .= $this->text(40, 243, 'Barangay: ' . $this->fit_text(isset($row['barangay']) ? $row['barangay'] : 'Not specified', 270, 7.5), 'F2', 7.5, '343A40');
-			$content .= $this->text(400, 243, $this->fit_text('Submitted: ' . $created_label, 350, 7.5), 'F1', 7.5, '343A40');
-			$content .= $this->text(40, 258, 'Location: ' . $this->fit_text(isset($row['landmark']) ? $row['landmark'] : 'Not specified', 710, 7.5), 'F1', 7.5, '343A40');
-			$content .= $this->text(40, 273, 'Submitted by: ' . $this->fit_text($reporter, 500, 7.5), 'F1', 7.5, '343A40');
-			$content .= $this->text(590, 273, ! empty($row['has_photo']) ? 'Photo attached: Yes' : 'Photo attached: No', 'F1', 7, '6B7280');
+			$content .= $this->text(40, 258, 'Barangay: ' . $this->fit_text(isset($row['barangay']) ? $row['barangay'] : 'Not specified', 465, 7.5), 'F2', 7.5, '343A40');
+			$content .= $this->text(40, 274, 'Submitted: ' . $created_label, 'F1', 7.5, '343A40');
+			$content .= $this->text(40, 290, 'Location: ' . $this->fit_text(isset($row['landmark']) ? $row['landmark'] : 'Not specified', 465, 7.5), 'F1', 7.5, '343A40');
+			$content .= $this->text(40, 306, 'Submitted by: ' . $this->fit_text($reporter, 465, 7.5), 'F1', 7.5, '343A40');
+			$content .= $this->text(40, 322, ! empty($row['has_photo']) ? 'Photo attached: Yes' : 'Photo attached: No', 'F1', 7, '6B7280');
 
 			$description = isset($row['description']) ? $row['description'] : '';
-			$description_lines = $this->wrap_pdf_text($description, 165);
-			$content .= $this->rect(32, 285, 728, 18, 'F1EEE9');
-			$content .= $this->text(40, 298, 'RESIDENT OBSERVATION', 'F2', 7, '651B2A');
-			$line_top = 314;
+			$description_lines = $this->wrap_pdf_text($description, 115);
+			$content .= $this->rect(32, 332, $this->page_width - 64, 18, 'F1EEE9');
+			$content .= $this->text(40, 345, 'RESIDENT OBSERVATION', 'F2', 7, '651B2A');
+			$line_top = 361;
 			foreach ($description_lines as $line)
 			{
 				$content .= $this->text(40, $line_top, $line, 'F1', 7.3, '343A40');
@@ -76,12 +74,12 @@ class Community_reports_report_pdf extends Residents_report_pdf
 			}
 
 			$note_top = $line_top + 5;
-			$content .= $this->rect(32, $note_top, 728, 18, 'F1EEE9');
+			$content .= $this->rect(32, $note_top, $this->page_width - 64, 18, 'F1EEE9');
 			$content .= $this->text(40, $note_top + 13, 'MDRRMO FOLLOW-UP', 'F2', 7, '651B2A');
 			$note = isset($row['admin_note']) && trim((string) $row['admin_note']) !== ''
 				? $row['admin_note']
 				: 'No follow-up message recorded.';
-			$note_lines = $this->wrap_pdf_text($note, 165);
+			$note_lines = $this->wrap_pdf_text($note, 115);
 			$line_top = $note_top + 29;
 			foreach ($note_lines as $line)
 			{
@@ -94,9 +92,7 @@ class Community_reports_report_pdf extends Residents_report_pdf
 			}
 		}
 
-		$content .= $this->line(32, 570, 760, 570, 'D6D0C8', 0.7);
-		$content .= $this->text(32, 588, 'MDRRMO Dulag | Official community report record', 'F1', 7, '6B7280');
-		$content .= $this->text(660, 588, 'Page ' . $page_number . ' of ' . $page_count, 'F1', 7, '6B7280');
+		$content .= $this->render_report_footer($page_number, $page_count, $options);
 		$content .= "Q\n";
 		return $content;
 	}

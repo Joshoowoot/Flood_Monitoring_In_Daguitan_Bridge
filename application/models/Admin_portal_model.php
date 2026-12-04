@@ -554,7 +554,7 @@ class Admin_portal_model extends CI_Model {
 
 	public function history_table($limit = 200, $filters = array())
 	{
-		if ( ! empty($filters['since_ts']))
+		if ( ! empty($filters['since_ts']) && (int) $limit > 0)
 		{
 			$limit = max($limit, 2000);
 		}
@@ -767,7 +767,12 @@ class Admin_portal_model extends CI_Model {
 		{
 			return array('active' => array(), 'history' => array(), 'all' => array());
 		}
-		$rows = $this->db->order_by('triggered_at', 'DESC')->limit($limit)->get('flood_alerts')->result_array();
+		$this->db->order_by('triggered_at', 'DESC');
+		if ((int) $limit > 0)
+		{
+			$this->db->limit((int) $limit);
+		}
+		$rows = $this->db->get('flood_alerts')->result_array();
 		foreach ($rows as &$row)
 		{
 			$row['water_level_cm'] = isset($row['water_level_cm']) && $row['water_level_cm'] !== NULL

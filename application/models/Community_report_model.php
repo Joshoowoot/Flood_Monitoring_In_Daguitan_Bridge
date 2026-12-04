@@ -116,14 +116,21 @@ class Community_report_model extends CI_Model {
 		{
 			$this->db->where('barangay', $filters['barangay']);
 		}
-		$rows = $this->db
+		$query = $this->db
 			->select('community_reports.*, users.name AS reporter_name, users.username AS reporter_username')
 			->join('users', 'users.id = community_reports.user_id', 'left')
 			->order_by("FIELD(community_reports.status, 'received', 'reviewing', 'action_taken', 'resolved')", '', FALSE)
-			->order_by('community_reports.created_at', 'DESC')
-			->limit(300)
-			->get('community_reports')
-			->result_array();
+			->order_by('community_reports.created_at', 'DESC');
+		$limit = isset($filters['limit']) ? (int) $filters['limit'] : 300;
+		if ($limit < 0)
+		{
+			$limit = 300;
+		}
+		if ($limit > 0)
+		{
+			$query->limit($limit);
+		}
+		$rows = $query->get('community_reports')->result_array();
 		return $this->format_rows($rows);
 	}
 

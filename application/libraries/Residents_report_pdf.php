@@ -1,29 +1,17 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
-class Residents_report_pdf
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'Report_pdf_base.php';
+
+class Residents_report_pdf extends Report_pdf_base
 {
-	protected $page_width = 792;
-	protected $page_height = 612;
-	protected $margin = 32;
 	protected $row_height = 16;
-	protected $rows_per_page = 20;
+	protected $rows_per_page = 16;
 
 	public function render($rows, $options = array())
 	{
-		$logo_path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR . 'DULAG LOGO.jpg';
-		if ( ! is_file($logo_path) || ! is_readable($logo_path))
-		{
-			throw new RuntimeException('The Dulag seal image is missing or unreadable.');
-		}
-
-		$logo_data = file_get_contents($logo_path);
-		$logo_info = getimagesize($logo_path);
-		if ($logo_data === FALSE || $logo_info === FALSE || $logo_info[2] !== IMAGETYPE_JPEG)
-		{
-			throw new RuntimeException('The Dulag seal image could not be read as a valid JPEG.');
-		}
-
+		$logos = $this->load_report_logos();
+		$options['logos'] = $logos;
 		$page_count = max(1, (int) ceil(count($rows) / $this->rows_per_page));
 		$pages = array();
 		for ($page_index = 0; $page_index < $page_count; $page_index++)
@@ -32,23 +20,19 @@ class Residents_report_pdf
 			$pages[] = $this->render_page($page_rows, $rows, $page_index + 1, $page_count, $options);
 		}
 
-		return $this->assemble_pdf($pages, $logo_data, $logo_info[0], $logo_info[1]);
+		return $this->assemble_pdf($pages, $logos);
 	}
 
 	protected function render_page($rows, $all_rows, $page_number, $page_count, $options)
 	{
 		$content = "q\n";
-		$content .= $this->image(32, 18, 50, 50);
-		$content .= $this->text(94, 27, 'REPUBLIC OF THE PHILIPPINES', 'F1', 7.5, '4B5563');
-		$content .= $this->text(94, 41, 'PROVINCE OF LEYTE | MUNICIPALITY OF DULAG', 'F2', 8.5, '202124');
-		$content .= $this->text(94, 55, 'MUNICIPAL DISASTER RISK REDUCTION AND MANAGEMENT OFFICE', 'F2', 8, '202124');
-		$content .= $this->text(94, 69, 'Daguitan Monitor | Community Accounts', 'F1', 7.5, '4B5563');
-		$content .= $this->line(32, 83, 760, 83, '7A1E2C', 1.5);
-
-		$content .= $this->text(32, 105, 'REGISTERED RESIDENTS DIRECTORY', 'F2', 14, '651B2A');
-		$content .= $this->text(535, 105, $this->fit_text('Generated: ' . $this->option($options, 'generated', date('F j, Y g:i:s A')), 225, 7), 'F1', 7, '6B7280');
-		$content .= $this->text(32, 122, $this->fit_text('Filters: ' . $this->option($options, 'filters', 'All resident accounts'), 720, 7.5), 'F1', 7.5, '343A40');
-		$content .= $this->text(32, 136, 'Official account directory | Personal contact information - handle in accordance with office policy', 'F1', 6.5, '6B7280');
+		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
+		$content .= $this->render_document_metadata(
+			'REGISTERED RESIDENTS DIRECTORY',
+			'Administrative account snapshot. Personal contact information; handle in accordance with office policy.',
+			$this->option($options, 'reporting_period', 'As of ' . $this->option($options, 'generated', date('Y-m-d'))),
+			$options
+		);
 
 		$summary = $this->summarize_rows($all_rows);
 		$metrics = array(
@@ -60,23 +44,23 @@ class Residents_report_pdf
 		$x = 32;
 		foreach ($metrics as $metric)
 		{
-			$content .= $this->rect($x, 148, 174, 40, 'F8F5F0');
-			$content .= $this->text($x + 9, 164, $metric[0], 'F1', 6.5, '6B7280');
-			$content .= $this->text($x + 9, 180, $metric[1], 'F2', 10, '343A40');
-			$x += 184;
+			$content .= $this->rect($x, 168, 187, 38, 'F8F5F0');
+			$content .= $this->text($x + 9, 183, $metric[0], 'F1', 6.5, '6B7280');
+			$content .= $this->text($x + 9, 199, $metric[1], 'F2', 10, '343A40');
+			$x += 197;
 		}
 
 		$columns = array(
-			array('Resident name', 110),
-			array('Mobile', 76),
-			array('Barangay', 100),
-			array('Username', 76),
-			array('Registered', 93),
-			array('Last sign-in', 105),
-			array('Sign-ins', 54),
-			array('SMS status', 88),
+			array('Resident name', 125),
+			array('Mobile', 82),
+			array('Barangay', 102),
+			array('Username', 82),
+			array('Registered', 96),
+			array('Last sign-in', 118),
+			array('Sign-ins', 66),
+			array('SMS status', 107),
 		);
-		$header_top = 198;
+		$header_top = 216;
 		$content .= $this->rect($this->margin, $header_top, $this->page_width - (2 * $this->margin), 21, '651B2A');
 		$x = $this->margin;
 		foreach ($columns as $column)
@@ -118,9 +102,11 @@ class Residents_report_pdf
 			}
 		}
 
-		$content .= $this->line(32, 570, 760, 570, 'D6D0C8', 0.7);
-		$content .= $this->text(32, 588, 'Daquitan Monitor | MDRRMO Dulag resident records', 'F1', 7, '6B7280');
-		$content .= $this->text(660, 588, 'Page ' . $page_number . ' of ' . $page_count, 'F1', 7, '6B7280');
+		if ($page_number === $page_count)
+		{
+			$content .= $this->render_signature_block(500);
+		}
+		$content .= $this->render_report_footer($page_number, $page_count, $options);
 		$content .= "Q\n";
 		return $content;
 	}
@@ -161,49 +147,14 @@ class Residents_report_pdf
 		return date($include_time ? 'M j, Y g:i A' : 'M j, Y', $timestamp);
 	}
 
-	protected function assemble_pdf($pages, $logo_data, $logo_width, $logo_height)
+	protected function assemble_pdf($pages, $logos)
 	{
-		$objects = array();
-		$objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-		$objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-		$objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-		$objects[5] = '<< /Type /XObject /Subtype /Image /Width ' . (int) $logo_width . ' /Height ' . (int) $logo_height . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen($logo_data) . " >>\nstream\n" . $logo_data . "\nendstream";
-
-		$page_ids = array();
-		foreach ($pages as $index => $content)
-		{
-			$page_id = 6 + ($index * 2);
-			$content_id = $page_id + 1;
-			$page_ids[] = $page_id . ' 0 R';
-			$objects[$page_id] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . $this->page_width . ' ' . $this->page_height . '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im0 5 0 R >> >> /Contents ' . $content_id . ' 0 R >>';
-			$objects[$content_id] = '<< /Length ' . strlen($content) . " >>\nstream\n" . $content . "endstream";
-		}
-		$objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $page_ids) . '] /Count ' . count($pages) . ' >>';
-		ksort($objects);
-
-		$pdf = "%PDF-1.4\n";
-		$offsets = array(0);
-		foreach ($objects as $object_id => $object)
-		{
-			$offsets[$object_id] = strlen($pdf);
-			$pdf .= $object_id . " 0 obj\n" . $object . "\nendobj\n";
-		}
-
-		$xref_offset = strlen($pdf);
-		$object_count = max(array_keys($objects)) + 1;
-		$pdf .= "xref\n0 " . $object_count . "\n0000000000 65535 f \n";
-		for ($object_id = 1; $object_id < $object_count; $object_id++)
-		{
-			$pdf .= sprintf("%010d 00000 n \n", isset($offsets[$object_id]) ? $offsets[$object_id] : 0);
-		}
-		$pdf .= "trailer\n<< /Size " . $object_count . " /Root 1 0 R >>\nstartxref\n" . $xref_offset . "\n%%EOF";
-		return $pdf;
+		return parent::assemble_pdf($pages, $logos);
 	}
 
-	protected function image($x, $top, $width, $height)
+	protected function image($x, $top, $width, $height, $resource = 'Im0')
 	{
-		$bottom = $this->page_height - $top - $height;
-		return "q\n" . $width . " 0 0 " . $height . ' ' . $x . ' ' . $bottom . " cm\n/Im0 Do\nQ\n";
+		return parent::image($x, $top, $width, $height, $resource);
 	}
 
 	protected function text($x, $top, $text, $font, $size, $color)

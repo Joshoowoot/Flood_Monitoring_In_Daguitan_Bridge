@@ -865,23 +865,86 @@ class Admin extends CI_Controller {
 		$rows = $this->Community_report_model->list_all(array(
 			'status' => $status,
 			'barangay' => $barangay,
+			'limit' => 0,
 		));
 		$filter_parts = array(
 			'Status: ' . ($status !== '' ? $statuses[$status] : 'All statuses'),
 			'Barangay: ' . ($barangay !== '' ? $barangays[$barangay] : 'All barangays'),
 		);
+		$options = $this->report_options('COMMUNITY', 'All matching reports through ' . date('Y-m-d'), implode(' | ', $filter_parts));
 		$this->load->library('Residents_report_pdf');
 		$this->load->library('Community_reports_report_pdf');
-		$pdf = $this->community_reports_report_pdf->render($rows, array(
-			'generated' => date('F j, Y g:i:s A'),
-			'filters' => implode(' | ', $filter_parts),
-		));
+		$pdf = $this->community_reports_report_pdf->render($rows, $options);
 
 		$this->output
 			->set_header('Content-Type: application/pdf')
-			->set_header('Content-Disposition: attachment; filename=daguitan-community-reports-' . date('Y-m-d') . '.pdf')
-			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_header('Content-Disposition: attachment; filename=dulag-community-reports-all-matching-generated-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, no-store, max-age=0')
 			->set_output($pdf);
+	}
+
+	public function community_reports_export()
+	{
+		$this->require_admin();
+		$this->load->model('Community_report_model');
+		$this->load->model('Hazard_model');
+
+		$status = trim((string) $this->input->get('status'));
+		$barangay = trim((string) $this->input->get('barangay'));
+		$statuses = $this->Community_report_model->statuses();
+		$barangays = $this->Hazard_model->barangays();
+		if ( ! isset($statuses[$status]))
+		{
+			$status = '';
+		}
+		if ( ! isset($barangays[$barangay]))
+		{
+			$barangay = '';
+		}
+
+		$rows = $this->Community_report_model->list_all(array(
+			'status' => $status,
+			'barangay' => $barangay,
+			'limit' => 0,
+		));
+		$columns = array(
+			'report_reference', 'generated_at', 'generated_by', 'reporting_period',
+			'report_id', 'submitted_at', 'report_type', 'status', 'barangay',
+			'landmark', 'description', 'reporter_name', 'reporter_username',
+			'photo_attached', 'admin_note', 'reviewed_by', 'updated_at',
+		);
+		$filters = array(
+			'Status: ' . ($status !== '' ? $statuses[$status] : 'All statuses'),
+			'Barangay: ' . ($barangay !== '' ? $barangays[$barangay] : 'All barangays'),
+		);
+		$period = 'All matching reports through ' . date('Y-m-d');
+		$options = $this->report_options('COMMUNITY', $period, implode(' | ', $filters));
+		$csv_rows = array();
+		foreach ($rows as $row)
+		{
+			$csv_rows[] = $this->report_csv_row($columns, array(
+				'report_reference' => $options['reference'],
+				'generated_at' => $options['generated_at'],
+				'generated_by' => $options['generated_by'],
+				'reporting_period' => $period,
+			), array(
+				'report_id' => isset($row['id']) ? (int) $row['id'] : '',
+				'submitted_at' => $this->export_datetime(isset($row['created_at']) ? $row['created_at'] : ''),
+				'report_type' => isset($row['type_label']) ? $row['type_label'] : '',
+				'status' => isset($row['status_label']) ? $row['status_label'] : '',
+				'barangay' => isset($row['barangay']) ? $row['barangay'] : '',
+				'landmark' => isset($row['landmark']) ? $row['landmark'] : '',
+				'description' => isset($row['description']) ? $row['description'] : '',
+				'reporter_name' => isset($row['reporter_name']) ? $row['reporter_name'] : '',
+				'reporter_username' => isset($row['reporter_username']) ? $row['reporter_username'] : '',
+				'photo_attached' => ! empty($row['has_photo']) ? 'Yes' : 'No',
+				'admin_note' => isset($row['admin_note']) ? $row['admin_note'] : '',
+				'reviewed_by' => isset($row['reviewed_by']) ? $row['reviewed_by'] : '',
+				'updated_at' => $this->export_datetime(isset($row['updated_at']) ? $row['updated_at'] : ''),
+			));
+		}
+		$filename = 'dulag-community-reports-all-matching-generated-' . date('Y-m-d') . '.csv';
+		$this->report_csv_download($filename, $columns, $csv_rows);
 	}
 
 	public function community_report_photo($id = 0)
@@ -1635,25 +1698,47 @@ class Admin extends CI_Controller {
 		$status = trim((string) $this->input->get('status'));
 		$barangay = trim((string) $this->input->get('barangay'));
 		$rows = $this->Admin_portal_model->list_residents($search, $status, $barangay);
-		header('Content-Type: text/csv; charset=utf-8');
-		header('Content-Disposition: attachment; filename=daguitan-residents-' . date('Y-m-d') . '.csv');
-		$out = fopen('php://output', 'w');
-		fputcsv($out, array('name', 'phone', 'barangay', 'username', 'registered', 'last_sign_in', 'sign_in_count', 'notifications'));
+		$filters = array();
+		if ($search !== '')
+		{
+			$filters[] = 'Search: ' . $search;
+		}
+		if ($status !== '')
+		{
+			$filters[] = 'Account activity: ' . $status;
+		}
+		if ($barangay !== '')
+		{
+			$filters[] = 'Barangay: ' . $barangay;
+		}
+		$period = 'Resident accounts as of ' . date('Y-m-d');
+		$options = $this->report_options('RESIDENTS', $period, implode(' | ', $filters));
+		$columns = array(
+			'report_reference', 'generated_at', 'generated_by', 'reporting_period',
+			'name', 'mobile_number', 'barangay', 'username', 'registered_at',
+			'last_sign_in_at', 'sign_in_count', 'sms_contact_status',
+		);
+		$csv_rows = array();
 		foreach ($rows as $row)
 		{
-			fputcsv($out, array(
-				$row['name'],
-				isset($row['phone']) ? $row['phone'] : '',
-				isset($row['barangay']) ? $row['barangay'] : '',
-				$row['username'],
-				isset($row['created_at']) ? $row['created_at'] : '',
-				$row['last_login_at_display'],
-				$row['login_count'],
-				$row['notify_status'],
+			$csv_rows[] = $this->report_csv_row($columns, array(
+				'report_reference' => $options['reference'],
+				'generated_at' => $options['generated_at'],
+				'generated_by' => $options['generated_by'],
+				'reporting_period' => $period,
+			), array(
+				'name' => isset($row['name']) ? $row['name'] : '',
+				'mobile_number' => isset($row['phone']) ? $row['phone'] : '',
+				'barangay' => isset($row['barangay']) ? $row['barangay'] : '',
+				'username' => isset($row['username']) ? $row['username'] : '',
+				'registered_at' => $this->export_datetime(isset($row['created_at']) ? $row['created_at'] : ''),
+				'last_sign_in_at' => $this->export_datetime(isset($row['last_login_at_display']) ? $row['last_login_at_display'] : ''),
+				'sign_in_count' => isset($row['login_count']) ? (int) $row['login_count'] : 0,
+				'sms_contact_status' => isset($row['notify_status']) ? $row['notify_status'] : (! empty($row['phone']) ? 'Ready' : 'No phone'),
 			));
 		}
-		fclose($out);
-		exit;
+		$filename = 'dulag-resident-directory-as-of-' . date('Y-m-d') . '.csv';
+		$this->report_csv_download($filename, $columns, $csv_rows);
 	}
 
 	public function residents_export_pdf()
@@ -1685,17 +1770,17 @@ class Admin extends CI_Controller {
 		}
 		$filter_parts[] = isset($status_labels[$status]) ? $status_labels[$status] : 'All account activity';
 
+		$period = 'Resident accounts as of ' . date('Y-m-d');
+		$options = $this->report_options('RESIDENTS', $period, implode(' | ', $filter_parts));
+		$options['record_count'] = count($rows);
 		$this->load->library('Residents_report_pdf');
-		$pdf = $this->residents_report_pdf->render($rows, array(
-			'generated' => date('F j, Y g:i:s A'),
-			'filters' => implode(' | ', $filter_parts),
-			'record_count' => count($rows),
-		));
+		$pdf = $this->residents_report_pdf->render($rows, $options);
 
 		$this->output
 			->set_header('Content-Type: application/pdf')
-			->set_header('Content-Disposition: attachment; filename=daguitan-residents-' . date('Y-m-d') . '.pdf')
-			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_header('Content-Disposition: attachment; filename=dulag-resident-directory-as-of-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('X-Content-Type-Options: nosniff')
 			->set_output($pdf);
 	}
 
@@ -1725,72 +1810,149 @@ class Admin extends CI_Controller {
 	{
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
+		$date_from_raw = $this->input->get('date_from');
+		$date_to_raw = $this->input->get('date_to');
+		$date_from_ts = $this->parse_report_date($date_from_raw);
+		$date_to_date = $this->parse_report_date($date_to_raw);
+		if (($date_from_raw !== NULL && $date_from_raw !== '' && $date_from_ts === NULL)
+			|| ($date_to_raw !== NULL && $date_to_raw !== '' && $date_to_date === NULL))
+		{
+			show_error('Please provide dates in YYYY-MM-DD format.', 400);
+			return;
+		}
+		$date_to_ts = $date_to_date !== NULL ? strtotime('+1 day', $date_to_date) - 1 : NULL;
+		if ($date_from_ts !== NULL && $date_to_ts !== NULL && $date_from_ts > $date_to_ts)
+		{
+			show_error('The start date must not be later than the end date.', 400);
+			return;
+		}
+		$warning_raw = $this->input->get('warning');
+		if ($warning_raw !== NULL && ! is_scalar($warning_raw))
+		{
+			show_error('The selected warning filter is not valid.', 400);
+			return;
+		}
+		$warning = is_scalar($warning_raw) ? trim((string) $warning_raw) : '';
+		$warning_levels = array('', 'green', 'yellow', 'red', 'below_alert_1');
+		if ( ! in_array($warning, $warning_levels, TRUE))
+		{
+			show_error('The selected warning filter is not valid.', 400);
+			return;
+		}
 		$filters = array(
-			'warning'   => trim((string) $this->input->get('warning')),
-			'date_from' => $this->input->get('date_from') ? strtotime($this->input->get('date_from')) : NULL,
-			'date_to'   => $this->input->get('date_to') ? strtotime($this->input->get('date_to') . ' 23:59:59') : NULL,
+			'warning'   => $warning,
+			'date_from' => $date_from_ts,
+			'date_to'   => $date_to_ts,
 		);
-		$rows = $this->Admin_portal_model->history_table(2000, $filters);
-		header('Content-Type: text/csv; charset=utf-8');
-		header('Content-Disposition: attachment; filename=daguitan-history-' . date('Y-m-d') . '.csv');
-		$out = fopen('php://output', 'w');
-		fputcsv($out, array('datetime', 'water_level_cm', 'trend', 'rate_cm_min', 'estimated_time_to_next_alert_level', 'warning', 'sensor', 'sync'));
+		$rows = $this->Admin_portal_model->history_table(0, $filters);
+		$period = $this->report_period_label($date_from_ts, $date_to_date);
+		$filter_parts = array();
+		if ($warning !== '')
+		{
+			$filter_parts[] = 'Warning: ' . $this->report_warning_label($warning);
+		}
+		$options = $this->report_options('HISTORY', $period, implode(' | ', $filter_parts));
+		$columns = array(
+			'report_reference', 'generated_at', 'generated_by', 'reporting_period',
+			'datetime', 'water_level_cm', 'trend', 'rate_cm_min',
+			'estimated_time_to_next_alert_level', 'warning_level', 'warning_level_basis', 'sensor_status_at_export',
+			'sensor_status_basis', 'sync_status',
+		);
+		$csv_rows = array();
 		foreach ($rows as $row)
 		{
-			fputcsv($out, array(
-				date('Y-m-d H:i:s', (int) $row['ts']),
-				number_format((float) $row['water_level_cm'], 2, '.', ''),
-				$row['trend_label'],
-				$row['rate_cm_min'],
-				$row['ett_label'],
-				$row['warning_label'],
-				$row['sensor_label'],
-				$row['sync_status'],
+			$csv_rows[] = $this->report_csv_row($columns, array(
+				'report_reference' => $options['reference'],
+				'generated_at' => $options['generated_at'],
+				'generated_by' => $options['generated_by'],
+				'reporting_period' => $period,
+			), array(
+				'datetime' => $this->export_datetime(isset($row['ts']) ? $row['ts'] : NULL),
+				'water_level_cm' => $this->export_number(isset($row['water_level_cm']) ? $row['water_level_cm'] : NULL, 2, TRUE),
+				'trend' => isset($row['trend_label']) ? $row['trend_label'] : '',
+				'rate_cm_min' => $this->export_number(isset($row['rate_cm_min']) ? $row['rate_cm_min'] : NULL),
+				'estimated_time_to_next_alert_level' => isset($row['ett_label']) ? $row['ett_label'] : '',
+				'warning_level' => isset($row['warning_label']) ? $row['warning_label'] : 'Warning level unavailable',
+				'warning_level_basis' => 'Retrospective classification using current configured thresholds; calibration requires field validation',
+				'sensor_status_at_export' => isset($row['sensor_label']) ? $row['sensor_label'] : 'Unavailable',
+				'sensor_status_basis' => 'Derived from reading age at export; not stored per reading',
+				'sync_status' => isset($row['sync_status']) ? $row['sync_status'] : 'Unavailable',
 			));
 		}
-		fclose($out);
-		exit;
+		$filename = 'dulag-water-level-history-' . $this->report_period_slug($date_from_ts, $date_to_date)
+			. '-generated-' . date('Y-m-d') . '.csv';
+		$this->report_csv_download($filename, $columns, $csv_rows);
 	}
 
 	public function history_export_pdf()
 	{
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
-		$date_from = $this->input->get('date_from');
-		$date_to = $this->input->get('date_to');
-		$warning = trim((string) $this->input->get('warning'));
-		$date_from_ts = $date_from ? strtotime($date_from) : NULL;
-		$date_to_ts = $date_to ? strtotime($date_to . ' 23:59:59') : NULL;
+		$date_from_raw = $this->input->get('date_from');
+		$date_to_raw = $this->input->get('date_to');
+		$date_from_ts = $this->parse_report_date($date_from_raw);
+		$date_to_date = $this->parse_report_date($date_to_raw);
+		if (($date_from_raw !== NULL && $date_from_raw !== '' && $date_from_ts === NULL)
+			|| ($date_to_raw !== NULL && $date_to_raw !== '' && $date_to_date === NULL))
+		{
+			show_error('Please provide dates in YYYY-MM-DD format.', 400);
+			return;
+		}
+		$date_to_ts = $date_to_date !== NULL ? strtotime('+1 day', $date_to_date) - 1 : NULL;
+		if ($date_from_ts !== NULL && $date_to_ts !== NULL && $date_from_ts > $date_to_ts)
+		{
+			show_error('The start date must not be later than the end date.', 400);
+			return;
+		}
+		$warning_raw = $this->input->get('warning');
+		if ($warning_raw !== NULL && ! is_scalar($warning_raw))
+		{
+			show_error('The selected warning filter is not valid.', 400);
+			return;
+		}
+		$warning = is_scalar($warning_raw) ? trim((string) $warning_raw) : '';
+		if ( ! in_array($warning, array('', 'green', 'yellow', 'red', 'below_alert_1'), TRUE))
+		{
+			show_error('The selected warning filter is not valid.', 400);
+			return;
+		}
 		$filters = array(
 			'warning'   => $warning,
 			'date_from' => $date_from_ts,
 			'date_to'   => $date_to_ts,
 		);
-		$rows = $this->Admin_portal_model->history_table(2000, $filters);
+		$rows = $this->Admin_portal_model->history_table(0, $filters);
 		$history_chart = $this->Admin_portal_model->history_chart_series();
-		$chart_period = trim((string) $this->input->get('period'));
+		$chart_period_raw = $this->input->get('period');
+		$chart_period = is_scalar($chart_period_raw) ? trim((string) $chart_period_raw) : '';
 		if ( ! isset($history_chart['periods'][$chart_period]))
 		{
 			$chart_period = 'week';
 		}
+		$period = $this->report_period_label($date_from_ts, $date_to_date);
+		$filter_parts = array();
+		if ($warning !== '')
+		{
+			$filter_parts[] = 'Warning: ' . $this->report_warning_label($warning);
+		}
+		$options = $this->report_options('HISTORY', $period, implode(' | ', $filter_parts));
+		$options['date_from'] = $date_from_ts !== NULL ? date('F j, Y', $date_from_ts) : 'All available dates';
+		$options['date_to'] = $date_to_date !== NULL ? date('F j, Y', $date_to_date) : 'Present';
+		$options['warning'] = $warning;
+		$options['record_count'] = count($rows);
+		$options['chart'] = $history_chart['periods'][$chart_period];
+		$options['chart_label'] = $history_chart['periods'][$chart_period]['label'];
+		$options['green_threshold'] = $history_chart['green'];
+		$options['yellow_threshold'] = $history_chart['yellow'];
+		$options['red_threshold'] = $history_chart['red'];
 		$this->load->library('History_report_pdf');
-		$pdf = $this->history_report_pdf->render($rows, array(
-			'date_from' => $date_from_ts !== NULL && $date_from_ts !== FALSE ? date('F j, Y', $date_from_ts) : 'All available dates',
-			'date_to'   => $date_to_ts !== NULL && $date_to_ts !== FALSE ? date('F j, Y', $date_to_ts) : 'Present',
-			'warning'   => $warning,
-			'generated' => date('F j, Y g:i:s A'),
-			'record_count' => count($rows),
-			'chart' => $history_chart['periods'][$chart_period],
-			'chart_label' => $history_chart['periods'][$chart_period]['label'],
-			'green_threshold' => $history_chart['green'],
-			'yellow_threshold' => $history_chart['yellow'],
-			'red_threshold' => $history_chart['red'],
-		));
+		$pdf = $this->history_report_pdf->render($rows, $options);
 
 		$this->output
 			->set_header('Content-Type: application/pdf')
-			->set_header('Content-Disposition: attachment; filename=daguitan-history-' . date('Y-m-d') . '.pdf')
-			->set_header('Cache-Control: private, max-age=0, must-revalidate')
+			->set_header('Content-Disposition: attachment; filename=dulag-water-level-history-' . $this->report_period_slug($date_from_ts, $date_to_date) . '-generated-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('X-Content-Type-Options: nosniff')
 			->set_output($pdf);
 	}
 
@@ -1801,90 +1963,339 @@ class Admin extends CI_Controller {
 		$ctx = $this->Admin_portal_model->portal_context();
 		$since_30 = $this->Admin_portal_model->history_since(30);
 		$summary = $this->Admin_portal_model->analytics_summary($since_30);
-		$history_rows = $this->Admin_portal_model->history_table(30, array('since_ts' => $since_30));
+		$history_rows = $this->Admin_portal_model->history_table(0, array('since_ts' => $since_30));
 		$alerts = $this->Admin_portal_model->list_alerts(20);
-		$generated_at = date('Y-m-d H:i:s');
+		$period = 'Last 30 days through ' . date('Y-m-d');
+		$options = $this->report_options('OPERATIONS', $period, 'Reading detail: all stored readings in period; alert detail: latest 20 records across all dates');
 		$has_readings = ! empty($summary['available']) && (int) $summary['readings'] > 0;
-		header('Content-Type: text/csv; charset=utf-8');
-		header('Content-Disposition: attachment; filename=daguitan-operations-report-' . date('Y-m-d') . '.csv');
-		header('Cache-Control: private, max-age=0, must-revalidate');
-		$out = fopen('php://output', 'w');
-		fwrite($out, "\xEF\xBB\xBF");
-		fputcsv($out, array('DAGUITAN BRIDGE FLOOD MONITORING REPORT'));
-		fputcsv($out, array('Generated at', $generated_at));
-		fputcsv($out, array('Reporting period', 'Last 30 days'));
-		fputcsv($out, array('Monitoring site', 'Daguitan Bridge'));
-		fputcsv($out, array());
-		fputcsv($out, array('OPERATIONS SUMMARY'));
-		fputcsv($out, array('Metric', 'Value', 'Unit', 'Notes'));
-		$current_level = isset($ctx['monitor']['water_level_cm']) && is_numeric($ctx['monitor']['water_level_cm'])
-			? number_format((float) $ctx['monitor']['water_level_cm'], 2, '.', '')
-			: 'Not available';
-		fputcsv($out, array('Current water level', $current_level, 'cm', $ctx['monitor']['sensor_status'] === 'online' ? 'Live station reading' : 'Last recorded reading; not live'));
-		fputcsv($out, array('Warning status', $ctx['monitor']['warning_label'], '', 'Classified using configured thresholds'));
-		$current_rate = isset($ctx['monitor']['rate_cm_min']) && is_numeric($ctx['monitor']['rate_cm_min'])
-			? number_format((float) $ctx['monitor']['rate_cm_min'], 2, '.', '')
-			: 'Not available';
-		fputcsv($out, array('Rate of change', $current_rate, 'cm/min', 'Latest station trend'));
-		fputcsv($out, array('Estimated Time to Next Alert Level', $ctx['monitor']['ett_label'], '', 'Based on current trend'));
-		fputcsv($out, array('Stored readings', (int) $summary['readings'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 2, '.', '') : 'Not available', 'cm', $has_readings ? 'Last 30 days' : 'No stored readings in this period'));
-		fputcsv($out, array('Alert Level 1 · Green readings', (int) $summary['warning_counts']['green'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Alert Level 2 · Yellow readings', (int) $summary['warning_counts']['yellow'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Alert Level 3 · Red readings', (int) $summary['warning_counts']['red'], 'records', 'Last 30 days'));
-		fputcsv($out, array('Active alerts in recent log', count($alerts['active']), 'alerts', 'Latest 20 alert records'));
-		fputcsv($out, array('Alerts in recent log', count($alerts['all']), 'alerts', 'Latest 20 alert records'));
-		fputcsv($out, array());
-		fputcsv($out, array('RECENT WATER LEVEL READINGS'));
-		fputcsv($out, array('Date & time', 'Water level (cm)', 'Trend', 'Rate of change (cm/min)', 'Estimated Time to Next Alert Level', 'Official warning status', 'Sensor status', 'Sync status'));
-		if ($history_rows)
+		$columns = array(
+			'report_reference', 'generated_at', 'generated_by', 'reporting_period',
+			'record_type', 'record_datetime', 'metric', 'value', 'unit', 'notes',
+			'water_level_cm', 'trend', 'rate_cm_min', 'estimated_time_to_next_alert_level',
+			'warning_level', 'warning_level_basis', 'sensor_status_at_export', 'sensor_status_basis', 'sync_status',
+			'alert_title', 'alert_status',
+			'acknowledged_at', 'acknowledged_by',
+		);
+		$csv_rows = array();
+		$metadata = array(
+			'report_reference' => $options['reference'],
+			'generated_at' => $options['generated_at'],
+			'generated_by' => $options['generated_by'],
+			'reporting_period' => $period,
+		);
+		$add_row = function ($record_type, $values = array()) use (&$csv_rows, $columns, $metadata) {
+			$csv_rows[] = $this->report_csv_row($columns, $metadata, array_merge(array('record_type' => $record_type), $values));
+		};
+		$current_level = $this->export_number(isset($ctx['monitor']['water_level_cm']) ? $ctx['monitor']['water_level_cm'] : NULL, 2, TRUE);
+		$monitor_online = isset($ctx['monitor']['sensor_status']) && $ctx['monitor']['sensor_status'] === 'online';
+		$add_row('summary', array(
+			'metric' => 'Current water level',
+			'value' => $current_level,
+			'unit' => 'cm',
+			'notes' => $current_level === ''
+				? 'Unavailable; no valid level is available'
+				: ($monitor_online ? 'Live station reading' : 'Last recorded reading; not live'),
+		));
+		$add_row('summary', array(
+			'metric' => 'Warning status',
+			'value' => $this->report_warning_label(isset($ctx['monitor']['warning_level']) ? $ctx['monitor']['warning_level'] : 'unavailable'),
+			'notes' => 'Classified using configured thresholds; starting calibration is provisional',
+		));
+		$current_rate = $this->export_number(isset($ctx['monitor']['rate_cm_min']) ? $ctx['monitor']['rate_cm_min'] : NULL);
+		$add_row('summary', array(
+			'metric' => 'Rate of change',
+			'value' => $current_rate,
+			'unit' => 'cm/min',
+			'notes' => isset($ctx['monitor']['trend_label']) ? $ctx['monitor']['trend_label'] : 'Latest station trend',
+		));
+		$add_row('summary', array(
+			'metric' => 'Estimated time to next alert level',
+			'value' => isset($ctx['monitor']['ett_label']) ? $ctx['monitor']['ett_label'] : 'Unavailable',
+			'notes' => 'Estimate based on the latest trend',
+		));
+		$summary_metrics = array(
+			array('Stored readings', (int) $summary['readings'], 'records'),
+			array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 2, '.', '') : '', 'cm'),
+			array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 2, '.', '') : '', 'cm'),
+			array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 2, '.', '') : '', 'cm'),
+			array('Alert Level 1 (Green) readings', (int) $summary['warning_counts']['green'], 'records'),
+			array('Alert Level 2 (Yellow) readings', (int) $summary['warning_counts']['yellow'], 'records'),
+			array('Alert Level 3 (Red) readings', (int) $summary['warning_counts']['red'], 'records'),
+			array('Active alerts in recent log', count($alerts['active']), 'alerts'),
+			array('Alert events in recent log', count($alerts['all']), 'alerts'),
+		);
+		foreach ($summary_metrics as $metric)
 		{
-			foreach ($history_rows as $row)
+			$add_row('summary', array(
+				'metric' => $metric[0],
+				'value' => $metric[1],
+				'unit' => $metric[2],
+				'notes' => $metric[0] === 'Stored readings' || strpos($metric[0], 'water level') !== FALSE
+					? ($has_readings ? 'Last 30 days' : 'No stored readings in this period')
+					: 'Last 30 days; alert detail below covers latest 20 records across all dates',
+			));
+		}
+		foreach ($history_rows as $row)
+		{
+			$add_row('water_level_reading', array(
+				'record_datetime' => $this->export_datetime(isset($row['ts']) ? $row['ts'] : NULL),
+				'water_level_cm' => $this->export_number(isset($row['water_level_cm']) ? $row['water_level_cm'] : NULL, 2, TRUE),
+				'trend' => isset($row['trend_label']) ? $row['trend_label'] : 'Unavailable',
+				'rate_cm_min' => $this->export_number(isset($row['rate_cm_min']) ? $row['rate_cm_min'] : NULL),
+				'estimated_time_to_next_alert_level' => isset($row['ett_label']) ? $row['ett_label'] : 'Unavailable',
+				'warning_level' => isset($row['warning_label']) ? $row['warning_label'] : 'Warning level unavailable',
+				'warning_level_basis' => 'Retrospective classification using current configured thresholds; calibration requires field validation',
+				'sensor_status_at_export' => isset($row['sensor_label']) ? $row['sensor_label'] : 'Unavailable',
+				'sensor_status_basis' => 'Derived from reading age at export; not stored per reading',
+				'sync_status' => isset($row['sync_status']) ? $row['sync_status'] : 'Unavailable',
+			));
+		}
+		foreach ($alerts['all'] as $alert)
+		{
+			$add_row('flood_alert', array(
+				'record_datetime' => $this->export_datetime(isset($alert['triggered_at']) ? $alert['triggered_at'] : ''),
+				'water_level_cm' => $this->export_number(isset($alert['water_level_cm']) ? $alert['water_level_cm'] : NULL, 2, TRUE),
+				'warning_level' => $this->report_warning_label(isset($alert['warning_level']) ? $alert['warning_level'] : 'unavailable'),
+				'warning_level_basis' => 'Stored flood alert event classification',
+				'alert_title' => isset($alert['title']) ? $alert['title'] : '',
+				'alert_status' => isset($alert['status']) ? ucfirst($alert['status']) : 'Unavailable',
+				'acknowledged_at' => $this->export_datetime(isset($alert['acknowledged_at']) ? $alert['acknowledged_at'] : ''),
+				'acknowledged_by' => isset($alert['acknowledged_by']) ? $alert['acknowledged_by'] : '',
+			));
+		}
+		$filename = 'dulag-operations-report-last-30-days-generated-' . date('Y-m-d') . '.csv';
+		$this->report_csv_download($filename, $columns, $csv_rows);
+	}
+
+	public function reports_export_pdf()
+	{
+		$this->require_admin();
+		$this->load->model('Admin_portal_model');
+		$ctx = $this->Admin_portal_model->portal_context();
+		$since_30 = $this->Admin_portal_model->history_since(30);
+		$summary = $this->Admin_portal_model->analytics_summary($since_30);
+		$history_rows = $this->Admin_portal_model->history_table(0, array('since_ts' => $since_30));
+		$alerts = $this->Admin_portal_model->list_alerts(20);
+		$period = 'Last 30 days through ' . date('Y-m-d');
+		$options = $this->report_options('OPERATIONS', $period, 'All stored readings in period; latest 20 alert events across all dates');
+		$options['threshold_note'] = 'Configured starting thresholds are provisional and require field validation.';
+		$this->load->library('Analytics_report_pdf');
+		$pdf = $this->analytics_report_pdf->render($summary, $ctx['monitor'], $history_rows, $alerts, $options);
+		$this->output
+			->set_header('Content-Type: application/pdf')
+			->set_header('Content-Disposition: attachment; filename=dulag-flood-monitoring-operations-last-30-days-generated-' . date('Y-m-d') . '.pdf')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_output($pdf);
+	}
+
+	public function alerts_export()
+	{
+		$this->require_admin();
+		$this->load->model('Admin_portal_model');
+		$alerts = $this->Admin_portal_model->list_alerts(0);
+		$rows = $alerts['all'];
+		$timestamps = array();
+		foreach ($rows as $row)
+		{
+			$timestamp = isset($row['triggered_at']) ? strtotime($row['triggered_at']) : FALSE;
+			if ($timestamp !== FALSE)
 			{
-				fputcsv($out, array(
-					date('Y-m-d H:i:s', (int) $row['ts']),
-					is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2, '.', '') : 'Not available',
-					$row['trend_label'],
-					is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2, '.', '') : 'Not available',
-					$row['ett_label'],
-					$row['warning_label'],
-					$row['sensor_label'],
-					$row['sync_status'],
-				));
+				$timestamps[] = $timestamp;
 			}
 		}
-		else
+		$period = empty($timestamps)
+			? 'No stored alert events'
+			: date('Y-m-d', min($timestamps)) . ' through ' . date('Y-m-d', max($timestamps));
+		$options = $this->report_options('ALERTS', $period, 'All stored alert events');
+		$columns = array(
+			'report_reference', 'generated_at', 'generated_by', 'reporting_period',
+			'alert_id', 'triggered_at', 'warning_level', 'water_level_cm',
+			'title', 'description', 'status', 'acknowledged_at', 'acknowledged_by',
+		);
+		$csv_rows = array();
+		foreach ($rows as $row)
 		{
-			fputcsv($out, array('No stored readings are available for this period.'));
+			$csv_rows[] = $this->report_csv_row($columns, array(
+				'report_reference' => $options['reference'],
+				'generated_at' => $options['generated_at'],
+				'generated_by' => $options['generated_by'],
+				'reporting_period' => $period,
+			), array(
+				'alert_id' => isset($row['id']) ? (int) $row['id'] : '',
+				'triggered_at' => $this->export_datetime(isset($row['triggered_at']) ? $row['triggered_at'] : ''),
+				'warning_level' => $this->report_warning_label(isset($row['warning_level']) ? $row['warning_level'] : 'unavailable'),
+				'water_level_cm' => $this->export_number(isset($row['water_level_cm']) ? $row['water_level_cm'] : NULL, 2, TRUE),
+				'title' => isset($row['title']) ? $row['title'] : '',
+				'description' => isset($row['body']) ? $row['body'] : '',
+				'status' => isset($row['status']) ? ucfirst($row['status']) : 'Unavailable',
+				'acknowledged_at' => $this->export_datetime(isset($row['acknowledged_at']) ? $row['acknowledged_at'] : ''),
+				'acknowledged_by' => isset($row['acknowledged_by']) ? $row['acknowledged_by'] : '',
+			));
 		}
-		fputcsv($out, array());
-		fputcsv($out, array('RECENT ALERTS'));
-		fputcsv($out, array('Date & time', 'Alert', 'Status'));
-		if ($alerts['all'])
+		$period_slug = empty($timestamps)
+			? 'no-records'
+			: $this->report_period_slug(min($timestamps), max($timestamps));
+		$filename = 'dulag-flood-alert-history-' . $period_slug . '-generated-' . date('Y-m-d') . '.csv';
+		$this->report_csv_download($filename, $columns, $csv_rows);
+	}
+
+	protected function report_csv_download($filename, $columns, $rows)
+	{
+		if ( ! preg_match('/^[a-z0-9][a-z0-9._-]*\.csv$/', $filename))
 		{
-			foreach ($alerts['all'] as $alert)
+			throw new InvalidArgumentException('The report filename is not valid.');
+		}
+		$stream = fopen('php://temp/maxmemory:1048576', 'w+b');
+		if ($stream === FALSE)
+		{
+			throw new RuntimeException('The CSV report could not be opened for writing.');
+		}
+		$this->write_report_csv_row($stream, $columns);
+		foreach ($rows as $row)
+		{
+			$this->write_report_csv_row($stream, $row);
+		}
+		rewind($stream);
+		$csv = stream_get_contents($stream);
+		fclose($stream);
+		if ($csv === FALSE)
+		{
+			throw new RuntimeException('The CSV report could not be read after generation.');
+		}
+
+		$this->output
+			->set_header('Content-Type: text/csv; charset=utf-8')
+			->set_header('Content-Disposition: attachment; filename="' . $filename . '"')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_output($csv);
+	}
+
+	protected function write_report_csv_row($stream, $values)
+	{
+		foreach ($values as $value)
+		{
+			if ($value !== NULL && ! is_scalar($value))
 			{
-				$title = (string) $alert['title'];
-				if (preg_match('/^[\x00-\x20]*[=+\-@]/', $title))
-				{
-					$title = "'" . $title;
-				}
-				$triggered_at = strtotime($alert['triggered_at']);
-				fputcsv($out, array(
-					$triggered_at !== FALSE ? date('Y-m-d H:i:s', $triggered_at) : $alert['triggered_at'],
-					$title,
-					ucfirst($alert['status']),
-				));
+				throw new InvalidArgumentException('CSV report values must be scalar or null.');
 			}
 		}
-		else
+		if (fputcsv($stream, $values, ',', '"', '') === FALSE)
 		{
-			fputcsv($out, array('No alert records are available.'));
+			throw new RuntimeException('A CSV report row could not be written.');
 		}
-		fclose($out);
-		exit;
+	}
+
+	protected function parse_report_date($value)
+	{
+		if ( ! is_scalar($value))
+		{
+			return NULL;
+		}
+		$value = trim((string) $value);
+		if ($value === '')
+		{
+			return NULL;
+		}
+		$date = DateTime::createFromFormat('!Y-m-d', $value);
+		$errors = DateTime::getLastErrors();
+		if ($date === FALSE
+			|| $date->format('Y-m-d') !== $value
+			|| (is_array($errors) && ($errors['warning_count'] > 0 || $errors['error_count'] > 0)))
+		{
+			return NULL;
+		}
+		return $date->getTimestamp();
+	}
+
+	protected function report_period_label($date_from, $date_to)
+	{
+		$from = $date_from !== NULL ? date('Y-m-d', $date_from) : NULL;
+		$to = $date_to !== NULL ? date('Y-m-d', $date_to) : NULL;
+		if ($from !== NULL && $to !== NULL)
+		{
+			return $from . ' through ' . $to;
+		}
+		if ($from !== NULL)
+		{
+			return 'From ' . $from . ' onward';
+		}
+		if ($to !== NULL)
+		{
+			return 'Through ' . $to;
+		}
+		return 'All available stored dates';
+	}
+
+	protected function report_period_slug($date_from, $date_to)
+	{
+		$from = $date_from !== NULL ? date('Y-m-d', $date_from) : 'all-dates';
+		$to = $date_to !== NULL ? date('Y-m-d', $date_to) : 'present';
+		return $from . '-to-' . $to;
+	}
+
+	protected function export_datetime($value)
+	{
+		if ($value === NULL || $value === '' || $value === '—')
+		{
+			return '';
+		}
+		$timestamp = is_numeric($value) ? (int) $value : strtotime((string) $value);
+		return $timestamp === FALSE ? '' : date(DATE_ATOM, $timestamp);
+	}
+
+	protected function export_number($value, $precision = 2, $nonnegative = FALSE)
+	{
+		if ( ! is_numeric($value) || ! is_finite((float) $value) || ($nonnegative && (float) $value < 0))
+		{
+			return '';
+		}
+		return number_format((float) $value, (int) $precision, '.', '');
+	}
+
+	protected function report_options($prefix, $period, $filters = '')
+	{
+		$generated_timestamp = time();
+		$generated_by = $this->session->userdata('auth_name');
+		$generated_by = is_scalar($generated_by) && trim((string) $generated_by) !== ''
+			? trim((string) $generated_by)
+			: 'Not recorded';
+		return array(
+			'generated' => date('Y-m-d H:i:s T', $generated_timestamp),
+			'generated_at' => date(DATE_ATOM, $generated_timestamp),
+			'generated_by' => $generated_by,
+			'reference' => 'DUL-FM-' . strtoupper($prefix) . '-' . date('Ymd-His', $generated_timestamp)
+				. '-' . strtoupper(bin2hex(random_bytes(3))),
+			'reporting_period' => $period,
+			'filters' => $filters,
+		);
+	}
+
+	protected function report_csv_row($columns, $metadata, $values)
+	{
+		$row = array_fill_keys($columns, '');
+		foreach (array_merge($metadata, $values) as $key => $value)
+		{
+			if ( ! array_key_exists($key, $row))
+			{
+				throw new InvalidArgumentException('An export field is not defined in its CSV schema.');
+			}
+			$row[$key] = $value;
+		}
+		return array_values($row);
+	}
+
+	protected function report_warning_label($level)
+	{
+		$labels = array(
+			'green' => 'Alert Level 1 (Green) - Green Warning',
+			'yellow' => 'Alert Level 2 (Yellow) - Yellow Warning',
+			'red' => 'Alert Level 3 (Red) - Red Warning',
+			'below_alert_1' => 'Below Alert Level 1',
+			'unavailable' => 'Unavailable',
+		);
+		return isset($labels[$level]) ? $labels[$level] : 'Warning level unavailable';
 	}
 
 	protected function require_admin()

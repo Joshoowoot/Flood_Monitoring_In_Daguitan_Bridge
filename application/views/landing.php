@@ -45,7 +45,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261204-water-level-m-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261204-water-level-language-layout-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1-type1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261201-footer-mobile-v1">
@@ -106,6 +106,16 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			</nav>
 
 			<div class="topbar__actions">
+				<label class="home-language-picker home-language-picker--topbar">
+					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+					<span data-home-language-label>Language</span>
+					<select class="home-language-picker__select" data-home-language-select aria-label="Choose language">
+						<option value="en">English</option>
+						<option value="tl">Tagalog</option>
+						<option value="war">Waray-Waray</option>
+					</select>
+				</label>
+				<span class="sr-only" data-home-language-status role="status" aria-live="polite"></span>
 				<?php if ( ! empty($auth_role)): ?>
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>"><?php echo html_escape($auth_name); ?></a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
@@ -150,6 +160,15 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 					<a href="<?php echo html_escape($signup_url); ?>">Sign up</a>
 				<?php endif; ?>
 			</nav>
+			<label class="home-language-picker home-language-picker--drawer">
+				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+				<span data-home-language-label>Language</span>
+				<select class="home-language-picker__select" data-home-language-select aria-label="Choose language">
+					<option value="en">English</option>
+					<option value="tl">Tagalog</option>
+					<option value="war">Waray-Waray</option>
+				</select>
+			</label>
 			<a class="btn btn--primary btn--block" href="#monitor">View Live Status</a>
 		</div>
 	</div>
@@ -537,7 +556,8 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-m-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-home-language-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261204-home-language-v4"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>

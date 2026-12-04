@@ -191,6 +191,63 @@ main,
   gap: 0.45rem;
 }
 
+.home-language-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 38px;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid rgba(155, 18, 36, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-language-picker > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--red);
+}
+
+.home-language-picker__select {
+  max-width: 7.2rem;
+  min-height: 30px;
+  padding: 0.2rem 1.1rem 0.2rem 0.15rem;
+  border: 0;
+  border-radius: 6px;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-language-picker::after {
+  position: absolute;
+  right: 0.55rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  pointer-events: none;
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.home-language-picker__select:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.home-language-picker--drawer {
+  display: none;
+}
+
 .topbar__announcement {
   min-width: 0;
   max-width: 30rem;
@@ -1362,11 +1419,72 @@ main {
   .nav-desktop { display: none; }
   .hamburger { display: inline-flex; }
   .topbar__cta { display: none; }
+  .home-language-picker--topbar { display: none; }
+  .home-language-picker--drawer {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.35rem 0.85rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
+  }
+  .home-language-picker--drawer .home-language-picker__select {
+    max-width: none;
+    min-height: 40px;
+    margin-left: auto;
+    padding-right: 1.2rem;
+  }
   .topbar__actions .access-btns { display: flex; }
   .topbar__actions .access-btns .btn {
     min-height: 36px;
     padding: 0.3rem 0.65rem;
     font-size: 0.82rem;
+  }
+}
+
+@media (min-width: 1141px) and (max-width: 1280px) {
+  body.landing-page.landing-home:not(.resident-portal) .home-language-picker--topbar {
+    display: flex !important;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .home-language-picker--drawer {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1140px) {
+  body.landing-page.landing-home:not(.resident-portal) .nav-desktop {
+    display: none !important;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .hamburger {
+    display: inline-flex !important;
+    flex: 0 0 auto;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .topbar__actions > .btn,
+  body.landing-page.landing-home:not(.resident-portal) .topbar__actions .access-btns {
+    display: none !important;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .home-language-picker--topbar {
+    display: none !important;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .home-language-picker--drawer {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.35rem 0.85rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
+  }
+
+  body.landing-page.landing-home:not(.resident-portal) .home-language-picker--drawer .home-language-picker__select {
+    max-width: none;
+    min-height: 40px;
+    margin-left: auto;
+    padding-right: 1.2rem;
   }
 }
 
@@ -4549,6 +4667,15 @@ main {
   min-width: 0;
 }
 
+.landing-page .status-panel__title > div {
+  min-width: 0;
+}
+
+.landing-page .status-panel__kicker,
+.landing-page .status-panel__station {
+  overflow-wrap: anywhere;
+}
+
 .landing-page .status-panel__title-icon {
   width: 42px;
   height: 42px;
@@ -4951,6 +5078,10 @@ main {
   gap: 0.55rem;
 }
 
+.landing-page .status-panel__metric > div {
+  min-width: 0;
+}
+
 .landing-page .status-panel__metric-icon {
   width: 36px;
   height: 36px;
@@ -5134,7 +5265,8 @@ main {
   }
 
   .landing-page .status-panel__kicker {
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .landing-page .status-panel__title-icon {
@@ -6685,6 +6817,10 @@ body.landing-page.about-page:not(.resident-portal) .footer__bar-inner {
   font-variant-numeric: tabular-nums;
 }
 
+.landing-page .status-panel__grid > div:last-child time {
+  white-space: normal;
+}
+
 @media (max-width: 720px) {
   .landing-page .status-panel__reading {
     min-height: 0;
@@ -6693,5 +6829,16 @@ body.landing-page.about-page:not(.resident-portal) .footer__bar-inner {
 
   .landing-page .status-panel__reading .status-panel__level-badge {
     font-size: clamp(1.45rem, 6vw, 1.8rem);
+  }
+}
+
+@media (max-width: 360px) {
+  .landing-page .status-panel__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-page .status-panel__grid > div,
+  .landing-page .status-panel__grid > div:last-child {
+    grid-column: 1 / -1;
   }
 }

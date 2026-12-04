@@ -25,6 +25,32 @@
 				<span>Download CSV</span>
 			</a>
 		</article>
+		<article class="admin-reports-actions__option">
+			<span class="admin-reports-actions__option-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M5 3.5h10l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V3.5Z" /><path d="M14.5 3.5V8H19M8 12h8M8 15h8M8 18h5" /></svg>
+			</span>
+			<div class="admin-reports-actions__option-copy">
+				<h3>Formal PDF report</h3>
+				<p>Print-ready MDRRMO letterhead, reporting details, summaries, and readings.</p>
+			</div>
+			<a class="btn btn--primary admin-reports-actions__button" href="<?php echo site_url('admin/reports_export_pdf'); ?>">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 15.5v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>
+				<span>Download PDF</span>
+			</a>
+		</article>
+		<article class="admin-reports-actions__option">
+			<span class="admin-reports-actions__option-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h8" /></svg>
+			</span>
+			<div class="admin-reports-actions__option-copy">
+				<h3>Complete alert history</h3>
+				<p>Machine-readable CSV of all stored flood alert events and acknowledgements.</p>
+			</div>
+			<a class="btn btn--primary admin-reports-actions__button" href="<?php echo site_url('admin/alerts_export'); ?>">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 15.5v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>
+				<span>Download CSV</span>
+			</a>
+		</article>
 	</div>
 </section>
 

@@ -1,27 +1,17 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
-class History_report_pdf
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'Report_pdf_base.php';
+
+class History_report_pdf extends Report_pdf_base
 {
-	protected $page_width = 792;
-	protected $page_height = 612;
-	protected $margin = 32;
 	protected $row_height = 15;
-	protected $rows_per_page = 25;
+	protected $rows_per_page = 22;
 
 	public function render($rows, $options = array())
 	{
-		$logo_path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR . 'DULAG LOGO.jpg';
-		if ( ! is_file($logo_path) || ! is_readable($logo_path))
-		{
-			throw new RuntimeException('The Dulag seal image is missing or unreadable.');
-		}
-		$logo_data = file_get_contents($logo_path);
-		$logo_info = getimagesize($logo_path);
-		if ($logo_data === FALSE || $logo_info === FALSE || $logo_info[2] !== IMAGETYPE_JPEG)
-		{
-			throw new RuntimeException('The Dulag seal image could not be read as a valid JPEG.');
-		}
+		$logos = $this->load_report_logos();
+		$options['logos'] = $logos;
 
 		$table_page_count = max(1, (int) ceil(count($rows) / $this->rows_per_page));
 		$page_count = 1 + $table_page_count;
@@ -32,7 +22,7 @@ class History_report_pdf
 			$pages[] = $this->render_page($page_rows, $page_index + 2, $page_count, $options);
 		}
 
-		return $this->assemble_pdf($pages, $logo_data, $logo_info[0], $logo_info[1]);
+		return $this->assemble_pdf($pages, $logos);
 	}
 
 	protected function summarize_rows($rows)
@@ -65,19 +55,14 @@ class History_report_pdf
 	protected function render_summary_page($summary, $options, $page_count)
 	{
 		$content = "q\n";
-		$content .= $this->image(36, 20, 52, 52);
-		$content .= $this->text(99, 31, 'REPUBLIC OF THE PHILIPPINES', 'F1', 8, '4B5563');
-		$content .= $this->text(99, 44, 'PROVINCE OF LEYTE | MUNICIPALITY OF DULAG', 'F2', 9, '202124');
-		$content .= $this->text(99, 58, 'MUNICIPAL DISASTER RISK REDUCTION AND MANAGEMENT OFFICE', 'F2', 9, '202124');
-		$content .= $this->text(99, 72, 'Daguitan Bridge Flood Monitoring Station', 'F1', 8, '4B5563');
-		$content .= $this->line(32, 87, 760, 87, '7A1E2C', 1.5);
-
-		$content .= $this->text(32, 111, 'WATER LEVEL MONITORING REPORT', 'F2', 15, '651B2A');
-		$date_range = 'Reading filter | ' . $this->option($options, 'date_from', 'All available dates') . ' - ' . $this->option($options, 'date_to', 'Present');
-		$content .= $this->text(32, 128, $this->fit_text($date_range, 720, 8), 'F1', 8, '343A40');
-		$content .= $this->text(32, 142, 'Warning filter: ' . $this->warning_label($this->option($options, 'warning', '')), 'F1', 8, '343A40');
-		$content .= $this->text(514, 142, 'Generated: ' . $this->option($options, 'generated', date('F j, Y g:i:s A')), 'F1', 8, '343A40');
-		$content .= $this->text(32, 157, 'Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 7, '6B7280');
+		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
+		$content .= $this->render_document_metadata(
+			'WATER LEVEL MONITORING REPORT',
+			'Historical station readings. Warning labels use current configured thresholds; sensor status is age-derived at export, not stored per reading.',
+			$this->option($options, 'reporting_period', 'All available dates'),
+			$options
+		);
+		$content .= $this->text(32, 174, 'Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 7, '6B7280');
 
 		$unavailable = 'Unavailable';
 		$metrics = array(
@@ -89,20 +74,19 @@ class History_report_pdf
 		$x = 32;
 		foreach ($metrics as $metric)
 		{
-			$content .= $this->rect($x, 171, 174, 50, 'F8F5F0');
+			$content .= $this->rect($x, 183, 187, 42, 'F8F5F0');
 			$content .= $this->text($x + 10, 190, $metric[0], 'F1', 7, '6B7280');
-			$content .= $this->text($x + 10, 210, $this->fit_text($metric[1], 154, 11), 'F2', 11, '343A40');
-			$x += 184;
+			$content .= $this->text($x + 10, 212, $this->fit_text($metric[1], 167, 10.5), 'F2', 10.5, '343A40');
+			$x += 197;
 		}
-		$content .= $this->text(32, 237, 'Summary is calculated only from the readings included in this report.', 'F1', 7, '6B7280');
-		$content .= $this->text(32, 257, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 9, '343A40');
-		$content .= $this->legend_item(32, 273, 'Alert Level 1 · Green', '16834a');
-		$content .= $this->legend_item(178, 273, 'Alert Level 2 · Yellow', 'c48a00');
-		$content .= $this->legend_item(350, 273, 'Alert Level 3 · Red', 'c3323c');
+		$content .= $this->text(32, 240, 'Summary is calculated only from the readings included in this report.', 'F1', 7, '6B7280');
+		$content .= $this->text(32, 259, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 9, '343A40');
+		$content .= $this->legend_item(32, 275, 'Alert Level 1 · Green', '16834a');
+		$content .= $this->legend_item(178, 275, 'Alert Level 2 · Yellow', 'c48a00');
+		$content .= $this->legend_item(350, 275, 'Alert Level 3 · Red', 'c3323c');
 		$content .= $this->chart_graphics($options);
-		$content .= $this->line(32, 570, 760, 570, 'D6D0C8', 0.7);
-		$content .= $this->text(32, 588, 'Daquitan Monitor | Summary of included station records', 'F1', 7, '6B7280');
-		$content .= $this->text(660, 588, 'Page 1 of ' . $page_count, 'F1', 7, '6B7280');
+		$content .= $this->render_signature_block(500);
+		$content .= $this->render_report_footer(1, $page_count, $options);
 		$content .= "Q\n";
 		return $content;
 	}
@@ -110,33 +94,27 @@ class History_report_pdf
 	protected function render_page($rows, $page_number, $page_count, $options)
 	{
 		$content = "q\n";
-		$content .= $this->image(36, 20, 52, 52);
-		$content .= $this->text(99, 31, 'REPUBLIC OF THE PHILIPPINES', 'F1', 8, '4B5563');
-		$content .= $this->text(99, 44, 'PROVINCE OF LEYTE | MUNICIPALITY OF DULAG', 'F2', 9, '202124');
-		$content .= $this->text(99, 58, 'MUNICIPAL DISASTER RISK REDUCTION AND MANAGEMENT OFFICE', 'F2', 9, '202124');
-		$content .= $this->text(99, 72, 'Daguitan Bridge Flood Monitoring Station', 'F1', 8, '4B5563');
-		$content .= $this->line(32, 87, 760, 87, '7A1E2C', 1.5);
-
-		$content .= $this->text(32, 111, 'WATER LEVEL MONITORING HISTORY', 'F2', 15, '651B2A');
-		$date_range = 'Monitoring records | ' . $this->option($options, 'date_from', 'All available dates') . ' - ' . $this->option($options, 'date_to', 'Present');
-		$content .= $this->text(32, 128, $this->fit_text($date_range, 720, 8), 'F1', 8, '343A40');
-		$warning = $this->warning_label($this->option($options, 'warning', ''));
-		$content .= $this->text(32, 142, 'Warning filter: ' . $warning, 'F1', 8, '343A40');
-		$content .= $this->text(514, 142, 'Generated: ' . $this->option($options, 'generated', date('F j, Y g:i:s A')), 'F1', 8, '343A40');
-		$content .= $this->text(32, 157, 'Total records: ' . $this->option($options, 'record_count', count($rows)), 'F1', 7, '6B7280');
+		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
+		$content .= $this->render_document_metadata(
+			'WATER LEVEL MONITORING HISTORY',
+			'Historical station readings. Warning labels use current configured thresholds; sensor status is age-derived at export, not stored per reading.',
+			$this->option($options, 'reporting_period', 'All available dates'),
+			$options
+		);
+		$content .= $this->text(32, 174, 'Records on this page: ' . count($rows) . ' | Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 7, '6B7280');
 
 		$columns = array(
-			array('Date / time', 112),
-			array('Water level', 75),
-			array('Trend', 62),
-			array('Rate', 82),
-			array('Est. TT', 115),
-			array('Warning', 100),
-			array('Sensor', 88),
-			array('Sync status', 94),
+			array('Date and time', 120),
+			array('Water level (cm)', 82),
+			array('Trend', 64),
+			array('Rate (cm/min)', 90),
+			array('Next alert estimate', 128),
+			array('Warning level', 120),
+			array('Sensor at export', 88),
+			array('Sync status', 86),
 		);
 		$x = $this->margin;
-		$header_top = 169;
+		$header_top = 183;
 		$header_height = 22;
 		$content .= $this->rect($x, $header_top, $this->page_width - (2 * $this->margin), $header_height, '651B2A');
 		foreach ($columns as $column)
@@ -160,9 +138,9 @@ class History_report_pdf
 				$content .= $this->rect($this->margin, $row_top, $this->page_width - (2 * $this->margin), $this->row_height, $fill);
 				$values = array(
 					date('M j, Y g:i:s A', (int) $row['ts']),
-					is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2) . ' cm' : 'Not available',
+					is_numeric($row['water_level_cm']) ? number_format((float) $row['water_level_cm'], 2) : 'Not available',
 					$row['trend_label'],
-					is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) . ' cm/min' : '—',
+					is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) : 'Not available',
 					$row['ett_label'],
 					$row['warning_label'],
 					$row['sensor_label'],
@@ -171,16 +149,21 @@ class History_report_pdf
 				$x = $this->margin;
 				foreach ($columns as $column_index => $column)
 				{
-					$content .= $this->text($x + 5, $row_top + 10.5, $this->fit_text($values[$column_index], $column[1] - 10, 7), 'F1', 7, '343A40');
+					if ($column_index === 5)
+					{
+						$content .= $this->warning_cell($x + 3, $row_top + 1, $column[1] - 6, $this->row_height - 2, $values[$column_index], $row['warning_level']);
+					}
+					else
+					{
+						$content .= $this->text($x + 5, $row_top + 10.5, $this->fit_text($values[$column_index], $column[1] - 10, 6.7), 'F1', 6.7, '343A40');
+					}
 					$x += $column[1];
 				}
 				$content .= $this->line($this->margin, $row_top + $this->row_height, $this->page_width - $this->margin, $row_top + $this->row_height, 'E5E0D9', 0.35);
 			}
 		}
 
-		$content .= $this->line(32, 570, 760, 570, 'D6D0C8', 0.7);
-		$content .= $this->text(32, 588, 'Daquitan Monitor | Official station records', 'F1', 7, '6B7280');
-		$content .= $this->text(660, 588, 'Page ' . $page_number . ' of ' . $page_count, 'F1', 7, '6B7280');
+		$content .= $this->render_report_footer($page_number, $page_count, $options);
 		$content .= "Q\n";
 
 		return $content;
@@ -216,9 +199,9 @@ class History_report_pdf
 		$max_value = empty($values) ? max($yellow, $red) : max($values);
 		$max_y = max($green * 1.12, $yellow * 1.12, $red * 1.12, ceil($max_value * 1.12 * 2) / 2, 0.5);
 		$left = 78;
-		$right = 750;
+		$right = $this->page_width - $this->margin;
 		$top = 286;
-		$bottom = 482;
+		$bottom = 430;
 		$plot_width = $right - $left;
 		$plot_height = $bottom - $top;
 		$content = $this->rect($left, $top, $plot_width, $plot_height, 'FCFCFB');
@@ -286,15 +269,30 @@ class History_report_pdf
 				}
 				$x = $left + (((float) $point['ts'] - $start) / max(1, $end - $start) * $plot_width);
 				$text_x = max($left, min($right - 36, $x - (strlen($point['label']) * 1.7)));
-				$content .= $this->text($text_x, 495, $this->fit_text($point['label'], 72, 6), 'F1', 6, '687585');
+				$content .= $this->text($text_x, 443, $this->fit_text($point['label'], 72, 6), 'F1', 6, '687585');
 			}
 		}
 
-		$threshold_note = 'Starting thresholds: Alert Level 1 · Green ' . number_format($green, 2) . ' cm | Alert Level 2 · Yellow '
-			. number_format($yellow, 2) . ' cm | Alert Level 3 · Red ' . number_format($red, 2) . ' cm';
-		$content .= $this->text(32, 524, $threshold_note, 'F1', 7, '6B7280');
-		$content .= $this->text(32, 540, 'Chart values are averages of stored readings, grouped by the warning category at each timestamp.', 'F1', 7, '6B7280');
+		$threshold_note = 'Provisional thresholds (cm): Alert Level 1 · Green ' . number_format($green, 2)
+			. ' | Alert Level 2 · Yellow ' . number_format($yellow, 2)
+			. ' | Alert Level 3 · Red ' . number_format($red, 2);
+		$content .= $this->text(32, 462, $this->fit_text($threshold_note, $this->page_width - 64, 6.8), 'F1', 6.8, '6B7280');
+		$content .= $this->text(32, 478, 'Calibration requires field validation. Chart lines show averages of historical readings by warning category.', 'F1', 6.4, '6B7280');
 		return $content;
+	}
+
+	protected function warning_cell($x, $top, $width, $height, $label, $level)
+	{
+		$styles = array(
+			'green' => array('E8F4EC', '12643B'),
+			'yellow' => array('FFF5D9', '805B00'),
+			'red' => array('FDEBED', '9F2430'),
+			'below_alert_1' => array('F1F3F5', '596273'),
+			'unavailable' => array('F1F3F5', '596273'),
+		);
+		$style = isset($styles[$level]) ? $styles[$level] : $styles['unavailable'];
+		return $this->rect($x, $top, $width, $height, $style[0])
+			. $this->text($x + 4, $top + ($height / 2) + 2.5, $this->fit_text($label, $width - 8, 6.2), 'F2', 6.2, $style[1]);
 	}
 
 	protected function dashed_line($x1, $top1, $x2, $top2, $color)
@@ -304,50 +302,14 @@ class History_report_pdf
 		return $this->rgb($color) . " RG 0.8 w [3 2] 0 d " . $x1 . ' ' . $y1 . ' m ' . $x2 . ' ' . $y2 . " l S [] 0 d\n";
 	}
 
-	protected function assemble_pdf($pages, $logo_data, $logo_width, $logo_height)
+	protected function assemble_pdf($pages, $logos)
 	{
-		$objects = array();
-		$objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-		$objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-		$objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-		$objects[5] = '<< /Type /XObject /Subtype /Image /Width ' . (int) $logo_width . ' /Height ' . (int) $logo_height . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen($logo_data) . " >>\nstream\n" . $logo_data . "\nendstream";
-
-		$page_ids = array();
-		foreach ($pages as $index => $content)
-		{
-			$page_id = 6 + ($index * 2);
-			$content_id = $page_id + 1;
-			$page_ids[] = $page_id . ' 0 R';
-			$objects[$page_id] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . $this->page_width . ' ' . $this->page_height . '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im0 5 0 R >> >> /Contents ' . $content_id . ' 0 R >>';
-			$objects[$content_id] = '<< /Length ' . strlen($content) . " >>\nstream\n" . $content . "endstream";
-		}
-		$objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $page_ids) . '] /Count ' . count($pages) . ' >>';
-		ksort($objects);
-
-		$pdf = "%PDF-1.4\n";
-		$offsets = array(0);
-		foreach ($objects as $object_id => $object)
-		{
-			$offsets[$object_id] = strlen($pdf);
-			$pdf .= $object_id . " 0 obj\n" . $object . "\nendobj\n";
-		}
-
-		$xref_offset = strlen($pdf);
-		$object_count = max(array_keys($objects)) + 1;
-		$pdf .= "xref\n0 " . $object_count . "\n0000000000 65535 f \n";
-		for ($object_id = 1; $object_id < $object_count; $object_id++)
-		{
-			$pdf .= sprintf("%010d 00000 n \n", isset($offsets[$object_id]) ? $offsets[$object_id] : 0);
-		}
-		$pdf .= "trailer\n<< /Size " . $object_count . " /Root 1 0 R >>\nstartxref\n" . $xref_offset . "\n%%EOF";
-
-		return $pdf;
+		return parent::assemble_pdf($pages, $logos);
 	}
 
-	protected function image($x, $top, $width, $height)
+	protected function image($x, $top, $width, $height, $resource = 'Im0')
 	{
-		$bottom = $this->page_height - $top - $height;
-		return "q\n" . $width . " 0 0 " . $height . ' ' . $x . ' ' . $bottom . " cm\n/Im0 Do\nQ\n";
+		return parent::image($x, $top, $width, $height, $resource);
 	}
 
 	protected function text($x, $top, $text, $font, $size, $color)
@@ -375,7 +337,7 @@ class History_report_pdf
 		$text = (string) $text;
 		if (function_exists('iconv'))
 		{
-			$converted = iconv('UTF-8', 'Windows-1252//TRANSLIT', $text);
+			$converted = @iconv('UTF-8', 'Windows-1252//TRANSLIT', $text);
 			if ($converted !== FALSE)
 			{
 				$text = $converted;
@@ -387,13 +349,7 @@ class History_report_pdf
 
 	protected function fit_text($text, $width, $font_size)
 	{
-		$text = (string) $text;
-		$max_chars = max(1, (int) floor($width / ($font_size * 0.55)));
-		if (strlen($text) > $max_chars)
-		{
-			$text = substr($text, 0, max(1, $max_chars - 3)) . '...';
-		}
-		return $text;
+		return parent::fit_text($text, $width, $font_size);
 	}
 
 	protected function option($options, $key, $default)
@@ -405,9 +361,11 @@ class History_report_pdf
 	{
 		$labels = array(
 			''       => 'All levels',
-			'green'  => 'Alert Level 1 · Green Warning',
-			'yellow' => 'Alert Level 2 · Yellow Warning',
-			'red'    => 'Alert Level 3 · Red Warning',
+			'green'  => 'Alert Level 1 (Green) - Green Warning',
+			'yellow' => 'Alert Level 2 (Yellow) - Yellow Warning',
+			'red'    => 'Alert Level 3 (Red) - Red Warning',
+			'below_alert_1' => 'Below Alert Level 1',
+			'unavailable' => 'Unavailable',
 		);
 		return isset($labels[$warning]) ? $labels[$warning] : 'Unrecognized filter';
 	}

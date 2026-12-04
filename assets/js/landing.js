@@ -721,6 +721,7 @@
         const expanded = body.classList.contains("is-expanded");
         const title = document.createElement("p");
         title.className = a.active ? `status-badge status-badge--${a.level || "yellow"}` : "announce-card__empty";
+        title.dataset.homeLanguageExclude = "";
         title.textContent = a.title;
         const scope = document.createElement("p");
         scope.id = "announceScope";
@@ -729,6 +730,7 @@
         const copy = document.createElement("p");
         copy.id = "announceCopy";
         copy.className = "live-advisory__copy";
+        copy.dataset.homeLanguageExclude = "";
         copy.textContent = a.body;
         const toggle = document.createElement("button");
         toggle.className = "live-advisory__toggle";
