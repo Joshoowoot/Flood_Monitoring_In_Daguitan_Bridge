@@ -8,7 +8,7 @@ $barangays = isset($barangays) && is_array($barangays) ? $barangays : array();
 $error = isset($error) ? $error : '';
 $auth_mode = (isset($auth_mode) && $auth_mode === 'signup') ? 'signup' : 'signin';
 $is_signup = ($auth_mode === 'signup');
-$asset_v = '20261204-resident-phone-format-v2';
+$asset_v = '20261207-resident-password-recovery-v1';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -116,6 +116,7 @@ $asset_v = '20261204-resident-phone-format-v2';
 								</label>
 								<button class="btn btn--primary btn--block auth-submit" type="submit" data-default-label="Sign in">Sign in</button>
 							</form>
+							<p class="auth-switch auth-forgot-password"><a href="<?php echo site_url('forgot-password'); ?>">Forgot password?</a></p>
 							<p class="auth-switch">New here? <button type="button" class="auth-switch__btn" data-auth-mode="signup">Create an account</button></p>
 						</div>
 

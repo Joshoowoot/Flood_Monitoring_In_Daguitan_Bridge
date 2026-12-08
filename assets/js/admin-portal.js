@@ -9,6 +9,10 @@
   var liveChartState = null;
   var livePeriodButtons = document.querySelectorAll('[data-live-period]');
 
+  function translateChartText(text) {
+    return typeof window.DAGUITAN_TRANSLATE === 'function' ? window.DAGUITAN_TRANSLATE(text) : text;
+  }
+
   if (loginNotice) {
     window.setTimeout(function () {
       loginNotice.classList.add('is-dismissing');
@@ -159,12 +163,12 @@
       ctx.textAlign = 'center';
       ctx.fillText(formatChartTime(start + windowSeconds / 2), pad.l + innerW / 2, h - 8);
       ctx.textAlign = 'right';
-      ctx.fillText('Now', w - pad.r, h - 8);
+      ctx.fillText(translateChartText('Now'), w - pad.r, h - 8);
       ctx.textAlign = 'left';
     } else {
-      ctx.fillText('60 min ago', pad.l, h - 7);
+      ctx.fillText(translateChartText('60 min ago'), pad.l, h - 7);
       ctx.textAlign = 'right';
-      ctx.fillText('Now', w - pad.r, h - 7);
+      ctx.fillText(translateChartText('Now'), w - pad.r, h - 7);
       ctx.textAlign = 'left';
     }
 
@@ -216,8 +220,9 @@
         year: 'numeric', month: 'short', day: 'numeric',
         hour: 'numeric', minute: '2-digit', second: '2-digit'
       });
-      tooltip.textContent = time + ' · Average ' + level.toFixed(2) + ' cm · Range '
-        + low.toFixed(2) + '–' + high.toFixed(2) + ' cm · ' + count + (count === 1 ? ' reading' : ' readings');
+      tooltip.textContent = time + ' · ' + translateChartText('Average') + ' ' + level.toFixed(2) + ' cm · '
+        + translateChartText('Range') + ' ' + low.toFixed(2) + '–' + high.toFixed(2) + ' cm · ' + count
+        + ' ' + translateChartText(count === 1 ? 'reading' : 'readings');
       tooltip.hidden = false;
       var plotRect = plot.getBoundingClientRect();
       var left = event.clientX - plotRect.left + 12;
@@ -776,6 +781,10 @@
     var selected = document.querySelector('[data-history-period][aria-pressed="true"]');
     return selected ? selected.getAttribute('data-history-period') : 'week';
   }
+  window.addEventListener('daguitan-language-change', function () {
+    drawChart();
+    drawHistoryChart(selectedHistoryPeriod());
+  });
   function updateHistoryPdfPeriod(periodKey) {
     if (!historyPdfLink) return;
     var url = new URL(historyPdfLink.href, window.location.href);

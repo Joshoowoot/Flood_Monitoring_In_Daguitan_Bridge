@@ -754,6 +754,8 @@ class Portal extends CI_Controller {
 		$base = rtrim(base_url(), '/');
 		$this->load->model('Evacuation_center_model');
 		$this->load->model('Hazard_model');
+		$this->load->model('Monitor_model');
+		$live = $this->Monitor_model->get_status();
 		$centers = array();
 		foreach ($this->Evacuation_center_model->all() as $center)
 		{
@@ -777,6 +779,7 @@ class Portal extends CI_Controller {
 			'logout_url' => site_url('auth/logout'),
 			'portal_url' => site_url('portal'),
 			'centers' => $centers,
+			'monitor' => $live['monitor'],
 			'barangays' => $this->Hazard_model->barangays(),
 			'resident_barangay' => (string) $this->session->userdata('auth_barangay'),
 			'hazards' => array_values(array_filter($this->Hazard_model->all(), function ($hazard) {

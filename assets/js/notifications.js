@@ -16,6 +16,24 @@
   var actionStatus = document.getElementById('notifyActionStatus');
   var pushStatus = document.getElementById('notifyPushStatus');
   var pushButton = document.getElementById('notifyPushButton');
+  var pushTestButton = document.getElementById('notifyPushTestButton');
+  var pushTestRow = document.getElementById('notifyPushTestRow');
+  var pushTestStatus = document.getElementById('notifyPushTestStatus');
+  var pushOptin = document.getElementById('pushOptin');
+  var pushOptinMessage = document.getElementById('pushOptinMessage');
+  var pushOptinEnable = document.getElementById('pushOptinEnable');
+  var pushOptinClose = document.getElementById('pushOptinClose');
+  var pushOptinDismissed = false;
+  if (pushOptin && document.body) {
+    document.body.appendChild(pushOptin);
+  }
+  if (pushOptin) {
+    try {
+      pushOptinDismissed = window.sessionStorage.getItem('daguitanPushOptinDismissed') === '1';
+    } catch (error) {
+      console.warn('Push prompt dismissal could not be restored.', error);
+    }
+  }
   var open = false;
   var filter = 'all';
   var itemsCache = [];
@@ -354,6 +372,11 @@
     });
   }
 
+  function setPushTestAvailable(available) {
+    if (pushTestButton) pushTestButton.hidden = !available;
+    if (pushTestRow) pushTestRow.hidden = !available;
+  }
+
   function setPushStatus(message, buttonLabel, showButton) {
     if (pushStatus) pushStatus.textContent = message;
     if (pushButton) {
@@ -362,6 +385,19 @@
       pushButton.disabled = false;
       pushButton.classList.remove('is-busy');
     }
+  }
+
+  function setPushOptin(message, buttonLabel, action) {
+    if (!pushOptin || !pushOptinMessage || !pushOptinEnable) return;
+    if (pushOptinDismissed || !message || !buttonLabel) {
+      pushOptin.hidden = true;
+      return;
+    }
+    pushOptinMessage.textContent = message;
+    pushOptinEnable.textContent = buttonLabel;
+    pushOptinEnable.dataset.label = buttonLabel;
+    pushOptinEnable.dataset.action = action || 'enable';
+    pushOptin.hidden = false;
   }
 
   function applicationServerKey(value) {
@@ -373,6 +409,9 @@
   }
 
   function getPushRegistration() {
+    if (!window.isSecureContext) {
+      return Promise.reject(new Error('Push notifications require HTTPS. Open this site using its secure HTTPS address.'));
+    }
     if (!navigator.serviceWorker || !window.PushManager) {
       return Promise.reject(new Error('This browser does not support web push alerts.'));
     }
@@ -387,18 +426,30 @@
   function saveCurrentSubscription(subscription) {
     return pushPost({ action: 'subscribe', subscription: subscription.toJSON() })
       .then(function () {
-        setPushStatus('Push alerts are on for this device.', 'Turn off', true);
+        setPushStatus('Push notifications are enabled on this device. Keep browser notifications allowed and internet access available for background delivery.', 'Turn off on this device', true);
+        setPushTestAvailable(true);
+        setPushOptin('', '', '');
       });
   }
 
   function refreshPushStatus() {
     if (!pushStatus || !pushButton) return;
     if (!('Notification' in window) || !navigator.serviceWorker || !window.PushManager) {
-      setPushStatus('This browser does not support push alerts. In-app notifications remain available.', '', false);
+      setPushStatus('This browser does not support web push. In-app notifications remain available.', '', false);
+      setPushTestAvailable(false);
+      setPushOptin('', '', '');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setPushStatus('Push notifications require HTTPS. Open this site using its secure HTTPS address.', '', false);
+      setPushTestAvailable(false);
+      setPushOptin('', '', '');
       return;
     }
     if (!cfg.pushStatusUrl || !cfg.pushSubscriptionUrl) {
       setPushStatus('Push alerts are unavailable. In-app notifications remain available.', '', false);
+      setPushTestAvailable(false);
+      setPushOptin('', '', '');
       return;
     }
 
@@ -410,25 +461,35 @@
       .then(function (data) {
         if (!data || !data.ok || !data.push || !data.push.configured) {
           setPushStatus('Push delivery is not configured on this server. In-app notifications remain available.', '', false);
+          setPushTestAvailable(false);
+          setPushOptin('', '', '');
           return;
         }
         if (Notification.permission === 'denied') {
-          setPushStatus('Browser push is blocked. In-page alerts still work while this tab is open. Allow Notifications in this site’s browser settings for alerts when you are away.', 'Check again', true);
+          setPushStatus('Notifications are blocked. In Chrome, open this site’s permissions (site controls beside the address bar), set Notifications to Allow, then tap Check again. In-page alerts still work while this tab is open.', 'Check again', true);
+          setPushTestAvailable(false);
+          setPushOptin('Notifications are blocked for this site. Change this site’s notification permission in your browser settings, then check again.', 'Check again', 'check');
           return;
         }
         return getPushRegistration().then(function (registration) {
           return registration.pushManager.getSubscription().then(function (subscription) {
             if (subscription) return saveCurrentSubscription(subscription);
             if (Notification.permission === 'granted') {
-              setPushStatus('Push alerts are allowed but are not enabled on this device.', 'Enable on this device', true);
+              setPushStatus('Permission is allowed. Enable Push Notifications on this device to register it for alerts.', 'Enable Push Notifications', true);
+              setPushTestAvailable(false);
+              setPushOptin('Finish setting up this device to receive flood alerts and urgent advisories when the portal is closed.', 'Finish setup', 'enable');
               return;
             }
-            setPushStatus('Get flood alerts even when this page is closed.', 'Enable on this device', true);
+            setPushStatus('Enable notifications to receive flood alerts and important advisories when this portal is closed. Your browser and device must allow background notifications.', 'Enable Push Notifications', true);
+            setPushTestAvailable(false);
+            setPushOptin('Get flood alerts and important advisories even when the portal is closed. Tap below, then choose Allow in your browser.', 'Enable notifications', 'enable');
           });
         });
       })
       .catch(function (error) {
-        setPushStatus('Push alerts could not be checked. In-app notifications remain available.', 'Try again', true);
+        setPushStatus(error.message || 'Push alerts could not be checked. In-app notifications remain available.', 'Try again', true);
+        setPushTestAvailable(false);
+        setPushOptin('', '', '');
         console.warn('Push notification status could not be loaded.', error);
       });
   }
@@ -438,6 +499,10 @@
     pushButton.disabled = true;
     pushButton.classList.add('is-busy');
     pushButton.textContent = 'Working…';
+    if (pushOptinEnable) {
+      pushOptinEnable.disabled = true;
+      pushOptinEnable.textContent = 'Working…';
+    }
 
     var permission = Notification.permission === 'granted'
       ? Promise.resolve('granted')
@@ -445,9 +510,16 @@
     permission.then(function (result) {
       if (result !== 'granted') {
         setPushStatus(result === 'denied'
-          ? 'Browser push is blocked. In-page alerts still work while this tab is open. Allow Notifications in this site’s browser settings for alerts when you are away.'
+          ? 'Notifications are blocked. In Chrome, open this site’s permissions (site controls beside the address bar), set Notifications to Allow, then tap Check again. In-page alerts still work while this tab is open.'
           : 'Push alerts were not enabled. You can choose to enable them later.',
-        result === 'denied' ? 'Check again' : 'Enable on this device', true);
+        result === 'denied' ? 'Check again' : 'Enable Push Notifications', true);
+        setPushOptin(
+          result === 'denied'
+            ? 'Notifications are blocked for this site. Change this site’s notification permission in your browser settings, then check again.'
+            : 'Notifications were not enabled. You can allow them later to receive alerts when the portal is closed.',
+          result === 'denied' ? 'Check again' : 'Enable notifications',
+          result === 'denied' ? 'check' : 'enable'
+        );
         return;
       }
 
@@ -473,11 +545,16 @@
         });
     }).catch(function (error) {
       setPushStatus(error.message || 'Push alerts could not be enabled. Please try again.', 'Try again', true);
+      setPushOptin(error.message || 'Push alerts could not be enabled. Try again.', 'Try again', 'enable');
       console.warn('Push alerts could not be enabled.', error);
     }).finally(function () {
       if (pushButton) {
         pushButton.disabled = false;
         pushButton.classList.remove('is-busy');
+      }
+      if (pushOptinEnable) {
+        pushOptinEnable.disabled = false;
+        pushOptinEnable.textContent = pushOptinEnable.dataset.label || 'Enable notifications';
       }
     });
   }
@@ -490,14 +567,16 @@
     getPushRegistration().then(function (registration) {
       return registration.pushManager.getSubscription().then(function (subscription) {
         if (!subscription) {
-          setPushStatus('Push alerts are off for this device.', 'Enable on this device', true);
+          setPushStatus('Push alerts are off for this device.', 'Enable Push Notifications', true);
+          setPushTestAvailable(false);
           return;
         }
         return pushPost({ action: 'unsubscribe', endpoint: subscription.endpoint })
           .then(function () { return subscription.unsubscribe(); })
           .then(function (removed) {
             if (!removed) throw new Error('The browser could not turn off this subscription.');
-            setPushStatus('Push alerts are off for this device.', 'Enable on this device', true);
+            setPushStatus('Push alerts are off for this device.', 'Enable Push Notifications', true);
+            setPushTestAvailable(false);
           });
       });
     }).catch(function (error) {
@@ -523,6 +602,75 @@
       }
     });
     refreshPushStatus();
+  }
+
+  if (pushOptinEnable) {
+    pushOptinEnable.addEventListener('click', function () {
+      if (pushOptinEnable.disabled) return;
+      if (pushOptinEnable.dataset.action === 'check') {
+        refreshPushStatus();
+      } else {
+        enablePush();
+      }
+    });
+  }
+
+  if (pushOptinClose) {
+    pushOptinClose.addEventListener('click', function () {
+      pushOptinDismissed = true;
+      pushOptin.hidden = true;
+      try {
+        window.sessionStorage.setItem('daguitanPushOptinDismissed', '1');
+      } catch (error) {
+        console.warn('Push prompt dismissal could not be saved.', error);
+      }
+    });
+  }
+
+  if (pushTestButton) {
+    pushTestButton.addEventListener('click', function () {
+      if (pushTestButton.disabled || !cfg.pushTestUrl) return;
+      pushTestButton.disabled = true;
+      pushTestButton.classList.add('is-busy');
+      pushTestButton.textContent = 'Sending…';
+      if (pushTestStatus) {
+        pushTestStatus.hidden = false;
+        pushTestStatus.textContent = 'Sending a test to this administrator’s subscribed devices…';
+      }
+      fetch(cfg.pushTestUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: '{}'
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok || !data.ok) {
+            var message = data.error === 'no_active_subscription'
+              ? 'No subscribed administrator device was found. Enable Push Notifications on the device first.'
+              : data.error === 'test_rate_limited'
+                ? 'Please wait one minute before sending another test.'
+                : data.error === 'push_not_configured'
+                  ? 'Push delivery is not configured on this server.'
+                  : 'The test could not be delivered. Check the server logs and VAPID configuration.';
+            throw new Error(message);
+          }
+          if (pushTestStatus) {
+            pushTestStatus.hidden = false;
+            pushTestStatus.textContent = 'Test push sent to ' + data.sent + ' subscribed device(s). Check the device notification panel.';
+          }
+        });
+      }).catch(function (error) {
+        if (pushTestStatus) {
+          pushTestStatus.hidden = false;
+          pushTestStatus.textContent = error.message || 'The test notification could not be sent.';
+        }
+        console.warn('Administrator push test failed.', error);
+      }).finally(function () {
+        pushTestButton.disabled = false;
+        pushTestButton.classList.remove('is-busy');
+        pushTestButton.textContent = 'Send test notification';
+      });
+    });
   }
 
   function markRead(id) {

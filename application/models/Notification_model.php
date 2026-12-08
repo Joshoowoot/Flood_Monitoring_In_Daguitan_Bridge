@@ -121,7 +121,7 @@ class Notification_model extends CI_Model {
 			}
 			catch (Throwable $error)
 			{
-				log_message('error', 'Push delivery failed for notification ' . (int) $this->db->insert_id() . ': ' . $error->getMessage());
+				log_message('error', 'Push delivery failed for notification ' . (int) $this->db->insert_id() . ' (' . get_class($error) . ').');
 			}
 		}
 		return $created;
@@ -192,12 +192,30 @@ class Notification_model extends CI_Model {
 			INNER JOIN `users` u ON u.id = ps.user_id
 			WHERE ps.audience = ? AND u.role = ?';
 		$params = array($audience, $audience);
-		if ($audience === 'user' && $recipient_user_id !== NULL)
+		if ($recipient_user_id !== NULL)
 		{
 			$sql .= ' AND ps.user_id = ?';
 			$params[] = (int) $recipient_user_id;
 		}
 		return $this->db->query($sql, $params)->result_array();
+	}
+
+	public function send_admin_push_test($admin_user_id)
+	{
+		if ((int) $admin_user_id <= 0)
+		{
+			return array('sent' => 0, 'failed' => 0);
+		}
+		try
+		{
+			$this->load->library('web_push_service');
+			return $this->web_push_service->send_test_notification((int) $admin_user_id);
+		}
+		catch (Throwable $error)
+		{
+			log_message('error', 'Admin push test failed for user ' . (int) $admin_user_id . ' (' . get_class($error) . ').');
+			return array('sent' => 0, 'failed' => 1);
+		}
 	}
 
 	public function delete_push_subscription_by_endpoint($endpoint)
@@ -394,17 +412,34 @@ class Notification_model extends CI_Model {
 		}
 		$title = isset($row['title']) ? $row['title'] : 'MDRRMO advisory';
 		$body = isset($row['body']) ? $row['body'] : '';
-		if (strlen($body) > 180)
+		if (function_exists('mb_strlen') && mb_strlen($body, 'UTF-8') > 180)
 		{
-			$body = substr($body, 0, 177) . '…';
+			$body = mb_substr($body, 0, 177, 'UTF-8') . '…';
 		}
+		elseif (strlen($body) > 180)
+		{
+			$body = substr($body, 0, 177) . '...';
+		}
+		$level_labels = array(
+			'green' => 'Alert Level 1 · Green Warning',
+			'yellow' => 'Alert Level 2 · Yellow Warning',
+			'red' => 'Alert Level 3 · Red Warning',
+		);
+		$level = isset($row['level']) ? (string) $row['level'] : 'info';
+		$level_prefix = isset($level_labels[$level]) ? $level_labels[$level] . ': ' : '';
 		$barangay = isset($row['barangay']) ? trim((string) $row['barangay']) : '';
+		$image_url = '';
+		if (isset($row['images'][0]) && is_string($row['images'][0])
+			&& preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $row['images'][0]))
+		{
+			$image_url = site_url('announcement-image/' . $row['images'][0]);
+		}
 		if ($barangay !== '')
 		{
 			$this->notify_barangay_users(
 				$barangay,
 				'announcement',
-				'New advisory for your barangay: ' . $title,
+				$level_prefix . 'New advisory for your barangay: ' . $title,
 				$body !== '' ? $body : 'MDRRMO Dulag posted a new announcement.',
 				site_url('portal/announcements'),
 				(int) $row['id'],
@@ -425,14 +460,14 @@ class Notification_model extends CI_Model {
 			$delivered = FALSE;
 			foreach ($user_ids as $recipient)
 			{
-				$delivered = $this->push_existing_notification('user', 'announcement', (int) $row['id'], (int) $recipient['recipient_user_id']) || $delivered;
+				$delivered = $this->push_existing_notification('user', 'announcement', (int) $row['id'], (int) $recipient['recipient_user_id'], $image_url) || $delivered;
 			}
 			return $delivered;
 		}
 
 		$this->notify_all_users(
 			'announcement',
-			'New advisory: ' . $title,
+			$level_prefix . 'New advisory: ' . $title,
 			$body !== '' ? $body : 'MDRRMO Dulag posted a new announcement.',
 			site_url('portal#alerts'),
 			(int) $row['id'],
@@ -440,7 +475,7 @@ class Notification_model extends CI_Model {
 			FALSE
 		);
 		return $send_push
-			? $this->push_existing_notification('user', 'announcement', (int) $row['id'], NULL)
+			? $this->push_existing_notification('user', 'announcement', (int) $row['id'], NULL, $image_url)
 			: FALSE;
 	}
 
@@ -479,7 +514,7 @@ class Notification_model extends CI_Model {
 		return $created;
 	}
 
-	protected function push_existing_notification($audience, $type, $ref_id, $recipient_user_id)
+	protected function push_existing_notification($audience, $type, $ref_id, $recipient_user_id, $image_url = NULL)
 	{
 		if ($audience === 'user' && ! $this->resident_push_enabled())
 		{
@@ -512,13 +547,14 @@ class Notification_model extends CI_Model {
 				$row['body'],
 				$row['link'],
 				$type,
-				$recipient_user_id
+				$recipient_user_id,
+				$image_url
 			);
-			return ! empty($result['sent']);
+			return ! empty($result['sent']) && empty($result['failed']);
 		}
 		catch (Throwable $error)
 		{
-			log_message('error', 'Push delivery failed for notification ' . (int) $row['id'] . ': ' . $error->getMessage());
+			log_message('error', 'Push delivery failed for notification ' . (int) $row['id'] . ' (' . get_class($error) . ').');
 			return FALSE;
 		}
 	}
@@ -580,6 +616,39 @@ class Notification_model extends CI_Model {
 			$title,
 			site_url('portal#alerts'),
 			(int) $alert_id,
+			7200
+		);
+	}
+
+	public function on_flood_alert_cleared($previous_level, $record_uid)
+	{
+		$labels = array(
+			'green' => 'Alert Level 1 · Green Warning',
+			'yellow' => 'Alert Level 2 · Yellow Warning',
+			'red' => 'Alert Level 3 · Red Warning',
+		);
+		if ( ! isset($labels[$previous_level]) || ! is_string($record_uid) || $record_uid === '')
+		{
+			return FALSE;
+		}
+
+		$reading = $this->db
+			->select('id')
+			->where('record_uid', $record_uid)
+			->get('water_readings')
+			->row_array();
+		if ( ! $reading || empty($reading['id']))
+		{
+			log_message('error', 'Could not associate flood alert clearance with its saved water reading.');
+			return FALSE;
+		}
+
+		return $this->notify_all_users(
+			'flood_alert',
+			'Flood alert level lowered',
+			'The water level has fallen below Alert Level 1 after ' . $labels[$previous_level] . '. Current classification: Normal. Continue to follow MDRRMO guidance.',
+			site_url('portal#alerts'),
+			(int) $reading['id'],
 			7200
 		);
 	}

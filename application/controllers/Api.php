@@ -281,6 +281,59 @@ class Api extends CI_Controller {
 		return $this->json(array('ok' => FALSE, 'error' => 'invalid_action'), 400);
 	}
 
+	public function notifications_push_test()
+	{
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'method_not_allowed'), 405);
+		}
+		if ( ! $this->is_same_origin_request())
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'invalid_origin'), 403);
+		}
+		if ($this->session->userdata('auth_role') !== 'admin')
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'unauthorized'), 403);
+		}
+
+		$this->load->library('web_push_service');
+		if (empty($this->web_push_service->client_config()['configured']))
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'push_not_configured'), 503);
+		}
+		$this->load->model('Notification_model');
+		$admin_user_id = $this->Notification_model->resolve_user_id_from_session();
+		if ($admin_user_id <= 0)
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'unauthorized'), 401);
+		}
+		$last_test_at = (int) $this->session->userdata('push_test_sent_at');
+		if ($last_test_at > time() - 60)
+		{
+			return $this->json(array('ok' => FALSE, 'error' => 'test_rate_limited'), 429);
+		}
+
+		$result = $this->Notification_model->send_admin_push_test($admin_user_id);
+		if (! empty($result['sent']) || ! empty($result['failed']))
+		{
+			$this->session->set_userdata('push_test_sent_at', time());
+		}
+		if (empty($result['sent']))
+		{
+			if (empty($result['failed']))
+			{
+				return $this->json(array('ok' => FALSE, 'error' => 'no_active_subscription'), 409);
+			}
+			return $this->json(array('ok' => FALSE, 'error' => 'push_delivery_failed'), 502);
+		}
+
+		return $this->json(array(
+			'ok' => TRUE,
+			'sent' => (int) $result['sent'],
+			'failed' => (int) $result['failed'],
+		));
+	}
+
 	protected function is_same_origin_request()
 	{
 		$origin = $this->input->server('HTTP_ORIGIN');
@@ -347,7 +400,19 @@ class Api extends CI_Controller {
 			if ( ! empty($result['ok']) && empty($result['duplicate']) && isset($result['monitor']))
 			{
 				$this->load->model('Admin_portal_model');
-				$this->Admin_portal_model->sync_alerts_from_monitor($result['monitor']);
+				$this->Admin_portal_model->sync_alerts_from_monitor(
+					$result['monitor'],
+					NULL,
+					isset($previous_warning_level) ? $previous_warning_level : NULL
+				);
+				if (isset($previous_warning_level, $result['monitor']['warning_level'])
+					&& in_array($previous_warning_level, array('green', 'yellow', 'red'), TRUE)
+					&& $result['monitor']['warning_level'] === 'normal'
+					&& ! empty($result['record_uid']))
+				{
+					$this->load->model('Notification_model');
+					$this->Notification_model->on_flood_alert_cleared($previous_warning_level, $result['record_uid']);
+				}
 			}
 			if ( ! empty($result['ok'])
 				&& empty($result['duplicate'])

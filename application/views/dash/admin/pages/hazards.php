@@ -203,7 +203,7 @@ $initial_type_config = isset($hazard_types[$initial_type]) ? $hazard_types[$init
 </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
+<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v7"></script>
 <script>
 (function () {
 	var imageInput = document.getElementById('hazardImage');

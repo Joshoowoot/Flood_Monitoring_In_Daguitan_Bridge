@@ -63,15 +63,15 @@ $portal_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261203-color-alert-levels-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261121-weather-location-ui-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-portal.css?v=20261204-portal-layout-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-portal.css?v=20261205-station-popup-v1">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v24-map-filters">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v26-alert-cube-v1">
 </head>
 <body class="portal-page resident-portal resident-dashboard">
 
@@ -93,6 +93,7 @@ $portal_hazard_icon_paths = array(
 		<div class="topbar__inner">
 			<?php $this->load->view('partials/resident_mobile_identity'); ?>
 			<div class="topbar__actions">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentDashboard', 'picker_variant' => 'resident')); ?>
 				<?php $this->load->view('partials/notifications_bell'); ?>
 				<button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false">
 					<span></span><span></span><span></span>
@@ -124,6 +125,9 @@ $portal_hazard_icon_paths = array(
 				<a href="<?php echo site_url('portal/profile'); ?>"><span class="resident-sidebar__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span>My Profile</span></a>
 				<a href="<?php echo site_url('portal/help'); ?>"><span class="resident-sidebar__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1 .8-1.7 1.2-1.7 2.6M12 17h.01"/></svg></span><span>Help / How to Use</span></a>
 			</nav>
+			<div class="resident-sidebar__language">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentDashboardSidebar', 'picker_variant' => 'resident')); ?>
+			</div>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
 		</aside>
 		<div class="resident-sidebar-backdrop" id="residentSidebarBackdrop" hidden></div>
@@ -355,6 +359,26 @@ $portal_hazard_icon_paths = array(
 						<span>Dulag boundary</span>
 					</button>
 					</div>
+					<div class="resident-official-hazard-layers" id="portalOfficialHazardLayers" role="group" aria-labelledby="portalOfficialHazardLayersTitle">
+						<div class="resident-official-hazard-layers__intro">
+							<strong id="portalOfficialHazardLayersTitle">Official hazard overlays</strong>
+							<p id="portalOfficialHazardOverlayNote">Optional reference layers from the Mines and Geosciences Bureau. They show susceptibility, not live conditions or official warnings.</p>
+						</div>
+						<div class="resident-official-hazard-layers__options">
+							<label class="resident-official-hazard-layers__option">
+								<input type="checkbox" data-hazard-overlay="flood" aria-describedby="portalOfficialHazardOverlayNote">
+								<span class="resident-official-hazard-layers__swatch resident-official-hazard-layers__swatch--flood" aria-hidden="true"></span>
+								<span>Flood susceptibility (MGB)</span>
+							</label>
+							<label class="resident-official-hazard-layers__option">
+								<input type="checkbox" data-hazard-overlay="landslide" aria-describedby="portalOfficialHazardOverlayNote">
+								<span class="resident-official-hazard-layers__swatch resident-official-hazard-layers__swatch--landslide" aria-hidden="true"></span>
+								<span>Rain-induced landslide susceptibility (MGB)</span>
+							</label>
+						</div>
+						<p class="resident-official-hazard-layers__status" data-hazard-overlay-status role="status" aria-live="polite">Official hazard map overlays are off.</p>
+						<a class="resident-official-hazard-layers__link" href="https://hazardhunter.georisk.gov.ph/" target="_blank" rel="noopener noreferrer">Open HazardHunterPH</a>
+					</div>
 				</div>
 				<div class="resident-map-toolbar">
 					<div class="resident-map-toolbar__label">
@@ -492,17 +516,19 @@ $portal_hazard_icon_paths = array(
 			'actions' => $actions_map,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261128-weather-icons-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v3"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v7"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/dulag-hazard-overlays.js?v=mgb-hazard-overlays-v1"></script>
 	<script>
 		(function () {
 			var centers = <?php echo json_encode(isset($evacuation_centers) ? $evacuation_centers : array(), JSON_UNESCAPED_SLASHES); ?>;
 			var hazards = <?php echo json_encode(isset($hazards) ? $hazards : array(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+			var hazardIconPaths = <?php echo json_encode($portal_hazard_icon_paths, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var hazardImageBase = <?php echo json_encode(site_url('hazard-image/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var mapElement = document.getElementById('portalEvacuationMap');
 			if (!mapElement || !window.L) return;
@@ -549,24 +575,103 @@ $portal_hazard_icon_paths = array(
 			});
 			var stationPopup = document.createElement('div');
 			stationPopup.className = 'monitoring-station-popup';
+			var stationHeader = document.createElement('div');
+			stationHeader.className = 'monitoring-station-popup__header';
+			var stationGlyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			stationGlyph.setAttribute('viewBox', '0 0 24 24');
+			stationGlyph.setAttribute('fill', 'none');
+			stationGlyph.setAttribute('stroke', 'currentColor');
+			stationGlyph.setAttribute('stroke-width', '1.8');
+			stationGlyph.setAttribute('stroke-linecap', 'round');
+			stationGlyph.setAttribute('stroke-linejoin', 'round');
+			stationGlyph.setAttribute('aria-hidden', 'true');
+			stationGlyph.setAttribute('focusable', 'false');
+			[
+				'M3 18h18',
+				'M5 15V9',
+				'M9 15V5',
+				'M13 15v-4',
+				'M17 15V7',
+				'M21 15v-2'
+			].forEach(function (pathData) {
+				var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+				path.setAttribute('d', pathData);
+				stationGlyph.appendChild(path);
+			});
+			var stationGlyphWrap = document.createElement('span');
+			stationGlyphWrap.className = 'monitoring-station-popup__icon';
+			stationGlyphWrap.appendChild(stationGlyph);
+			var stationIdentity = document.createElement('div');
+			stationIdentity.className = 'monitoring-station-popup__identity';
+			var stationType = document.createElement('span');
+			stationType.className = 'monitoring-station-popup__eyebrow';
+			stationType.textContent = 'Monitoring station';
 			var stationName = document.createElement('strong');
+			stationName.className = 'monitoring-station-popup__name';
 			stationName.textContent = monitor.station || 'Daguitan Bridge Monitoring Station';
+			stationIdentity.appendChild(stationType);
+			stationIdentity.appendChild(stationName);
+			stationHeader.appendChild(stationGlyphWrap);
+			stationHeader.appendChild(stationIdentity);
+
+			var stationStatusRow = document.createElement('div');
+			stationStatusRow.className = 'monitoring-station-popup__status-row';
+			var stationStatusLabel = document.createElement('span');
+			stationStatusLabel.className = 'monitoring-station-popup__status-label';
+			stationStatusLabel.textContent = 'Sensor status';
+			var stationStatus = document.createElement('span');
+			var stationStatusValue = ['online', 'offline', 'waiting', 'invalid'].indexOf(String(monitor.sensor_status || '').toLowerCase()) >= 0
+				? String(monitor.sensor_status).toLowerCase()
+				: 'unknown';
+			stationStatus.className = 'monitoring-station-popup__status monitoring-station-popup__status--' + stationStatusValue;
+			var stationStatusDot = document.createElement('span');
+			stationStatusDot.className = 'monitoring-station-popup__status-dot';
+			stationStatusDot.setAttribute('aria-hidden', 'true');
+			var stationStatusText = document.createElement('span');
+			stationStatusText.textContent = monitor.sensor_label || 'Unknown';
+			stationStatus.appendChild(stationStatusDot);
+			stationStatus.appendChild(stationStatusText);
+			stationStatusRow.appendChild(stationStatusLabel);
+			stationStatusRow.appendChild(stationStatus);
+
+			var stationLocationRow = document.createElement('div');
+			stationLocationRow.className = 'monitoring-station-popup__location';
+			var stationLocationGlyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			stationLocationGlyph.setAttribute('viewBox', '0 0 24 24');
+			stationLocationGlyph.setAttribute('fill', 'none');
+			stationLocationGlyph.setAttribute('stroke', 'currentColor');
+			stationLocationGlyph.setAttribute('stroke-width', '1.8');
+			stationLocationGlyph.setAttribute('stroke-linecap', 'round');
+			stationLocationGlyph.setAttribute('stroke-linejoin', 'round');
+			stationLocationGlyph.setAttribute('aria-hidden', 'true');
+			stationLocationGlyph.setAttribute('focusable', 'false');
+			var stationLocationPin = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+			stationLocationPin.setAttribute('d', 'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z');
+			var stationLocationCenter = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			stationLocationCenter.setAttribute('cx', '12');
+			stationLocationCenter.setAttribute('cy', '10');
+			stationLocationCenter.setAttribute('r', '2.5');
+			stationLocationGlyph.appendChild(stationLocationPin);
+			stationLocationGlyph.appendChild(stationLocationCenter);
 			var stationLocation = document.createElement('span');
 			stationLocation.textContent = monitor.location || 'Daguitan Bridge, Dulag, Leyte';
-			var stationStatus = document.createElement('span');
-			stationStatus.textContent = 'Status: ' + (monitor.sensor_label || 'Unknown');
-			stationPopup.appendChild(stationName);
-			stationPopup.appendChild(stationLocation);
-			stationPopup.appendChild(stationStatus);
-			var stationGoogleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(stationPoint[0], stationPoint[1]);
-			if (stationGoogleMapsLink) stationPopup.appendChild(stationGoogleMapsLink);
+			stationLocationRow.appendChild(stationLocationGlyph);
+			stationLocationRow.appendChild(stationLocation);
+
+			var stationActions = document.createElement('div');
+			stationActions.className = 'monitoring-station-popup__actions';
+			stationPopup.appendChild(stationHeader);
+			stationPopup.appendChild(stationStatusRow);
+			stationPopup.appendChild(stationLocationRow);
+			window.DaguitanMapLayers.appendGoogleMapsLinks(stationActions, stationPoint[0], stationPoint[1]);
+			stationPopup.appendChild(stationActions);
 			var stationMarker = L.marker(stationPoint, {
 				icon: stationIcon,
 				title: 'Daguitan Bridge flood sensor',
 				alt: 'Daguitan Bridge flood sensor'
 			}).bindPopup(stationPopup, {
-				maxWidth: mapElement.clientWidth < 360 ? 180 : 260,
-				minWidth: 160
+				maxWidth: Math.max(180, Math.min(300, mapElement.clientWidth - 32)),
+				minWidth: Math.max(160, Math.min(240, mapElement.clientWidth - 48))
 			});
 			registerMapFilterItem(stationMarker, 'station');
 			var centerIcon = L.divIcon({
@@ -590,14 +695,27 @@ $portal_hazard_icon_paths = array(
 				popup.appendChild(name);
 				popup.appendChild(barangay);
 				popup.appendChild(address);
-				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
-				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				window.DaguitanMapLayers.appendGoogleMapsLinks(popup, point[0], point[1]);
 				var centerMarker = L.marker(point, { icon: centerIcon, title: center.name, alt: center.name }).bindPopup(popup);
 				registerMapFilterItem(centerMarker, 'evacuation');
 			});
 			hazards.forEach(function (hazard) {
 				var point = [Number(hazard.latitude), Number(hazard.longitude)];
 				bounds.push(point);
+				var hazardLabel = String(hazard.type_label || 'Reported hazard');
+				var hazardIconPath = Object.prototype.hasOwnProperty.call(hazardIconPaths, hazard.type)
+					? hazardIconPaths[hazard.type]
+					: hazardIconPaths.flood;
+				var markerColor = typeof hazard.color === 'string' && /^#[0-9a-f]{6}$/i.test(hazard.color)
+					? hazard.color
+					: '#b42335';
+				var hazardIcon = L.divIcon({
+					className: 'evacuation-map-marker-host',
+					html: '<span class="evacuation-map-marker evacuation-map-marker--hazard" style="--marker-color:' + markerColor + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + hazardIconPath + '</svg></span>',
+					iconSize: [32, 38],
+					iconAnchor: [16, 38],
+					popupAnchor: [0, -34]
+				});
 				var popup = document.createElement('div');
 				popup.className = 'hazard-pin-popup';
 				if (typeof hazard.image === 'string' && /^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/.test(hazard.image)) {
@@ -610,13 +728,29 @@ $portal_hazard_icon_paths = array(
 				}
 				var name = document.createElement('strong');
 				name.textContent = hazard.name;
-				var detail = document.createElement('div');
-				detail.textContent = hazard.type_label + ' · Barangay ' + hazard.barangay + (hazard.description ? ' · ' + hazard.description : '');
+				var category = document.createElement('span');
+				category.className = 'hazard-pin-popup__type';
+				category.style.setProperty('--hazard-color', markerColor);
+				category.textContent = hazardLabel;
+				var location = document.createElement('span');
+				location.className = 'hazard-pin-popup__location';
+				location.textContent = 'Barangay ' + hazard.barangay;
 				popup.appendChild(name);
-				popup.appendChild(detail);
-				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
-				if (googleMapsLink) popup.appendChild(googleMapsLink);
-				var hazardMarker = L.circleMarker(point, { radius: 9, color: '#fff', weight: 2, fillColor: hazard.color, fillOpacity: 0.95 }).bindPopup(popup);
+				popup.appendChild(category);
+				popup.appendChild(location);
+				if (hazard.description) {
+					var description = document.createElement('span');
+					description.className = 'hazard-pin-popup__description';
+					description.textContent = hazard.description;
+					popup.appendChild(description);
+				}
+				window.DaguitanMapLayers.appendGoogleMapsLinks(popup, point[0], point[1]);
+				var hazardMarker = L.marker(point, {
+					icon: hazardIcon,
+					title: hazard.name + ' · ' + hazardLabel + ' · Barangay ' + hazard.barangay,
+					alt: hazard.name + ' · ' + hazardLabel + ' · Barangay ' + hazard.barangay,
+					riseOnHover: true
+				}).bindPopup(popup);
 				registerMapFilterItem(hazardMarker, hazard.type);
 			});
 			if (bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
@@ -629,7 +763,7 @@ $portal_hazard_icon_paths = array(
 				});
 				var boundary = L.geoJSON(boundaryData, {
 					attribution: 'Boundary: <a href="https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3" target="_blank" rel="noopener noreferrer">NAMRIA / PSA / OCHA via geoBoundaries</a> (<a href="https://creativecommons.org/licenses/by/3.0/igo/" target="_blank" rel="noopener noreferrer">CC BY 3.0 IGO</a>)',
-					style: { color: '#9b1224', weight: 3, opacity: 0.98, fillColor: '#d83148', fillOpacity: 0.035 }
+					style: { color: '#9b1224', weight: 3, opacity: 0.98, fillColor: '#d83148', fillOpacity: 0.035, interactive: false }
 				});
 				registerMapFilterItem(L.layerGroup([boundaryOutline, boundary]), 'boundary');
 				var boundaryBounds = boundary.getBounds();
@@ -638,14 +772,22 @@ $portal_hazard_icon_paths = array(
 			}).catch(function (error) {
 				console.error('Unable to load the Dulag municipal boundary.', error);
 			});
+			if (window.DulagHazardOverlays && typeof window.DulagHazardOverlays.bind === 'function') {
+				window.DulagHazardOverlays.bind(map, document.getElementById('portalOfficialHazardLayers'));
+			} else {
+				var overlayStatus = document.querySelector('[data-hazard-overlay-status]');
+				if (overlayStatus) overlayStatus.textContent = 'Official hazard map overlays could not be initialized.';
+				console.error('The Dulag official hazard overlay module did not load.');
+			}
 		})();
 	</script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>
 		window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

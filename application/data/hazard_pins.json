@@ -8,5 +8,16 @@
         "latitude": 10.916094,
         "longitude": 125.024103,
         "active": true
+    },
+    {
+        "id": 2,
+        "name": "Lwow lying area",
+        "barangay": "Buntay",
+        "description": "",
+        "type": "flood",
+        "latitude": 10.9547,
+        "longitude": 124.96989,
+        "active": true,
+        "image": "c78043cfee1fbe3459a962df21eb8d7d.jpg"
     }
 ]

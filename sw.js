@@ -1,5 +1,5 @@
 /* Cache the static emergency guide; never store authenticated portal pages or live readings. */
-const CACHE_NAME = 'daguitan-flood-monitor-v11';
+const CACHE_NAME = 'daguitan-flood-monitor-v14';
 const PRECACHE = [
   './manifest.webmanifest',
   './assets/css/landing.css',
@@ -39,15 +39,41 @@ self.addEventListener('push', (event) => {
     ? payload.title
     : 'Daguitan Flood Monitor';
   const notificationId = Number(payload.notificationId);
+  const notificationType = typeof payload.type === 'string' ? payload.type : '';
+  const critical = notificationType === 'flood_alert' || notificationType === 'admin_flood_alert';
+  const actionTitle = critical
+    ? 'View flood alert'
+    : notificationType === 'announcement'
+      ? 'Read advisory'
+      : 'Open update';
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'A new flood monitoring update is available.',
-    icon: './assets/icons/pwa-icon-192.png',
+    icon: './assets/img/dulag-logo.png',
     badge: './assets/icons/pwa-icon-192.png',
     tag: typeof payload.tag === 'string' ? payload.tag : 'daguitan-update',
-    data: { url: typeof payload.url === 'string' ? payload.url : './' },
-    vibrate: [250, 100, 250, 100, 400],
-    renotify: true
+    data: {
+      url: typeof payload.url === 'string' ? payload.url : './',
+      type: notificationType,
+      notificationId: Number.isSafeInteger(notificationId) ? notificationId : null
+    },
+    actions: [{ action: 'open', title: actionTitle }],
+    timestamp: Date.now(),
+    lang: 'en-PH',
+    dir: 'auto',
+    requireInteraction: critical,
+    vibrate: critical ? [350, 120, 350, 120, 500] : [180, 90, 180],
+    renotify: false
   };
+  if (typeof payload.image === 'string' && payload.image) {
+    try {
+      const imageUrl = new URL(payload.image, self.registration.scope);
+      if (imageUrl.origin === self.location.origin && /^https?:$/.test(imageUrl.protocol)) {
+        options.image = imageUrl.href;
+      }
+    } catch (error) {
+      console.warn('Push notification image URL is invalid.', error);
+    }
+  }
 
   const notifyOpenPages = Number.isSafeInteger(notificationId) && notificationId > 0
     ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -63,13 +89,28 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data && event.notification.data.url || './', self.registration.scope);
-  if (target.origin !== self.location.origin) return;
+  let target = new URL(event.notification.data && event.notification.data.url || './', self.registration.scope);
+  if (target.origin !== self.location.origin) {
+    const localHost = target.hostname === 'localhost'
+      || target.hostname.endsWith('.localhost')
+      || target.hostname === '127.0.0.1'
+      || target.hostname === '[::1]';
+    if (!localHost) return;
+    target = new URL(target.pathname + target.search + target.hash, self.location.origin);
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url === target.href && 'focus' in client) return client.focus();
+        const clientUrl = new URL(client.url);
+        if (clientUrl.origin === target.origin && clientUrl.pathname === target.pathname) {
+          if ('navigate' in client) {
+            return client.navigate(target.href).then((navigatedClient) =>
+              navigatedClient && 'focus' in navigatedClient ? navigatedClient.focus() : client.focus()
+            ).catch(() => self.clients.openWindow(target.href));
+          }
+          if ('focus' in client) return client.focus();
+        }
       }
       return self.clients.openWindow(target.href);
     })

@@ -194,6 +194,23 @@ body.landing-page:not(.resident-portal) .topbar .nav-desktop a {
 		overflow-y: auto;
 	}
 
+	@media (max-width: 640px) {
+		body.landing-page:not(.resident-portal) .drawer__panel {
+			top: max(0.5rem, env(safe-area-inset-top));
+			right: max(0.5rem, env(safe-area-inset-right));
+			bottom: auto;
+			left: auto;
+			width: min(348px, calc(100vw - 1rem));
+			height: auto;
+			max-width: none;
+			max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+			padding: 0.72rem;
+			border: 1px solid rgba(155, 18, 36, 0.14);
+			border-radius: 18px;
+			box-shadow: 0 18px 46px rgba(63, 6, 17, 0.28);
+		}
+	}
+
 	body.landing-page:not(.resident-portal) .drawer__head {
 		min-height: 52px;
 		padding: 0 0.1rem 0.55rem 0.65rem;

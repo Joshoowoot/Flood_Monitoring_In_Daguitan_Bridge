@@ -394,6 +394,22 @@
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
+.resident-portal .resident-sidebar__language {
+  display: none;
+  flex: 0 0 auto;
+  margin: 0.35rem 0.72rem 0.55rem;
+}
+
+.resident-portal .resident-sidebar__language .home-language-picker--resident {
+  display: flex;
+  width: 100%;
+}
+
+.resident-portal .resident-sidebar__language .home-language-picker__trigger {
+  width: 100%;
+  justify-content: flex-start;
+}
+
 .resident-portal .resident-sidebar__signout:hover,
 .resident-portal .resident-sidebar__signout:focus-visible {
   border-color: rgba(239, 192, 97, 0.48);
@@ -2840,5 +2856,58 @@
   .resident-dashboard__weather .wx-now__section-heading,
   .resident-dashboard__weather .wx-now__week-head {
     align-items: flex-start;
+  }
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alerts__list,
+body.portal-page.resident-dashboard .resident-barangay-alerts__list--single {
+  grid-template-columns: repeat(auto-fill, 1in);
+  align-items: start;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 1in;
+  height: 1in;
+  min-height: 1in;
+  max-width: 1in;
+  padding: 0.06in;
+  gap: 0.04in;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert__meta span {
+  min-height: 0;
+  padding: 0.02in 0.04in;
+  font-size: 0.48rem;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert__meta span:nth-child(2) {
+  display: none;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert h3 {
+  font-size: 0.7rem;
+  line-height: 1.2;
+  -webkit-line-clamp: 2;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert__open {
+  min-height: 0;
+  justify-content: center;
+  padding-top: 0.02in;
+  font-size: 0;
+}
+
+body.portal-page.resident-dashboard .resident-barangay-alert__open > span {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 1023px) {
+  .resident-portal .topbar__actions > .home-language-picker--resident {
+    display: none;
+  }
+
+  .resident-portal .resident-sidebar__language {
+    display: block;
   }
 }

@@ -225,6 +225,10 @@ class Welcome extends CI_Controller {
 				'serviceWorkerUrl' => $base . '/sw.js',
 				'pollMs' => 10000,
 			);
+			if ($role === 'admin')
+			{
+				$data['notify_config']['pushTestUrl'] = $base . '/index.php/api/notifications/push_test';
+			}
 		}
 
 		return $data;

@@ -2,7 +2,7 @@
 $section = isset($admin_section) ? $admin_section : 'dashboard';
 $admin_login_notice = $this->session->flashdata('admin_login_notice');
 $nav_groups = array(
-	'Overview' => array('dashboard', 'live', 'history'),
+	'Overview' => array('dashboard', 'live', 'analytics', 'history'),
 	'Operations' => array('alerts', 'announcements', 'community_reports', 'evacuation', 'hazards', 'sms', 'sensors'),
 	'Administration' => array('residents', 'family_plans', 'reports', 'settings'),
 );
@@ -10,6 +10,7 @@ function admin_nav_icon($key) {
 	$icons = array(
 		'dashboard' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>',
 		'live' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M12 16v3"/><circle cx="12" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+		'analytics' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>',
 		'history' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
 		'alerts' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
 		'sensors' => '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3"/><path d="M6 8a6 6 0 1 0 12 0"/><path d="M4 20h16"/></svg>',
@@ -39,16 +40,16 @@ function admin_nav_icon($key) {
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261016-alert-state2-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261204-sms-delivery-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261207-history-warning-wrap-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-shell.css?v=20261126-shell-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-dashboard-cards.css?v=20261126-dashboard-cards-v2">
-	<?php if ($section === 'dashboard'): ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261127-dashboard-charts-v6">
+	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261206-analytics-refresh-v1">
 	<?php endif; ?>
 	<?php if ($section === 'live'): ?>
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261203-live-layout-v1">
@@ -91,6 +92,7 @@ function admin_nav_icon($key) {
 			</div>
 
 			<div class="admin-sidebar__foot">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'Admin', 'picker_variant' => 'admin')); ?>
 				<a class="admin-nav__link admin-nav__link--logout" href="<?php echo html_escape($logout_url); ?>">
 					<span class="admin-nav__icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/><path d="M19 4v16"/></svg></span>
 					<span class="admin-nav__text">Logout</span>
@@ -176,9 +178,9 @@ function admin_nav_icon($key) {
 		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=cm-alert-levels-v1"></script>
-	<?php if ($section === 'dashboard'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=cm-alert-levels-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=cm-alert-levels-v2"></script>
+	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261206-analytics-refresh-v1"></script>
 	<?php endif; ?>
 	<?php if ($section === 'community_reports'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-community-reports.js?v=20261201-report-trend-v1"></script>
@@ -187,8 +189,9 @@ function admin_nav_icon($key) {
 	<script>
 		window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

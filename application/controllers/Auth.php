@@ -81,6 +81,122 @@ class Auth extends CI_Controller {
 		$this->load->view('auth/login', $data);
 	}
 
+	public function forgot_password()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		if ($this->session->userdata('auth_user'))
+		{
+			return $this->redirect_for_role($this->session->userdata('auth_role'));
+		}
+
+		$email = strtolower(trim((string) $this->input->post('email')));
+		$error = '';
+		$notice = '';
+		if ($this->input->method(TRUE) === 'POST')
+		{
+			if ( ! $this->Auth_model->is_valid_resident_email($email))
+			{
+				$error = 'Enter a valid email address.';
+			}
+			else
+			{
+				$issued = $this->Auth_model->issue_resident_password_reset_code(
+					$email,
+					(string) $this->input->ip_address()
+				);
+				if ( ! empty($issued['code'])
+					&& ! $this->send_resident_password_reset_email($issued))
+				{
+					$this->Auth_model->clear_resident_password_reset_code(
+						(int) $issued['user_id'],
+						(string) $issued['code']
+					);
+				}
+
+				$notice = 'If a resident account with that verified email address exists, a sign-in code will be sent if email delivery is available. The code expires in 10 minutes. If no message arrives after a minute, check your spam folder or contact the system administrator.';
+			}
+		}
+		elseif ($this->input->method(TRUE) !== 'GET')
+		{
+			show_404();
+			return;
+		}
+
+		$data = $this->shell('Account recovery');
+		$data['email'] = $email;
+		$data['error'] = $error;
+		$data['notice'] = $notice;
+		$data['success'] = '';
+		$data['reset_code'] = '';
+		$data['reset_open'] = ($notice !== '');
+		$this->load->view('auth/forgot_password', $data);
+	}
+
+	public function reset_password()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			redirect('forgot-password');
+			return;
+		}
+		if ($this->session->userdata('auth_user'))
+		{
+			return $this->redirect_for_role($this->session->userdata('auth_role'));
+		}
+
+		$email = strtolower(trim((string) $this->input->post('email')));
+		$code = trim((string) $this->input->post('code'));
+		$error = '';
+
+		if ( ! $this->Auth_model->is_valid_resident_email($email))
+		{
+			$error = 'Enter the verified email address where you requested the code.';
+		}
+		elseif ( ! preg_match('/^\d{6}$/', $code))
+		{
+			$error = 'Enter the six-digit code sent to your email.';
+		}
+		else
+		{
+			$result = $this->Auth_model->consume_resident_password_reset_code($email, $code);
+			$status = isset($result['status']) ? $result['status'] : '';
+			if ($status === 'authenticated')
+			{
+				$user = isset($result['user']) ? $result['user'] : NULL;
+				if ( ! is_array($user)
+					|| empty($user['id'])
+					|| ! isset($user['username'], $user['name'], $user['role'])
+					|| $user['role'] !== 'user')
+				{
+					log_message('error', 'A resident recovery code was consumed without a usable resident account record.');
+					show_error('The account could not be signed in. Please contact the system administrator.', 500);
+					return;
+				}
+
+				$this->Auth_model->record_login($user);
+				$this->establish_session($user);
+				return $this->redirect_for_role($user['role']);
+			}
+
+			$messages = array(
+				'expired' => 'That code has expired. Request a new sign-in code and try again.',
+				'too_many_attempts' => 'Too many incorrect attempts. Request a new sign-in code to continue.',
+				'invalid_code' => 'That code could not be verified. Check it and try again, or request a new sign-in code.',
+			);
+			$error = isset($messages[$status]) ? $messages[$status] : 'Could not verify the sign-in code. Please try again.';
+		}
+
+		$data = $this->shell('Account recovery');
+		$data['email'] = $email;
+		$data['error'] = $error;
+		$data['notice'] = '';
+		$data['success'] = '';
+		$data['reset_code'] = $code;
+		$data['reset_open'] = TRUE;
+		$this->load->view('auth/forgot_password', $data);
+	}
+
 	public function signup()
 	{
 		if ($this->session->userdata('auth_user'))
@@ -450,6 +566,58 @@ class Auth extends CI_Controller {
 			return array('ok' => FALSE, 'error' => 'Check the email address and SMTP settings, then try again after the resend cooldown.');
 		}
 		return array('ok' => TRUE);
+	}
+
+	protected function send_resident_password_reset_email($issued)
+	{
+		$smtp = $this->config->item('admin_mfa_smtp', 'auth');
+		if ( ! is_array($smtp) || empty($smtp['host']) || empty($smtp['user'])
+			|| empty($smtp['password']) || empty($smtp['port']))
+		{
+			log_message('error', 'Resident password-reset email is not configured with SMTP credentials.');
+			return FALSE;
+		}
+
+		$this->load->library('email');
+		$this->email->clear(TRUE);
+		$this->email->initialize(array(
+			'protocol' => 'smtp',
+			'smtp_host' => $smtp['host'],
+			'smtp_port' => (int) $smtp['port'],
+			'smtp_user' => $smtp['user'],
+			'smtp_pass' => $smtp['password'],
+			'smtp_crypto' => 'tls',
+			'smtp_timeout' => 15,
+			'mailtype' => 'html',
+			'charset' => 'utf-8',
+			'newline' => "\r\n",
+			'crlf' => "\r\n",
+		));
+		$this->email->from($smtp['user'], 'Daguitan Flood Monitor');
+		$this->email->to($issued['email']);
+		$this->email->subject('Your Daguitan Flood Monitor sign-in code');
+		$this->email->set_alt_message(
+			"Your resident account sign-in code is: " . $issued['code']
+			. "\n\nEnter this code on the account recovery page to sign in securely."
+			. "\n\nThis code expires in 10 minutes. Never share it with anyone."
+			. "\n\nIf you did not request a sign-in code, you can ignore this email."
+		);
+		$this->email->message($this->load->view('emails/security_code', array(
+			'eyebrow' => 'Resident account security',
+			'heading' => 'Sign in to your account',
+			'intro' => 'Enter this code on the account recovery page to sign in securely.',
+			'code' => $issued['code'],
+			'expiry_notice' => 'This code expires in 10 minutes.',
+			'expiry_detail' => 'If it expires, request a new code from the account recovery page.',
+			'closing_note' => 'If you did not request a sign-in code, you can ignore this email. No action is needed.',
+		), TRUE));
+		if ( ! $this->email->send())
+		{
+			log_message('error', 'The resident sign-in-code email could not be delivered.');
+			return FALSE;
+		}
+
+		return TRUE;
 	}
 
 	protected function render_verification_result($status)

@@ -45,13 +45,13 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261204-water-level-language-layout-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-mobile-language-drawer-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261007-bottomremoved1-type1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261201-footer-mobile-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261207-mobile-drawer-upper-right-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261207-public-navigation-drawer-v2">
 </head>
 <body class="landing-page landing-home">
 
@@ -102,19 +102,11 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			</a>
 
 			<nav class="nav-desktop" aria-label="Primary">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 
 			<div class="topbar__actions">
-				<label class="home-language-picker home-language-picker--topbar">
-					<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-					<span data-home-language-label>Language</span>
-					<select class="home-language-picker__select" data-home-language-select aria-label="Choose language">
-						<option value="en">English</option>
-						<option value="tl">Tagalog</option>
-						<option value="war">Waray-Waray</option>
-					</select>
-				</label>
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'Topbar', 'picker_variant' => 'topbar')); ?>
 				<span class="sr-only" data-home-language-status role="status" aria-live="polite"></span>
 				<?php if ( ! empty($auth_role)): ?>
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>"><?php echo html_escape($auth_name); ?></a>
@@ -142,36 +134,10 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 		</div>
 	</header>
 
-	<div class="drawer" id="mobileMenu" hidden>
-		<div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-			<div class="drawer__head">
-				<p id="menuTitle">Menu</p>
-				<button class="icon-btn" type="button" id="menuClose" aria-label="Close menu">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
-				</button>
-			</div>
-			<nav class="drawer__nav" aria-label="Mobile">
-				<?php $this->load->view('partials/public_nav'); ?>
-				<?php if ( ! empty($auth_role)): ?>
-					<a href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>">Dashboard</a>
-					<a href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-				<?php else: ?>
-					<a href="<?php echo html_escape($login_user); ?>">Sign in</a>
-					<a href="<?php echo html_escape($signup_url); ?>">Sign up</a>
-				<?php endif; ?>
-			</nav>
-			<label class="home-language-picker home-language-picker--drawer">
-				<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-				<span data-home-language-label>Language</span>
-				<select class="home-language-picker__select" data-home-language-select aria-label="Choose language">
-					<option value="en">English</option>
-					<option value="tl">Tagalog</option>
-					<option value="war">Waray-Waray</option>
-				</select>
-			</label>
-			<a class="btn btn--primary btn--block" href="#monitor">View Live Status</a>
-		</div>
-	</div>
+	<?php $this->load->view('partials/mobile_drawer', array(
+		'drawer_picker_id' => 'Drawer',
+		'drawer_home_url' => isset($home_url) ? $home_url : site_url()
+	)); ?>
 
 	<main id="main">
 		<section class="hero" id="home">
@@ -518,7 +484,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 				</span>
 			</a>
 			<nav class="footer__nav" aria-label="Footer">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 		</div>
 		<div class="footer__bar">
@@ -554,13 +520,13 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-forecast-icons-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-home-language-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261204-home-language-v4"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-home-language-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>

@@ -20,7 +20,7 @@ $level_labels = array(
 			<div>
 				<p class="admin-kicker"><?php echo $edit ? 'Update public information' : 'Message composer'; ?></p>
 				<h2><?php echo $edit ? 'Edit announcement' : 'Create announcement'; ?></h2>
-				<p class="admin-muted">Announcements are saved locally, and published posts stay visible until deleted. New posts publish immediately by default; uncheck below to save a draft.</p>
+				<p class="admin-muted">Announcements are saved locally, and published posts stay visible until deleted. New posts publish immediately by default. Published warning-level advisories are sent to subscribed devices automatically.</p>
 			</div>
 		</div>
 		<form method="post" action="<?php echo site_url('admin/announcements'); ?>" class="admin-form" enctype="multipart/form-data">
@@ -39,7 +39,7 @@ $level_labels = array(
 			<div class="admin-announcement-field admin-announcement-field--images">
 				<label for="announcementImages">Photos</label>
 				<input id="announcementImages" type="file" name="announcement_images[]" accept="image/jpeg,image/png,image/webp" multiple data-existing-count="<?php echo $edit && isset($edit['images']) ? count($edit['images']) : 0; ?>">
-				<p class="admin-announcement-help" id="announcementImageHelp">Add up to 5 photos. JPG, PNG, or WebP; max 3 MB per image.</p>
+				<p class="admin-announcement-help" id="announcementImageHelp">Add up to 5 photos. JPG, PNG, or WebP; max 5 MB per image.</p>
 				<?php if ($edit && ! empty($edit['images'])): ?>
 					<div class="admin-announcement-image-grid" aria-label="Photos already attached">
 						<?php foreach ($edit['images'] as $index => $image_name):
@@ -76,6 +76,10 @@ $level_labels = array(
 				<label class="admin-announcement-publish">
 					<input type="checkbox" name="is_published" value="1"<?php echo (!$edit || ! empty($edit['is_published'])) ? ' checked' : ''; ?>>
 					<span><strong>Publish immediately</strong><small>New posts are checked by default. Uncheck to save as a draft.</small></span>
+				</label>
+				<label class="admin-announcement-publish">
+					<input type="checkbox" name="send_push" value="1"<?php echo $edit && in_array(isset($edit['level']) ? $edit['level'] : 'info', array('green', 'yellow', 'red'), TRUE) ? ' checked' : ''; ?>>
+					<span><strong>Send push notification to subscribed devices</strong><small>Warning-level advisories are sent automatically. Use this for other important notices such as evacuation updates.</small></span>
 				</label>
 			</div>
 			<div class="admin-announcement-form-actions">
@@ -159,7 +163,7 @@ $level_labels = array(
 									<?php echo csrf_field(); ?>
 									<input type="hidden" name="action" value="publish">
 									<input type="hidden" name="id" value="<?php echo (int) $ann['id']; ?>">
-									<label class="admin-check"><input type="checkbox" name="send_push" value="1"> Notify subscribed devices</label>
+									<label class="admin-check"><input type="checkbox" name="send_push" value="1"<?php echo in_array(isset($ann['level']) ? $ann['level'] : 'info', array('green', 'yellow', 'red'), TRUE) ? ' checked' : ''; ?>> Send to subscribed devices<?php echo in_array(isset($ann['level']) ? $ann['level'] : 'info', array('green', 'yellow', 'red'), TRUE) ? ' (automatic for warning levels)' : ''; ?></label>
 									<button class="btn btn--primary btn--compact" type="submit">Publish</button>
 								</form>
 							<?php else: ?>
@@ -193,7 +197,6 @@ $level_labels = array(
 	</section>
 </div>
 </div>
-<?php if ( ! empty($announcements)): ?>
 <script>
 (function () {
 	var form = document.getElementById('adminAnnouncementSearchForm');
@@ -216,6 +219,7 @@ $level_labels = array(
 	if (imageInput && imagePreview && imageCount) {
 		var previewUrls = [];
 		var existingCount = Number(imageInput.getAttribute('data-existing-count')) || 0;
+		var maxImageBytes = 5 * 1024 * 1024;
 		if (existingCount) imageCount.textContent = existingCount + ' of 5 photos already attached';
 		imageInput.addEventListener('change', function () {
 			previewUrls.forEach(function (url) { URL.revokeObjectURL(url); });
@@ -223,12 +227,21 @@ $level_labels = array(
 			imagePreview.textContent = '';
 			existingCount = Number(imageInput.getAttribute('data-existing-count')) || 0;
 			var total = existingCount + imageInput.files.length;
-			imageCount.textContent = total > 5
-				? 'You can attach up to 5 images in total. Remove some selected photos and try again.'
-				: total + ' of 5 photos selected' + (existingCount ? ' (' + existingCount + ' already attached)' : '');
-			imageCount.classList.toggle('is-error', total > 5);
+			var oversized = Array.prototype.some.call(imageInput.files, function (file) {
+				return file.size > maxImageBytes;
+			});
+			var tooMany = total > 5;
+			imageInput.setCustomValidity(oversized
+				? 'Each image must be no larger than 5 MB.'
+				: tooMany ? 'You can attach up to 5 images in total.' : '');
+			imageCount.textContent = oversized
+				? 'Each image must be no larger than 5 MB. Choose smaller photos and try again.'
+				: tooMany
+					? 'You can attach up to 5 images in total. Remove some selected photos and try again.'
+					: total + ' of 5 photos selected' + (existingCount ? ' (' + existingCount + ' already attached)' : '');
+			imageCount.classList.toggle('is-error', oversized || tooMany);
 			Array.prototype.forEach.call(imageInput.files, function (file) {
-				if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return;
+				if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > maxImageBytes) return;
 				var url = URL.createObjectURL(file);
 				previewUrls.push(url);
 				var image = document.createElement('img');
@@ -327,4 +340,3 @@ $level_labels = array(
 	filterAnnouncements();
 })();
 </script>
-<?php endif; ?>

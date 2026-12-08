@@ -28,7 +28,7 @@ class Web_push_service
 		);
 	}
 
-	public function send_notification($notification_id, $audience, $title, $body, $link, $type, $recipient_user_id = NULL)
+	public function send_notification($notification_id, $audience, $title, $body, $link, $type, $recipient_user_id = NULL, $image_url = NULL)
 	{
 		$this->ci->load->model('Notification_model');
 		$subscriptions = $this->ci->Notification_model->push_subscriptions_for($audience, $recipient_user_id);
@@ -55,14 +55,20 @@ class Web_push_service
 		), array('TTL' => 86400, 'urgency' => in_array($type, array('flood_alert', 'admin_flood_alert'), TRUE) ? 'high' : 'normal'));
 		$web_push->setReuseVAPIDHeaders(TRUE);
 
-		$payload_body = mb_substr((string) $body, 0, 180, 'UTF-8');
-		$payload = json_encode(array(
+		$payload_body = $this->limit_text((string) $body, 180);
+		$payload_data = array(
 			'notificationId' => (int) $notification_id,
-			'title' => mb_substr((string) $title, 0, 120, 'UTF-8'),
+			'title' => $this->limit_text((string) $title, 120),
 			'body' => $payload_body,
-			'url' => $this->same_origin_url($link),
+			'url' => $this->same_origin_path($link),
 			'tag' => 'daguitan-' . (int) $notification_id,
-		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+			'type' => (string) $type,
+		);
+		if (is_string($image_url) && $image_url !== '')
+		{
+			$payload_data['image'] = $this->same_origin_path($image_url);
+		}
+		$payload = json_encode($payload_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 		if ( ! is_string($payload))
 		{
 			log_message('error', 'Web push payload encoding failed for notification ' . (int) $notification_id . '.');
@@ -94,10 +100,32 @@ class Web_push_service
 			{
 				$this->ci->Notification_model->delete_push_subscription_by_endpoint($report->getEndpoint());
 			}
-			log_message('error', 'Web push delivery failed for notification ' . (int) $notification_id . ': ' . $report->getReason());
+			log_message('error', 'Web push delivery failed for notification ' . (int) $notification_id
+				. ($report->isSubscriptionExpired() ? ' because the subscription expired.' : ' because the push service rejected delivery.'));
 		}
 
 		return array('sent' => $sent, 'failed' => $failed);
+	}
+
+	public function send_test_notification($admin_user_id)
+	{
+		$notification_id = random_int(1, 9007199254740991);
+		return $this->send_notification(
+			$notification_id,
+			'admin',
+			'Push notification test',
+			'This device is receiving Daguitan Flood Monitor push notifications.',
+			site_url('admin'),
+			'admin_push_test',
+			(int) $admin_user_id
+		);
+	}
+
+	protected function limit_text($text, $length)
+	{
+		return function_exists('mb_substr')
+			? mb_substr($text, 0, $length, 'UTF-8')
+			: substr($text, 0, $length);
 	}
 
 	protected function keys()
@@ -144,5 +172,19 @@ class Web_push_service
 		}
 
 		return isset($link_parts['scheme']) ? (string) $link : site_url(ltrim((string) $link, '/'));
+	}
+
+	protected function same_origin_path($link)
+	{
+		$url = $this->same_origin_url($link);
+		$parts = parse_url($url);
+		if ( ! is_array($parts))
+		{
+			return '/';
+		}
+
+		return (isset($parts['path']) ? $parts['path'] : '/')
+			. (isset($parts['query']) ? '?' . $parts['query'] : '')
+			. (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
 	}
 }

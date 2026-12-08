@@ -673,7 +673,7 @@ class Admin_portal_model extends CI_Model {
 		return (int) $this->db->affected_rows();
 	}
 
-	public function sync_alerts_from_monitor($monitor, $admin_user = NULL)
+	public function sync_alerts_from_monitor($monitor, $admin_user = NULL, $previous_warning_level = NULL)
 	{
 		if ( ! $this->db->table_exists('flood_alerts'))
 		{
@@ -706,10 +706,13 @@ class Admin_portal_model extends CI_Model {
 		);
 		$protocol = $protocols[$monitor['warning_level']];
 		$level_cm = isset($monitor['water_level_cm']) ? (float) $monitor['water_level_cm'] : NULL;
-		$this->insert_alert_if_new($monitor['warning_level'], $level_cm, $protocol['title'], $protocol['body'], 3600);
+		$is_level_transition = $previous_warning_level !== NULL
+			&& $previous_warning_level !== $monitor['warning_level']
+			&& in_array($previous_warning_level, array('normal', 'green', 'yellow', 'red'), TRUE);
+		$this->insert_alert_if_new($monitor['warning_level'], $level_cm, $protocol['title'], $protocol['body'], 3600, $is_level_transition);
 	}
 
-	protected function insert_alert_if_new($level, $water_level_cm, $title, $body, $window_seconds)
+	protected function insert_alert_if_new($level, $water_level_cm, $title, $body, $window_seconds, $force_transition = FALSE)
 	{
 		$since = time() - (int) $window_seconds;
 		$exists = $this->db
@@ -717,7 +720,7 @@ class Admin_portal_model extends CI_Model {
 			->where('status', 'active')
 			->where('triggered_at >=', date('Y-m-d H:i:s', $since))
 			->count_all_results('flood_alerts');
-		if ($exists > 0)
+		if ($exists > 0 && ! $force_transition)
 		{
 			return;
 		}
@@ -936,6 +939,11 @@ class Admin_portal_model extends CI_Model {
 		}
 		$this->db->trans_commit();
 
+		$was_published = $existing && ! empty($existing['is_published']);
+		$send_urgent_push = ! $was_published
+			&& ! empty($row['is_published'])
+			&& (in_array($row['level'], array('green', 'yellow', 'red'), TRUE) || ! empty($data['send_push']))
+			&& ! ($existing && ! empty($existing['push_sent']));
 		if ( ! empty($row['is_published']))
 		{
 			$saved = $this->get_announcement($saved_id);
@@ -943,6 +951,14 @@ class Admin_portal_model extends CI_Model {
 			{
 				$this->load->model('Notification_model');
 				$this->Notification_model->on_announcement_published($saved, FALSE);
+				if ($send_urgent_push && $this->Notification_model->on_announcement_published($saved, TRUE))
+				{
+					$flagged = $this->db->where('id', $saved_id)->update('announcements', array('push_sent' => 1));
+					if ( ! $flagged)
+					{
+						log_message('error', 'Could not record push delivery for announcement ' . $saved_id . '.');
+					}
+				}
 			}
 		}
 		return array('ok' => TRUE, 'id' => $saved_id);
@@ -994,7 +1010,8 @@ class Admin_portal_model extends CI_Model {
 		{
 			return FALSE;
 		}
-		$should_send_push = $publish && $send_push && empty($existing['push_sent']);
+		$is_urgent = in_array(isset($existing['level']) ? $existing['level'] : 'info', array('green', 'yellow', 'red'), TRUE);
+		$should_send_push = $publish && ($send_push || $is_urgent) && empty($existing['push_sent']);
 		$update = array('is_published' => $publish ? 1 : 0);
 		$ok = $this->db->where('id', (int) $id)->update('announcements', $update);
 		if ($ok && $publish)

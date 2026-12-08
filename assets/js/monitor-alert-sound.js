@@ -16,6 +16,7 @@
   const pauseButton = document.createElement("button");
   const stopButton = document.createElement("button");
   const actions = document.createElement("div");
+  const stopReminderDelay = 15 * 60 * 1000;
   let level = null;
   let running = false;
   let starting = false;
@@ -23,6 +24,7 @@
   let pausedByUser = false;
   let stoppedByUser = false;
   let timer = 0;
+  let reminderTimer = 0;
   let session = 0;
 
   alertAudio.preload = "auto";
@@ -77,6 +79,8 @@
     session++;
     window.clearTimeout(timer);
     timer = 0;
+    window.clearTimeout(reminderTimer);
+    reminderTimer = 0;
     running = false;
     starting = false;
     playing = false;
@@ -135,6 +139,8 @@
 
   const start = function () {
     if (!level || running || starting) return;
+    window.clearTimeout(reminderTimer);
+    reminderTimer = 0;
     stoppedByUser = false;
     const activeSession = ++session;
     starting = true;
@@ -162,7 +168,13 @@
   const stopAlarm = function () {
     stop();
     stoppedByUser = true;
-    status.textContent = "Alarm stopped. Select Play alarm to start it again.";
+    status.textContent = "Alarm stopped. It will sound again in 15 minutes if the warning is still at this level.";
+    reminderTimer = window.setTimeout(function () {
+      reminderTimer = 0;
+      if (!stoppedByUser || !level) return;
+      status.textContent = "The warning is still at this level. Sounding the alarm again.";
+      start();
+    }, stopReminderDelay);
     updateControls();
   };
 

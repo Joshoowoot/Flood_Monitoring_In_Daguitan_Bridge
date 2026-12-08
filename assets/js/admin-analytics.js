@@ -2,7 +2,34 @@
   var config = window.DAGUITAN_ADMIN || {};
   var data = config.analytics;
   var root = document.querySelector('.admin-analytics-page');
-  if (!root || !data) return;
+  if (!root) return;
+
+  var rangeForm = root.querySelector('.admin-analytics-filter');
+  var rangeSelect = root.querySelector('#analyticsRange');
+  var customDates = root.querySelector('#analyticsCustomDates');
+  var rangeFrom = root.querySelector('#analyticsFrom');
+  var rangeTo = root.querySelector('#analyticsTo');
+  var rangeHint = root.querySelector('#analyticsRangeHint');
+  if (rangeSelect && customDates && rangeFrom && rangeTo) {
+    function updateRangeControls() {
+      var isCustom = rangeSelect.value === 'custom';
+      customDates.hidden = !isCustom;
+      if (rangeForm) rangeForm.classList.toggle('has-custom-range', isCustom);
+      rangeFrom.disabled = !isCustom;
+      rangeTo.disabled = !isCustom;
+      rangeFrom.required = isCustom;
+      rangeTo.required = isCustom;
+      if (rangeHint) rangeHint.hidden = isCustom;
+      if (rangeFrom.value) rangeTo.min = rangeFrom.value;
+      else rangeTo.removeAttribute('min');
+    }
+
+    rangeSelect.addEventListener('change', updateRangeControls);
+    rangeFrom.addEventListener('change', updateRangeControls);
+    updateRangeControls();
+  }
+
+  if (!data) return;
 
   var colors = {
     maroon: '#79172b',

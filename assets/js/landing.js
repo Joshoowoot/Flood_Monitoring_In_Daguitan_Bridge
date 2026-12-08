@@ -167,16 +167,38 @@
 
   const setMenu = (open) => {
     if (!menu || !menuBtn) return;
+    const wasOpen = !menu.hidden;
+    if (wasOpen === open) return;
     menu.hidden = !open;
     menuBtn.setAttribute("aria-expanded", String(open));
     document.body.style.overflow = open ? "hidden" : "";
     if (open) menuClose?.focus();
+    else menuBtn.focus();
   };
 
   menuBtn?.addEventListener("click", () => setMenu(true));
   menuClose?.addEventListener("click", () => setMenu(false));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menu && !menu.hidden) setMenu(false);
+  menu?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setMenu(false);
+      return;
+    }
+
+    if (event.key !== "Tab") return;
+    const focusable = [...menu.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      .filter((element) => !element.closest("[hidden]"));
+    if (!focusable.length) return;
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   });
   menu?.addEventListener("click", (event) => {
     if (event.target === menu) setMenu(false);
@@ -185,10 +207,6 @@
   menu?.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", () => setMenu(false));
   });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") setMenu(false);
-  });
-
   const counters = document.querySelectorAll("[data-count]");
   const animateCount = (el) => {
     const target = Number(el.dataset.count);

@@ -34,13 +34,13 @@ $evacuation_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261007-responsive4-type1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=google-street-view-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v24-map-filters">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v25-language-sidebar-v1">
 </head>
 <body class="portal-page resident-portal evacuation-page">
 
@@ -55,6 +55,7 @@ $evacuation_hazard_icon_paths = array(
 		<div class="topbar__inner">
 			<?php $this->load->view('partials/resident_mobile_identity'); ?>
 			<div class="topbar__actions">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentEvacuation', 'picker_variant' => 'resident')); ?>
 				<?php $this->load->view('partials/notifications_bell'); ?>
 				<button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false">
 					<span></span><span></span><span></span>
@@ -83,6 +84,9 @@ $evacuation_hazard_icon_paths = array(
 				<a href="<?php echo html_escape(site_url('portal/profile')); ?>">My Profile</a>
 				<a href="<?php echo html_escape(site_url('portal/help')); ?>">Help / How to Use</a>
 			</nav>
+			<div class="resident-sidebar__language">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentEvacuationSidebar', 'picker_variant' => 'resident')); ?>
+			</div>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
 		</aside>
 		<div class="resident-layout__content">
@@ -139,10 +143,34 @@ $evacuation_hazard_icon_paths = array(
 							<span class="resident-map-key__icon resident-map-key__icon--evacuation" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><path d="M12 6v6m-3-3h6"/></svg></span>
 							<span>Evacuation center</span>
 						</button>
+						<button class="resident-map-key__item" type="button" data-map-filter="station" aria-pressed="false">
+							<span class="resident-map-key__icon resident-map-key__icon--station" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a10 10 0 0 1 14 0M8 13a6 6 0 0 1 8 0M10.5 16a2.2 2.2 0 0 1 3 0"/><circle cx="12" cy="19" r="1"/></svg></span>
+							<span>Flood sensor</span>
+						</button>
 						<button class="resident-map-key__item" type="button" data-map-filter="boundary" aria-pressed="false">
 							<span class="resident-map-key__icon resident-map-key__icon--boundary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2V6Z"/><path d="M9 4v14m6-12v14"/></svg></span>
 							<span>Dulag boundary</span>
 						</button>
+					</div>
+					<div class="resident-official-hazard-layers" id="evacuationOfficialHazardLayers" role="group" aria-labelledby="evacuationOfficialHazardLayersTitle">
+						<div class="resident-official-hazard-layers__intro">
+							<strong id="evacuationOfficialHazardLayersTitle">Official hazard overlays</strong>
+							<p id="evacuationOfficialHazardOverlayNote">Optional reference layers from the Mines and Geosciences Bureau. They show susceptibility, not live conditions or official warnings.</p>
+						</div>
+						<div class="resident-official-hazard-layers__options">
+							<label class="resident-official-hazard-layers__option">
+								<input type="checkbox" data-hazard-overlay="flood" aria-describedby="evacuationOfficialHazardOverlayNote">
+								<span class="resident-official-hazard-layers__swatch resident-official-hazard-layers__swatch--flood" aria-hidden="true"></span>
+								<span>Flood susceptibility (MGB)</span>
+							</label>
+							<label class="resident-official-hazard-layers__option">
+								<input type="checkbox" data-hazard-overlay="landslide" aria-describedby="evacuationOfficialHazardOverlayNote">
+								<span class="resident-official-hazard-layers__swatch resident-official-hazard-layers__swatch--landslide" aria-hidden="true"></span>
+								<span>Rain-induced landslide susceptibility (MGB)</span>
+							</label>
+						</div>
+						<p class="resident-official-hazard-layers__status" data-hazard-overlay-status role="status" aria-live="polite">Official hazard map overlays are off.</p>
+						<a class="resident-official-hazard-layers__link" href="https://hazardhunter.georisk.gov.ph/" target="_blank" rel="noopener noreferrer">Open HazardHunterPH</a>
 					</div>
 					<p class="evacuation-map__key-hint">Choose a key to filter pins. Select All map features to reset; open a marker for details.</p>
 				</div>
@@ -176,7 +204,7 @@ $evacuation_hazard_icon_paths = array(
 					<select id="centerBarangayFilter" aria-describedby="centerBarangayFilterNote">
 						<option value="">All center locations</option>
 						<?php foreach ($barangays as $value => $label): ?>
-						<option value="<?php echo html_escape((string) $value); ?>"<?php echo $resident_barangay === (string) $value ? ' selected' : ''; ?>><?php echo html_escape($label); ?></option>
+						<option value="<?php echo html_escape((string) $value); ?>"><?php echo html_escape($label); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</label>
@@ -194,7 +222,10 @@ $evacuation_hazard_icon_paths = array(
 				</button>
 				<div class="evacuation-center-list-scroll" id="evacuationCenterScroll" role="region" aria-label="Scrollable evacuation center list" tabindex="0">
 					<div class="evacuation-grid" id="evacuationCenterList">
-						<?php foreach ($centers as $index => $center): ?>
+						<?php foreach ($centers as $index => $center):
+							$center_street_view_url = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='
+								. rawurlencode(number_format((float) $center['latitude'], 6, '.', '') . ',' . number_format((float) $center['longitude'], 6, '.', ''));
+						?>
 						<article class="glass-card evacuation-card<?php echo $index === 0 ? ' evacuation-card--featured' : ''; ?>" data-center-lat="<?php echo html_escape((string) (float) $center['latitude']); ?>" data-center-lng="<?php echo html_escape((string) (float) $center['longitude']); ?>" data-center-barangay="<?php echo html_escape($center['barangay']); ?>" data-center-search="<?php echo html_escape($center['name'] . ' ' . $center['barangay'] . ' ' . $center['address']); ?>">
 							<div class="evacuation-card__heading">
 								<div>
@@ -213,6 +244,10 @@ $evacuation_hazard_icon_paths = array(
 								<a class="btn btn--primary btn--compact" href="<?php echo html_escape($center['maps']); ?>" target="_blank" rel="noopener" data-current-location-directions>
 									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
 									<span>Get directions</span>
+								</a>
+								<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center_street_view_url); ?>" target="_blank" rel="noopener noreferrer">
+									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="3"/></svg>
+									<span>Open Street View</span>
 								</a>
 								<?php if ( ! empty($center['phone_link'])): ?><a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center['phone_link']); ?>">
 									<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M7 3h3l2 5-2.2 1.5a15 15 0 0 0 4.7 4.7L16 12l5 2v3c0 1.1-.9 2-2 2C10.7 19 5 13.3 5 6c0-1.7.9-3 2-3Z"/></svg>
@@ -248,6 +283,7 @@ $evacuation_hazard_icon_paths = array(
 								</div>
 								<footer class="evacuation-center-dialog__actions">
 									<a class="btn btn--primary btn--compact" href="<?php echo html_escape($center['maps']); ?>" target="_blank" rel="noopener">Open directions</a>
+									<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center_street_view_url); ?>" target="_blank" rel="noopener noreferrer">Open Street View</a>
 									<?php if ( ! empty($center['phone_link'])): ?><a class="btn btn--ghost btn--compact" href="<?php echo html_escape($center['phone_link']); ?>">Call listed contact</a><?php endif; ?>
 								</footer>
 							</dialog>
@@ -288,15 +324,17 @@ $evacuation_hazard_icon_paths = array(
 		</a>
 	</nav>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261129-center-list-scroll-v3"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v7"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/dulag-hazard-overlays.js?v=mgb-hazard-overlays-v1"></script>
 	<script>
 		(function () {
 			var centers = <?php echo json_encode($centers, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var hazards = <?php echo json_encode(isset($hazards) ? $hazards : array(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+			var monitor = <?php echo json_encode(isset($monitor) ? $monitor : array(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 		var hazardIconPaths = <?php echo json_encode($evacuation_hazard_icon_paths, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var hazardImageBase = <?php echo json_encode(site_url('hazard-image/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 			var locationGuidanceToast = document.getElementById('locationGuidanceToast');
@@ -485,6 +523,38 @@ $evacuation_hazard_icon_paths = array(
 					});
 				});
 			}
+			var stationPoint = [Number(monitor.latitude), Number(monitor.longitude)];
+			if (stationPoint.every(Number.isFinite) && stationPoint[0] >= -90 && stationPoint[0] <= 90
+				&& stationPoint[1] >= -180 && stationPoint[1] <= 180) {
+				bounds.push(stationPoint);
+				var stationIcon = L.divIcon({
+					className: 'evacuation-map-marker-host',
+					html: '<span class="evacuation-map-marker evacuation-map-marker--station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a7.5 7.5 0 0 0-7.5 7.5c0 5.2 7.5 12 7.5 12s7.5-6.8 7.5-12A7.5 7.5 0 0 0 12 2.5Z"></path><circle cx="12" cy="10" r="2"></circle><path d="M7.5 15.5c1.2-.8 2.4-.8 3.6 0s2.4.8 3.6 0 2.4-.8 3.6 0"></path></svg></span>',
+					iconSize: [40, 46],
+					iconAnchor: [20, 44],
+					popupAnchor: [0, -42]
+				});
+				var stationPopup = document.createElement('div');
+				stationPopup.className = 'evacuation-center-popup';
+				var stationName = document.createElement('strong');
+				stationName.textContent = monitor.station || 'Daguitan Bridge Monitoring Station';
+				var stationLocation = document.createElement('span');
+				stationLocation.textContent = monitor.location || 'Daguitan Bridge, Dulag, Leyte';
+				var stationStatus = document.createElement('span');
+				stationStatus.textContent = 'Sensor status: ' + (monitor.sensor_label || 'Unknown');
+				stationPopup.appendChild(stationName);
+				stationPopup.appendChild(stationLocation);
+				stationPopup.appendChild(stationStatus);
+				window.DaguitanMapLayers.appendGoogleMapsLinks(stationPopup, stationPoint[0], stationPoint[1]);
+				var stationMarker = L.marker(stationPoint, {
+					icon: stationIcon,
+					title: 'Daguitan Bridge flood sensor',
+					alt: 'Daguitan Bridge flood sensor'
+				}).bindPopup(stationPopup);
+				registerMapFilterItem(stationMarker, 'station');
+			} else {
+				console.error('Cannot display the flood sensor map marker because its coordinates are invalid.');
+			}
 			var evacuationCenterIcon = L.divIcon({
 				className: 'evacuation-map-marker-host',
 				html: '<span class="evacuation-map-marker evacuation-map-marker--center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v10m-5-5h10"/></svg></span>',
@@ -511,8 +581,7 @@ $evacuation_hazard_icon_paths = array(
 				details.textContent = 'Barangay ' + center.barangay + ' · ' + center.address;
 				popup.appendChild(name);
 				popup.appendChild(details);
-				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
-				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				window.DaguitanMapLayers.appendGoogleMapsLinks(popup, point[0], point[1]);
 				var centerMarker = L.marker(point, {
 					icon: evacuationCenterIcon,
 					title: center.name + ' · Barangay ' + center.barangay,
@@ -572,8 +641,7 @@ $evacuation_hazard_icon_paths = array(
 					description.textContent = hazard.description;
 					popup.appendChild(description);
 				}
-				var googleMapsLink = window.DaguitanMapLayers.createGoogleMapsLink(point[0], point[1]);
-				if (googleMapsLink) popup.appendChild(googleMapsLink);
+				window.DaguitanMapLayers.appendGoogleMapsLinks(popup, point[0], point[1]);
 				var hazardMarker = L.marker(point, {
 					icon: hazardIcon,
 					title: hazard.name + ' · ' + hazardLabel + ' · Barangay ' + hazard.barangay,
@@ -600,8 +668,16 @@ $evacuation_hazard_icon_paths = array(
 			}).catch(function (error) {
 				console.error('Unable to load the Dulag municipal boundary.', error);
 			});
+			if (window.DulagHazardOverlays && typeof window.DulagHazardOverlays.bind === 'function') {
+				window.DulagHazardOverlays.bind(map, document.getElementById('evacuationOfficialHazardLayers'));
+			} else {
+				var overlayStatus = document.querySelector('#evacuationOfficialHazardLayers [data-hazard-overlay-status]');
+				if (overlayStatus) overlayStatus.textContent = 'Official hazard map overlays could not be initialized.';
+				console.error('The Dulag official hazard overlay module did not load.');
+			}
 		})();
 	</script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

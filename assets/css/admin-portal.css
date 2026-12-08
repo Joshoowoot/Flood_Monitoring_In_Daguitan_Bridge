@@ -4226,6 +4226,19 @@
   white-space: nowrap;
 }
 
+.admin-history-page .admin-history-table .dash-table td.admin-history-warning-level {
+  white-space: normal;
+}
+
+.admin-history-page .admin-history-table .dash-table td.admin-history-warning-level .status-badge {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  letter-spacing: 0.025em;
+}
+
 .admin-history-page .admin-history-table .dash-table th {
   padding: 0.8rem 0.85rem;
   color: #596677;

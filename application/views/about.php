@@ -46,13 +46,13 @@ foreach ($about_slide_groups as $about_slide_group) {
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-public-footer-team-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-mobile-language-drawer-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-red-glass-footer-v114">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-about-laptop-v15">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261207-mobile-drawer-upper-right-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261207-public-navigation-drawer-v2">
 </head>
 <body class="landing-page landing-home about-page">
 
@@ -100,9 +100,10 @@ foreach ($about_slide_groups as $about_slide_group) {
 				</span>
 			</a>
 			<nav class="nav-desktop" aria-label="Primary">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 			<div class="topbar__actions">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'AboutTopbar', 'picker_variant' => 'topbar')); ?>
 				<?php if ( ! empty($auth_role)): ?>
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>"><?php echo html_escape($auth_name); ?></a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
@@ -129,27 +130,10 @@ foreach ($about_slide_groups as $about_slide_group) {
 		</div>
 	</header>
 
-	<div class="drawer" id="mobileMenu" hidden>
-		<div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-			<div class="drawer__head">
-				<p id="menuTitle">Menu</p>
-				<button class="icon-btn" type="button" id="menuClose" aria-label="Close menu">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
-				</button>
-			</div>
-			<nav class="drawer__nav" aria-label="Mobile">
-				<?php $this->load->view('partials/public_nav'); ?>
-				<?php if ( ! empty($auth_role)): ?>
-					<a href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>">Dashboard</a>
-					<a href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-				<?php else: ?>
-					<a href="<?php echo html_escape($login_user); ?>">Sign in</a>
-					<a href="<?php echo html_escape($signup_url); ?>">Sign up</a>
-				<?php endif; ?>
-			</nav>
-			<a class="btn btn--primary btn--block" href="<?php echo html_escape($home_url); ?>#monitor">View live status</a>
-		</div>
-	</div>
+	<?php $this->load->view('partials/mobile_drawer', array(
+		'drawer_picker_id' => 'AboutDrawer',
+		'drawer_home_url' => isset($home_url) ? $home_url : site_url()
+	)); ?>
 
 	<main id="main" class="about-main">
 		<section class="about-hero" aria-labelledby="aboutTitle">
@@ -404,7 +388,7 @@ foreach ($about_slide_groups as $about_slide_group) {
 				</span>
 			</a>
 			<nav class="footer__nav" aria-label="Footer">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 		</div>
 		<div class="footer__bar">
@@ -455,12 +439,12 @@ foreach ($about_slide_groups as $about_slide_group) {
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
 	<script>
 		(function () {
@@ -505,6 +489,7 @@ foreach ($about_slide_groups as $about_slide_group) {
 			startRotation();
 		})();
 	</script>
+		<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

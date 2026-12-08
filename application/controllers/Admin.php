@@ -8,6 +8,7 @@ class Admin extends CI_Controller {
 	protected $nav = array(
 		'dashboard'     => array('label' => 'Dashboard', 'href' => 'admin'),
 		'live'          => array('label' => 'Live Monitoring', 'href' => 'admin/live'),
+		'analytics'     => array('label' => 'Analytics', 'href' => 'admin/analytics'),
 		'history'       => array('label' => 'Monitoring History', 'href' => 'admin/history'),
 		'alerts'        => array('label' => 'Flood Alerts', 'href' => 'admin/alerts'),
 		'sensors'       => array('label' => 'Sensor Status', 'href' => 'admin/sensors'),
@@ -432,7 +433,14 @@ class Admin extends CI_Controller {
 	public function analytics()
 	{
 		$this->require_admin();
-		redirect('admin');
+		$this->load->model('Admin_portal_model');
+		$ctx = $this->Admin_portal_model->portal_context();
+
+		$this->render('analytics', array(
+			'page_title'   => 'Admin Analytics',
+			'page_heading' => 'Analytics',
+			'page_lede'    => '',
+		) + $this->dashboard_analytics_data($ctx) + $ctx);
 	}
 
 	protected function dashboard_analytics_data($ctx)
@@ -588,7 +596,9 @@ class Admin extends CI_Controller {
 				}
 				else
 				{
-					$msg = ($action === 'publish') ? 'Announcement published.' : 'Announcement unpublished.';
+					$msg = ($action === 'publish')
+						? 'Announcement published. Warning-level advisories are sent to subscribed devices automatically.'
+						: 'Announcement unpublished.';
 					if ($send_push)
 					{
 						$msg .= ' Browser push goes to subscribed devices when configured; the in-app advisory remains available to everyone.';
@@ -625,6 +635,7 @@ class Admin extends CI_Controller {
 					'level'         => $this->input->post('level'),
 					'barangay'      => $this->input->post('barangay'),
 					'is_published'  => $this->input->post('is_published'),
+					'send_push'     => $this->input->post('send_push'),
 				), $upload['images']);
 				if (empty($result['ok']))
 				{
@@ -694,7 +705,7 @@ class Admin extends CI_Controller {
 		$config = array(
 			'upload_path' => $upload_dir,
 			'allowed_types' => 'jpg|jpeg|png|webp',
-			'max_size' => 3072,
+			'max_size' => 5121,
 			'max_width' => 6000,
 			'max_height' => 6000,
 			'encrypt_name' => TRUE,
@@ -705,6 +716,11 @@ class Admin extends CI_Controller {
 		);
 		foreach ($selected as $index)
 		{
+			if (isset($files['size'][$index]) && (int) $files['size'][$index] > 5 * 1024 * 1024)
+			{
+				$this->remove_announcement_uploads($uploaded);
+				return array('images' => array(), 'error' => 'Each announcement photo must be 5 MB or smaller. Please choose a smaller image.');
+			}
 			if ((int) $files['error'][$index] !== UPLOAD_ERR_OK)
 			{
 				$this->remove_announcement_uploads($uploaded);
@@ -2322,6 +2338,7 @@ class Admin extends CI_Controller {
 			'readAllUrl' => $base . '/index.php/api/notifications/read_all',
 			'pushStatusUrl' => $base . '/index.php/api/notifications/push_status',
 			'pushSubscriptionUrl' => $base . '/index.php/api/notifications/push_subscription',
+			'pushTestUrl' => $base . '/index.php/api/notifications/push_test',
 			'serviceWorkerUrl' => $base . '/sw.js',
 			'pollMs'     => 10000,
 		);

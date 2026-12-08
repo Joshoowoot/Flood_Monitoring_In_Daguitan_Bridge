@@ -508,3 +508,207 @@ form :is(input, select, textarea) {
     display: none;
   }
 }
+
+html:is([data-home-language="tl"], [data-home-language="war"]) {
+  overflow-wrap: anywhere;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body :is(
+  .topbar__inner,
+  .topbar__actions,
+  .admin-header,
+  .admin-header__left,
+  .admin-header__actions
+) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body :is(
+  h1, h2, h3, h4, p, li, label, legend, th, td, a, button, .btn, strong, span, small, time
+):not(.sr-only):not(.visually-hidden):not([aria-hidden="true"]) {
+  min-width: 0;
+  overflow-wrap: anywhere !important;
+  white-space: normal !important;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body div:not(.sr-only):not(.visually-hidden):not([aria-hidden="true"]) {
+  overflow-wrap: anywhere !important;
+  white-space: normal !important;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body :is(
+  .nav-desktop,
+  .nav-desktop a,
+  .drawer__nav a,
+  .admin-nav__link,
+  .resident-sidebar__nav a,
+  .admin-header__actions .btn,
+  .home-language-picker__trigger,
+  .home-language-picker__option
+) {
+  min-width: 0;
+  white-space: normal;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body .nav-desktop {
+  flex-wrap: wrap;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body .home-language-picker--resident {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body .home-language-picker--resident .home-language-picker__current {
+  max-width: none;
+  overflow: visible;
+}
+
+body.landing-page:not(.resident-portal) .nav-desktop {
+  display: none !important;
+}
+
+body.landing-page:not(.resident-portal) .hamburger {
+  display: inline-flex !important;
+}
+
+body.landing-page:not(.resident-portal) .topbar__actions > .btn,
+body.landing-page:not(.resident-portal) .topbar__actions .access-btns {
+  display: none !important;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+html:is([data-home-language="tl"], [data-home-language="war"]) body .resident-portal .topbar .portal-user {
+  height: auto;
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-bg {
+  inset: 0;
+  width: auto;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-shell {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-panel {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-rows: max-content;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  height: max-content;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+  transform: none;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-intro {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: auto;
+  max-height: none;
+  height: auto;
+  overflow: visible;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card__inner {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 470px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: auto;
+  overflow: visible;
+}
+
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-recovery-request-view,
+body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-recovery-code-view {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 820px) {
+  body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-panel {
+    display: block;
+  }
+
+  body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card {
+    align-items: flex-start;
+    justify-content: flex-start;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: clamp(1.1rem, 4vw, 2rem);
+  }
+
+  body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card__inner {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card {
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+
+  body.auth-body--resident.auth-body--signin.auth-body--recovery .auth-card__inner {
+    gap: 1rem;
+  }
+}

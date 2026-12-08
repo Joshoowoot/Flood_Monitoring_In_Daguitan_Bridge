@@ -325,7 +325,7 @@ $hidden_count = count($centers) - $visible_count;
 })();
 </script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v2"></script>
+<script src="<?php echo html_escape($asset_url); ?>js/resident-map-layers.js?v=google-street-view-v7"></script>
 <script>
 (function () {
 	var mapElement = document.getElementById('evacuationAdminMap');

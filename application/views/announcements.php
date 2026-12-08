@@ -48,16 +48,16 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261201-public-footer-team-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-mobile-language-drawer-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261121-remove-sidebar-close-v123">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v136-all-public-pages">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261204-resident-announcements-ux-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261207-mobile-drawer-upper-right-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261207-mobile-announcement-grid-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261129-hide-public-bottom-nav-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261207-public-navigation-drawer-v2">
 	<?php if ( ! empty($resident_portal) ) : ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v22">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v25-language-sidebar-v1">
 	<?php endif; ?>
 </head>
 <body class="landing-page landing-home announce-page<?php echo ! empty($resident_portal) ? ' portal-page resident-portal' : ''; ?>">
@@ -114,10 +114,15 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 			<?php endif; ?>
 
 			<nav class="nav-desktop" aria-label="Primary">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 
 			<div class="topbar__actions">
+				<?php if ( ! empty($resident_portal)): ?>
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentAnnouncements', 'picker_variant' => 'resident')); ?>
+				<?php else: ?>
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'AnnouncementsTopbar', 'picker_variant' => 'topbar')); ?>
+				<?php endif; ?>
 				<?php if ( ! empty($auth_role) && empty($resident_portal)): ?>
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>"><?php echo html_escape($auth_name); ?></a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
@@ -154,27 +159,11 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 		</div>
 	</header>
 
-	<div class="drawer" id="mobileMenu" hidden>
-		<div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
-			<div class="drawer__head">
-				<p id="menuTitle">Menu</p>
-				<button class="icon-btn" type="button" id="menuClose" aria-label="Close menu">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
-				</button>
-			</div>
-			<nav class="drawer__nav" aria-label="Mobile">
-				<?php $this->load->view('partials/public_nav'); ?>
-				<?php if ( ! empty($auth_role)): ?>
-					<a href="<?php echo html_escape($auth_role === 'admin' ? site_url('admin') : site_url('portal')); ?>">Dashboard</a>
-					<a href="<?php echo html_escape($logout_url); ?>">Sign out</a>
-				<?php else: ?>
-					<a href="<?php echo html_escape($login_user); ?>">Sign in</a>
-					<a href="<?php echo html_escape($signup_url); ?>">Sign up</a>
-				<?php endif; ?>
-			</nav>
-			<a class="btn btn--primary btn--block" href="<?php echo html_escape(isset($home_url) ? $home_url : site_url()); ?>#monitor">View live status</a>
-		</div>
-	</div>
+	<?php $this->load->view('partials/mobile_drawer', array(
+		'drawer_picker_id' => 'AnnouncementsDrawer',
+		'drawer_home_url' => isset($home_url) ? $home_url : site_url(),
+		'drawer_show_language_picker' => empty($resident_portal)
+	)); ?>
 
 	<main id="main"<?php echo ! empty($resident_portal) ? ' class="resident-layout"' : ''; ?>>
 		<?php if ( ! empty($resident_portal)): ?>
@@ -197,6 +186,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<a href="<?php echo html_escape(site_url('portal/profile')); ?>">My Profile</a>
 				<a href="<?php echo html_escape(site_url('portal/help')); ?>">Help / How to Use</a>
 			</nav>
+			<div class="resident-sidebar__language">
+				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'ResidentAnnouncementsSidebar', 'picker_variant' => 'resident')); ?>
+			</div>
 			<a class="resident-sidebar__signout" href="<?php echo html_escape($logout_url); ?>">Sign out</a>
 		</aside>
 		<div class="resident-layout__content">
@@ -524,7 +516,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				</span>
 			</a>
 			<nav class="footer__nav" aria-label="Footer">
-				<?php $this->load->view('partials/public_nav'); ?>
+				<?php $this->load->view('partials/public_nav', array('nav_variant' => 'desktop')); ?>
 			</nav>
 		</div>
 		<div class="footer__bar">
@@ -601,17 +593,18 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-protocols-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261201-ding-ding-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
 	<?php if ( ! empty($resident_portal)): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261012-announcements-nav1"></script>
 	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

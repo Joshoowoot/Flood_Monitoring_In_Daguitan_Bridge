@@ -106,7 +106,7 @@ $q = http_build_query(array_filter(array(
 					<th>Trend</th>
 					<th>Rate</th>
 					<th>Estimated Time to Next Alert Level</th>
-					<th>Official warning level</th>
+					<th class="admin-history-warning-level">Official warning level</th>
 					<th>Sensor</th>
 					<th>Sync</th>
 				</tr>
@@ -119,7 +119,7 @@ $q = http_build_query(array_filter(array(
 						<td><?php echo html_escape($row['trend_label']); ?></td>
 						<td><?php echo is_numeric($row['rate_cm_min']) ? number_format((float) $row['rate_cm_min'], 2) . ' cm/min' : '—'; ?></td>
 						<td><?php echo html_escape($row['ett_label']); ?></td>
-						<td><span class="status-badge status-badge--<?php echo html_escape($row['warning_level']); ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
+						<td class="admin-history-warning-level"><span class="status-badge status-badge--<?php echo html_escape($row['warning_level']); ?>"><?php echo html_escape($row['warning_label']); ?></span></td>
 						<td><span class="admin-pill admin-pill--<?php echo html_escape($row['sensor_status']); ?>"><?php echo html_escape($row['sensor_label']); ?></span></td>
 						<td><span class="sync-pill sync-pill--<?php echo html_escape($row['sync_status']); ?>"><?php echo html_escape($row['sync_status']); ?></span></td>
 					</tr>

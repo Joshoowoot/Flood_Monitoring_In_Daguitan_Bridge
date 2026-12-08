@@ -797,6 +797,289 @@ class Auth_model extends CI_Model {
 		return 'verified';
 	}
 
+	public function issue_resident_password_reset_code($email, $ip_address)
+	{
+		$email = strtolower(trim((string) $email));
+		if ( ! $this->is_valid_resident_email($email))
+		{
+			return array('ok' => FALSE, 'issued' => FALSE);
+		}
+
+		$throttles = $this->resident_password_reset_throttle_keys($email, $ip_address);
+		$now = time();
+		if ( ! $this->db->trans_begin())
+		{
+			$this->security_storage_error('Could not start resident password-reset code issuance.');
+		}
+		usort($throttles, function ($left, $right) {
+			return strcmp($left['key'], $right['key']);
+		});
+
+		foreach ($throttles as $throttle)
+		{
+			$inserted = $this->db->query(
+				'INSERT IGNORE INTO `auth_password_reset_throttles` (`throttle_key`, `attempt_count`, `window_started_at`, `last_sent_at`) VALUES (?, 0, ?, 0)',
+				array($throttle['key'], $now)
+			);
+			if ( ! $inserted)
+			{
+				$this->password_reset_storage_error('Could not initialize a resident password-reset throttle.');
+			}
+
+			$query = $this->db->query(
+				'SELECT `attempt_count`, `window_started_at`, `last_sent_at` FROM `auth_password_reset_throttles` WHERE `throttle_key` = ? FOR UPDATE',
+				array($throttle['key'])
+			);
+			if ( ! $query)
+			{
+				$this->password_reset_storage_error('Could not read a resident password-reset throttle.');
+			}
+			$row = $query->row_array();
+			if ( ! $row)
+			{
+				$this->password_reset_storage_error('A resident password-reset throttle record was unavailable.');
+			}
+
+			$within_window = ($now - (int) $row['window_started_at']) < 3600;
+			$count = $within_window ? (int) $row['attempt_count'] : 0;
+			if ($count >= $throttle['limit']
+				|| ((int) $row['last_sent_at'] > 0
+					&& $now - (int) $row['last_sent_at'] < $throttle['cooldown']))
+			{
+				$this->db->trans_rollback();
+				return array('ok' => TRUE, 'issued' => FALSE, 'throttled' => TRUE);
+			}
+
+			$updated = $this->db
+				->where('throttle_key', $throttle['key'])
+				->update('auth_password_reset_throttles', array(
+					'attempt_count' => $count + 1,
+					'window_started_at' => $within_window ? (int) $row['window_started_at'] : $now,
+					'last_sent_at' => $now,
+				));
+			if ( ! $updated)
+			{
+				$this->password_reset_storage_error('Could not update a resident password-reset throttle.');
+			}
+		}
+
+		$cleaned_throttles = $this->db->query(
+			'DELETE FROM `auth_password_reset_throttles` WHERE `window_started_at` < ?',
+			array($now - 86400)
+		);
+		if ( ! $cleaned_throttles)
+		{
+			$this->password_reset_storage_error('Could not clean expired password-reset throttle records.');
+		}
+		$cleaned_codes = $this->db->query(
+			'DELETE FROM `auth_resident_password_resets` WHERE `expires_at` < ?',
+			array($now)
+		);
+		if ( ! $cleaned_codes)
+		{
+			$this->password_reset_storage_error('Could not clean expired resident password-reset codes.');
+		}
+
+		$user_query = $this->db->query(
+			'SELECT `id`, `email` FROM `users` WHERE LOWER(`email`) = ? AND `role` = ? AND `email_verified_at` IS NOT NULL LIMIT 1 FOR UPDATE',
+			array($email, 'user')
+		);
+		if ( ! $user_query)
+		{
+			$this->password_reset_storage_error('Could not look up a resident account for password recovery.');
+		}
+		$user = $user_query->row_array();
+		if ( ! $user)
+		{
+			if ( ! $this->db->trans_commit())
+			{
+				$this->password_reset_storage_error('Could not complete the non-matching password-reset request.');
+			}
+			return array('ok' => TRUE, 'issued' => FALSE);
+		}
+
+		$code = sprintf('%06d', random_int(0, 999999));
+		$code_hash = $this->resident_password_reset_code_hash((int) $user['id'], $code);
+		$saved = $this->db->query(
+			'INSERT INTO `auth_resident_password_resets` (`user_id`, `code_hash`, `expires_at`, `attempt_count`) VALUES (?, ?, ?, 0) ON DUPLICATE KEY UPDATE `code_hash` = VALUES(`code_hash`), `expires_at` = VALUES(`expires_at`), `attempt_count` = 0',
+			array((int) $user['id'], $code_hash, $now + 600)
+		);
+		if ( ! $saved)
+		{
+			$this->password_reset_storage_error('Could not store a resident password-reset code.');
+		}
+
+		if ( ! $this->db->trans_status())
+		{
+			$this->password_reset_storage_error('Could not complete resident password-reset code issuance.');
+		}
+		if ( ! $this->db->trans_commit())
+		{
+			$this->password_reset_storage_error('Could not commit resident password-reset code issuance.');
+		}
+
+		return array(
+			'ok' => TRUE,
+			'issued' => TRUE,
+			'user_id' => (int) $user['id'],
+			'email' => $user['email'],
+			'code' => $code,
+		);
+	}
+
+	public function clear_resident_password_reset_code($user_id, $code)
+	{
+		$user_id = (int) $user_id;
+		$code_hash = $this->resident_password_reset_code_hash($user_id, (string) $code);
+		$deleted = $this->db
+			->where('user_id', (int) $user_id)
+			->where('code_hash', $code_hash)
+			->delete('auth_resident_password_resets');
+		if ( ! $deleted)
+		{
+			$this->security_storage_error('Could not remove an undelivered resident password-reset code.');
+		}
+	}
+
+	public function reset_resident_password($email, $code, $new_password)
+	{
+		$result = $this->redeem_resident_password_reset_code($email, $code, $new_password);
+		return $result['status'];
+	}
+
+	public function consume_resident_password_reset_code($email, $code)
+	{
+		return $this->redeem_resident_password_reset_code($email, $code, NULL);
+	}
+
+	protected function redeem_resident_password_reset_code($email, $code, $new_password)
+	{
+		$email = strtolower(trim((string) $email));
+		$code = trim((string) $code);
+		if ( ! $this->is_valid_resident_email($email)
+			|| ! preg_match('/^\d{6}$/', $code)
+			|| ($new_password !== NULL
+				&& ( ! $this->is_valid_resident_password($new_password)
+					|| strlen($new_password) > 72)))
+		{
+			return array('status' => 'invalid_code', 'user' => NULL);
+		}
+
+		if ( ! $this->db->trans_begin())
+		{
+			$this->security_storage_error('Could not start resident password recovery.');
+		}
+		$user_query = $this->db->query(
+			'SELECT * FROM `users` WHERE LOWER(`email`) = ? AND `role` = ? AND `email_verified_at` IS NOT NULL LIMIT 1 FOR UPDATE',
+			array($email, 'user')
+		);
+		if ( ! $user_query)
+		{
+			$this->password_reset_storage_error('Could not look up a resident account during account recovery.');
+		}
+		$user = $user_query->row_array();
+		if ( ! $user)
+		{
+			$this->db->trans_rollback();
+			return array('status' => 'invalid_code', 'user' => NULL);
+		}
+
+		$user_id = (int) $user['id'];
+		$reset_query = $this->db->query(
+			'SELECT `code_hash`, `expires_at`, `attempt_count` FROM `auth_resident_password_resets` WHERE `user_id` = ? FOR UPDATE',
+			array($user_id)
+		);
+		if ( ! $reset_query)
+		{
+			$this->password_reset_storage_error('Could not read a resident password-reset code.');
+		}
+		$reset = $reset_query->row_array();
+		if ( ! $reset)
+		{
+			$this->db->trans_rollback();
+			return array('status' => 'invalid_code', 'user' => NULL);
+		}
+
+		if ((int) $reset['expires_at'] < time())
+		{
+			$deleted = $this->db->where('user_id', $user_id)->delete('auth_resident_password_resets');
+			if ( ! $deleted)
+			{
+				$this->password_reset_storage_error('Could not remove an expired resident password-reset code.');
+			}
+			if ( ! $this->db->trans_commit())
+			{
+				$this->password_reset_storage_error('Could not record an expired password-reset code.');
+			}
+			return array('status' => 'expired', 'user' => NULL);
+		}
+		if ((int) $reset['attempt_count'] >= 5)
+		{
+			$this->db->trans_rollback();
+			return array('status' => 'too_many_attempts', 'user' => NULL);
+		}
+
+		$code_hash = $this->resident_password_reset_code_hash($user_id, $code);
+		if ( ! hash_equals((string) $reset['code_hash'], $code_hash))
+		{
+			$updated = $this->db
+				->set('attempt_count', 'attempt_count + 1', FALSE)
+				->where('user_id', $user_id)
+				->where('attempt_count <', 5)
+				->update('auth_resident_password_resets');
+			if ( ! $updated)
+			{
+				$this->password_reset_storage_error('Could not record an incorrect resident password-reset code.');
+			}
+			if ( ! $this->db->trans_commit())
+			{
+				$this->password_reset_storage_error('Could not record an incorrect password-reset code.');
+			}
+			return array(
+				'status' => (int) $reset['attempt_count'] + 1 >= 5 ? 'too_many_attempts' : 'invalid_code',
+				'user' => NULL,
+			);
+		}
+
+		if ($new_password !== NULL)
+		{
+			$update = array('password_hash' => password_hash($new_password, PASSWORD_DEFAULT));
+			$this->mark_user_pending($update);
+			$saved = $this->db
+				->where('id', $user_id)
+				->where('role', 'user')
+				->update('users', $update);
+			if ( ! $saved || $this->db->affected_rows() !== 1)
+			{
+				$this->password_reset_storage_error('Could not update the resident password.');
+			}
+		}
+
+		$deleted = $this->db->where('user_id', $user_id)->delete('auth_resident_password_resets');
+		if ( ! $deleted)
+		{
+			$this->password_reset_storage_error('Could not consume the resident account-recovery code.');
+		}
+		if ( ! $this->db->trans_status())
+		{
+			$this->password_reset_storage_error('Could not complete resident account recovery.');
+		}
+		if ( ! $this->db->trans_commit())
+		{
+			$this->password_reset_storage_error('Could not commit resident account recovery.');
+		}
+		if ($new_password !== NULL)
+		{
+			$this->Sync_model->try_copy_now(FALSE);
+		}
+
+		unset($user['password_hash']);
+		return array(
+			'status' => $new_password === NULL ? 'authenticated' : 'reset',
+			'user' => $user,
+		);
+	}
+
 	public function resident_email_verification_status($token)
 	{
 		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token))
@@ -1077,6 +1360,50 @@ class Auth_model extends CI_Model {
 		return hash_hmac('sha256', 'resident-email-code|' . (int) $user_id . '|' . $code, $key);
 	}
 
+	protected function resident_password_reset_code_hash($user_id, $code)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		if (strlen($key) < 32)
+		{
+			$this->password_reset_storage_error('The application encryption key is not configured strongly enough for resident password-reset codes.');
+		}
+
+		return hash_hmac('sha256', 'resident-password-reset|' . (int) $user_id . '|' . $code, $key);
+	}
+
+	protected function resident_password_reset_throttle_keys($email, $ip_address)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		if (strlen($key) < 32)
+		{
+			$this->security_storage_error('The application encryption key is not configured strongly enough for password-reset throttling.');
+		}
+		$ip_address = trim((string) $ip_address);
+		if (filter_var($ip_address, FILTER_VALIDATE_IP) === FALSE)
+		{
+			$ip_address = 'unknown';
+		}
+
+		return array(
+			array(
+				'key' => hash_hmac('sha256', 'resident-password-reset-email|' . strtolower(trim((string) $email)), $key),
+				'limit' => 5,
+				'cooldown' => 60,
+			),
+			array(
+				'key' => hash_hmac('sha256', 'resident-password-reset-ip|' . $ip_address, $key),
+				'limit' => 20,
+				'cooldown' => 10,
+			),
+		);
+	}
+
+	protected function password_reset_storage_error($detail)
+	{
+		$this->db->trans_rollback();
+		$this->security_storage_error($detail);
+	}
+
 	protected function ensure_seed()
 	{
 		if ( ! $this->db->table_exists('users'))
@@ -1123,7 +1450,7 @@ class Auth_model extends CI_Model {
 	{
 		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
 		// Bump the marker version whenever authentication schema requirements change.
-		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'auth_security_schema_v1_'
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'auth_security_schema_v2_'
 			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
 		if (is_file($marker))
 		{
@@ -1242,6 +1569,37 @@ class Auth_model extends CI_Model {
 			if ( ! $ok && ! $this->db->field_exists('attempt_count', 'resident_email_verifications'))
 			{
 				log_message('error', 'Could not add the verification attempt counter to the resident email-verification table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('auth_resident_password_resets'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_resident_password_resets` (
+				`user_id` INT UNSIGNED NOT NULL PRIMARY KEY,
+				`code_hash` CHAR(64) NOT NULL,
+				`expires_at` INTEGER UNSIGNED NOT NULL,
+				`attempt_count` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				KEY `idx_resident_password_reset_expiry` (`expires_at`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('auth_resident_password_resets'))
+			{
+				log_message('error', 'Could not create the resident password-reset table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('auth_password_reset_throttles'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_password_reset_throttles` (
+				`throttle_key` CHAR(64) NOT NULL PRIMARY KEY,
+				`attempt_count` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+				`window_started_at` INTEGER UNSIGNED NOT NULL,
+				`last_sent_at` INTEGER UNSIGNED NOT NULL DEFAULT 0
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('auth_password_reset_throttles'))
+			{
+				log_message('error', 'Could not create the password-reset throttle table.');
 				show_error('The authentication security schema could not be updated.', 500);
 			}
 		}
