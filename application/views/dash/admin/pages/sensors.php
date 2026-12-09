@@ -117,14 +117,9 @@ foreach ($sensor_groups as $group_sensors)
 			<div class="admin-sensor-summary__actions">
 				<div>
 					<strong>Cloud synchronization</strong>
-					<p>Upload queued monitoring records when the connection is available.</p>
+					<p>Choose which data to upload from Settings.</p>
 				</div>
-				<form method="post" action="<?php echo site_url('admin/sync'); ?>">
-					<?php echo csrf_field(); ?>
-					<input type="hidden" name="return_to" value="<?php echo html_escape(current_url()); ?>">
-					<button class="btn btn--primary" type="submit">Force cloud sync now</button>
-				</form>
-				<p class="admin-sensor-summary__links"><a href="<?php echo site_url('admin/live'); ?>">Open live monitoring</a><a href="<?php echo site_url('admin/settings'); ?>">Offline window settings</a></p>
+				<p class="admin-sensor-summary__links"><a href="<?php echo site_url('admin/live'); ?>">Open live monitoring</a><a href="<?php echo site_url('admin/settings'); ?>">Settings: offline window &amp; cloud sync</a></p>
 			</div>
 		</div>
 	</section>

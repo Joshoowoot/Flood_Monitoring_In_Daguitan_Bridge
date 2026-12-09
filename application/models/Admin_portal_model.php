@@ -32,6 +32,7 @@ class Admin_portal_model extends CI_Model {
 			'notify_admin_on_red'        => TRUE,
 			'notify_admin_on_offline'    => TRUE,
 			'notify_residents_sms_auto'  => FALSE,
+			'sync_auto_enabled'          => TRUE,
 			'sms_auto_last_result'       => NULL,
 		);
 		$file = $this->read_settings_file();
@@ -98,6 +99,7 @@ class Admin_portal_model extends CI_Model {
 			'notify_residents_sms_auto'  => isset($input['notify_residents_sms_auto'])
 				? ! empty($input['notify_residents_sms_auto'])
 				: ! empty($current['notify_residents_sms_auto']),
+			'sync_auto_enabled'          => ! empty($current['sync_auto_enabled']),
 			'sms_auto_last_result'       => $current['sms_auto_last_result'],
 		);
 		if ( ! $this->write_settings_file($next))
@@ -115,6 +117,19 @@ class Admin_portal_model extends CI_Model {
 		if ( ! $this->write_settings_file($settings))
 		{
 			return array('ok' => FALSE, 'error' => 'Could not save the automatic SMS setting. Check the admin settings file permissions.');
+		}
+
+		return array('ok' => TRUE, 'enabled' => (bool) $enabled);
+	}
+
+	public function set_sync_auto_enabled($enabled)
+	{
+		$settings = $this->settings();
+		$settings['sync_auto_enabled'] = (bool) $enabled;
+		if ( ! $this->write_settings_file($settings))
+		{
+			log_message('error', 'Could not save the automatic cloud sync setting to ' . $this->settings_file . '.');
+			return array('ok' => FALSE, 'error' => 'Could not save the automatic cloud sync setting. Check the admin settings file permissions.');
 		}
 
 		return array('ok' => TRUE, 'enabled' => (bool) $enabled);

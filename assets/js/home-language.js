@@ -651,8 +651,8 @@
     "Follow current conditions": ["Subaybayan ang kasalukuyang kondisyon", "Bantayi an yana nga kahimtang"],
     "View the latest monitor status or check published advisories.": ["Tingnan ang pinakabagong status ng monitor o mga nailathalang advisory.", "Kitaa an pinakabag-o nga kahimtang han monitor o usisaha an mga nailathala nga advisory."],
     "Live monitor": ["Live na monitor", "Live nga monitor"],
-    "Republic of the Philippines · Municipality of Dulag, Leyte": ["Republika ng Pilipinas · Munisipalidad ng Dulag, Leyte", "Republika han Pilipinas · Munisipyo han Dulag, Leyte"],
-    "Municipal Disaster Risk Reduction and Management Office": ["Tanggapan ng Pamahalaang Munisipal para sa Pagbabawas ng Panganib sa Sakuna at Pamamahala nito", "Opisina han Pagdumara han Peligro ha Kalamidad han Munisipyo"],
+    "Republic of the Philippines · Municipality of Dulag, Leyte": ["Republic of the Philippines · Municipality of Dulag, Leyte", "Republic of the Philippines · Municipality of Dulag, Leyte"],
+    "Municipal Disaster Risk Reduction and Management Office": ["Municipal Disaster Risk Reduction and Management Office", "Municipal Disaster Risk Reduction and Management Office"],
     "Republic of the Philippines · Dulag, Leyte": ["Republika ng Pilipinas · Dulag, Leyte", "Republika han Pilipinas · Dulag, Leyte"],
     "MDRRMO Dulag · System overview": ["MDRRMO Dulag · Pangkalahatang-ideya ng sistema", "MDRRMO Dulag · Kabilogan han sistema"],
     "Resident dashboard · Daguitan Bridge": ["Dashboard ng residente · Daguitan Bridge", "Dashboard han residente · Daguitan Bridge"],
@@ -1256,7 +1256,7 @@
 
   function shouldSkipText(node) {
     const parent = node.parentElement;
-    return !parent || Boolean(parent.closest("script, style, noscript, textarea, [data-home-language-select], [data-home-language-exclude]"));
+    return !parent || Boolean(parent.closest("script, style, noscript, textarea, [data-home-language-select], [data-home-language-exclude], [translate='no']"));
   }
 
   function translateTextNode(node) {

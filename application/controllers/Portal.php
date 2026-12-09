@@ -649,7 +649,7 @@ class Portal extends CI_Controller {
 							'auth_barangay' => $form_values['barangay'],
 						));
 						$this->load->model('Sync_model');
-						$sync = $this->Sync_model->try_copy_now(FALSE);
+						$sync = $this->Sync_model->try_auto_copy_now(FALSE);
 						$this->session->set_flashdata('profile_notice', $this->profile_save_notice('Profile details updated.', $sync));
 						$this->session->unset_userdata('profile_form_token');
 						redirect('portal/profile');
@@ -675,7 +675,7 @@ class Portal extends CI_Controller {
 						else
 						{
 							$this->load->model('Sync_model');
-							$sync = $this->Sync_model->try_copy_now(FALSE);
+							$sync = $this->Sync_model->try_auto_copy_now(FALSE);
 							$this->session->set_flashdata('profile_notice', $this->profile_save_notice('Password updated.', $sync));
 							$this->session->unset_userdata('profile_form_token');
 							redirect('portal/profile');

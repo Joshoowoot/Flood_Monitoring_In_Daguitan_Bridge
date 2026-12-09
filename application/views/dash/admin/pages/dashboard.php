@@ -2,7 +2,10 @@
 $m = $monitor;
 $i = $infra;
 $s = isset($snapshot) ? $snapshot : array();
-$wl = html_escape($m['warning_level']);
+$warning_level = isset($m['warning_level']) ? $m['warning_level'] : 'unavailable';
+$warning_labels = array('green' => 'ALERT LEVEL 1', 'yellow' => 'ALERT LEVEL 2', 'red' => 'ALERT LEVEL 3');
+$warning_display_label = isset($warning_labels[$warning_level]) ? $warning_labels[$warning_level] : $m['warning_label'];
+$wl = html_escape($warning_level);
 $water_level = isset($m['water_level_cm']) && is_numeric($m['water_level_cm']) ? (float) $m['water_level_cm'] : NULL;
 $green_threshold = (float) $thresholds['green'];
 $yellow_threshold = (float) $thresholds['yellow'];
@@ -47,7 +50,7 @@ else
 	<article class="glass-card admin-kpi admin-kpi--warning admin-kpi--warning-<?php echo $wl; ?>">
 		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="m12 2.8 10 17.4c.5.9-.1 2-1.1 2H3.1c-1 0-1.6-1.1-1.1-2l10-17.4c.5-.9 1.5-.9 2 0z"/><path d="M12 8v6m0 3.1v.1" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></svg></span>
 		<h3>Warning level</h3>
-		<p class="metric"><span class="status-badge status-badge--<?php echo $wl; ?>" id="admWarning"><?php echo html_escape($m['warning_label']); ?></span></p>
+		<p class="metric"><span class="status-badge status-badge--<?php echo $wl; ?>" id="admWarning"><?php echo html_escape($warning_display_label); ?></span></p>
 	</article>
 	<article class="glass-card admin-kpi admin-kpi--rate">
 		<span class="admin-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11l4 4 6-8"/><path d="M15 7h5v5"/></svg></span>
@@ -145,7 +148,7 @@ else
 		<aside class="admin-threshold-meter" aria-label="Current water level and flood warning thresholds">
 			<div class="admin-threshold-meter__summary">
 				<p class="admin-kicker">Current warning</p>
-				<strong class="admin-threshold-meter__current admin-threshold-meter__current--<?php echo $wl; ?>"><?php echo html_escape($m['warning_label']); ?></strong>
+				<strong class="admin-threshold-meter__current admin-threshold-meter__current--<?php echo $wl; ?>"><?php echo html_escape($warning_display_label); ?></strong>
 				<span class="admin-threshold-meter__reading"><?php echo $water_level === NULL ? 'Water level unavailable' : number_format($water_level, 2) . ' cm water level'; ?></span>
 			</div>
 			<div class="admin-threshold-meter__scale">

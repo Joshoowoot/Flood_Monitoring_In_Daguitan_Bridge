@@ -4,7 +4,7 @@ $w = $weather;
 $a = $announcement;
 $trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$warning_levels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_levels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
 $warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
 $warning_level_label = isset($warning_levels[$warning_key]) ? $warning_levels[$warning_key] : 'Alert level unavailable';
 $warning_level_column = isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : '';
@@ -48,14 +48,14 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-mobile-language-drawer-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261129-weather-clarity-v8">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261201-footer-mobile-v1">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261207-mobile-drawer-upper-right-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261209-glass-mobile-drawer-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261209-glass-mobile-drawer-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261207-public-navigation-drawer-v2">
 </head>
 <body class="landing-page landing-home">
 
-	<div class="gov-bar">
+	<div class="gov-bar" data-home-language-exclude translate="no">
 		<div class="gov-bar__inner">
 			<span>Republic of the Philippines · Municipality of Dulag, Leyte</span>
 			<span>Municipal Disaster Risk Reduction and Management Office</span>
@@ -116,16 +116,6 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 					<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($login_user); ?>">Sign in</a>
 					<a class="btn btn--primary btn--compact" href="<?php echo html_escape($signup_url); ?>">Sign up</a>
 				</div>
-				<?php endif; ?>
-				<?php if ( ! empty($notify_config)): ?>
-				<?php $this->load->view('partials/notifications_bell'); ?>
-				<?php else: ?>
-				<button class="icon-btn" type="button" id="notifyBtn" aria-label="Notifications, no unread alerts">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-						<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/>
-						<path d="M10 19a2 2 0 0 0 4 0"/>
-					</svg>
-				</button>
 				<?php endif; ?>
 				<button class="icon-btn hamburger" type="button" id="menuBtn" aria-label="Open menu" aria-controls="mobileMenu" aria-expanded="false">
 					<span></span><span></span><span></span>
@@ -522,12 +512,8 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261204-water-level-home-language-v2"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
-	<?php if ( ! empty($notify_config)): ?>
-	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
-	<?php endif; ?>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261209-alert-level-label-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261209-exclude-government-header-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

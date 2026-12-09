@@ -944,7 +944,7 @@ class Monitor_model extends CI_Model {
 			return array('ok' => FALSE, 'error' => 'write_failed', 'code' => 500);
 		}
 
-		$sync = $this->Sync_model->try_copy_now(FALSE);
+		$sync = $this->Sync_model->try_auto_copy_now(FALSE);
 		$status = $this->get_status();
 		return array(
 			'ok'         => TRUE,
@@ -962,7 +962,7 @@ class Monitor_model extends CI_Model {
 
 	protected function duplicate_reading_response($uid)
 	{
-		$sync = $this->Sync_model->try_copy_now(FALSE);
+		$sync = $this->Sync_model->try_auto_copy_now(FALSE);
 		$status = $this->get_status();
 		return array(
 			'ok' => TRUE,

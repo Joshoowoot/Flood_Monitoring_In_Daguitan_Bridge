@@ -18,7 +18,7 @@
 			<h2>Find resident accounts</h2>
 			<p>Filter the directory by name, barangay, or account activity.</p>
 		</div>
-		<span class="admin-resident-filter-head__count"><?php echo (int) $resident_count; ?> shown</span>
+		<span class="admin-resident-filter-head__count"><?php echo (int) $resident_count; ?> found</span>
 	</header>
 	<form method="get" action="<?php echo site_url('admin/residents'); ?>" class="admin-filters">
 		<label>Search <input type="search" name="q" value="<?php echo html_escape($search); ?>" placeholder="Name, username, phone"></label>
@@ -100,7 +100,7 @@
 				<option value="6:desc:number">Most sign-ins</option>
 				<option value="6:asc:number">Fewest sign-ins</option>
 			</select>
-			<span aria-live="polite"><?php echo (int) $resident_count; ?> shown</span>
+			<span aria-live="polite"><?php echo (int) $resident_count; ?> total</span>
 		</div>
 	</header>
 	<?php if (empty($residents)): ?>
@@ -138,7 +138,6 @@
 					type="button"
 					data-resident-detail
 					data-resident-name="<?php echo html_escape($u['name']); ?>"
-					data-resident-username="<?php echo html_escape($u['username']); ?>"
 					data-resident-barangay="<?php echo html_escape($resident_barangay_label); ?>"
 					data-resident-phone="<?php echo html_escape($resident_phone); ?>"
 					data-resident-registered="<?php echo html_escape($resident_registered !== '' ? $resident_registered : '—'); ?>"
@@ -150,7 +149,6 @@
 				>
 					<span class="admin-resident-file__avatar" aria-hidden="true"><?php echo html_escape($resident_initials !== '' ? $resident_initials : 'R'); ?></span>
 					<span class="admin-resident-open__name"><?php echo html_escape($u['name']); ?></span>
-					<span class="admin-resident-file__username">@<?php echo html_escape($u['username']); ?></span>
 					<span class="admin-resident-file__barangay"><?php echo html_escape($resident_barangay_label); ?></span>
 					<span class="admin-resident-file__footer">
 						<span class="admin-resident-file__status<?php echo ! empty($u['phone']) ? ' is-ready' : ''; ?>"><span aria-hidden="true"></span><?php echo html_escape($u['notify_status']); ?></span>
@@ -171,6 +169,14 @@
 			</article>
 		<?php endforeach; ?>
 	</div>
+	<nav class="admin-announcement-pagination" id="residentPagination" aria-label="Resident pages" hidden>
+		<p id="residentPageSummary" role="status" aria-live="polite"></p>
+		<div class="admin-announcement-pagination__controls">
+			<button class="btn btn--ghost btn--compact" type="button" id="residentPrevious" disabled>Previous</button>
+			<span>Page <strong id="residentCurrentPage">1</strong> of <strong id="residentPageCount">1</strong></span>
+			<button class="btn btn--ghost btn--compact" type="button" id="residentNext" disabled>Next</button>
+		</div>
+	</nav>
 	<?php endif; ?>
 </section>
 
@@ -225,8 +231,8 @@
 		<div class="admin-resident-dialog__identity">
 			<span class="admin-resident-dialog__avatar" id="residentDetailsInitials" aria-hidden="true">R</span>
 			<div class="admin-resident-dialog__identity-copy">
-				<strong id="residentDetailsUsername">Resident account</strong>
-				<span>Registered community member</span>
+				<strong id="residentDetailsBarangay">Not specified</strong>
+				<span>Barangay</span>
 			</div>
 			<div class="admin-resident-dialog__readiness">
 				<span>SMS readiness</span>
@@ -235,7 +241,6 @@
 		</div>
 		<p class="admin-resident-dialog__section-label">Account information</p>
 		<dl class="admin-resident-dialog__details">
-			<div class="admin-resident-dialog__detail"><dt>Barangay</dt><dd id="residentDetailsBarangay">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Mobile number</dt><dd id="residentDetailsPhone">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Registered</dt><dd id="residentDetailsRegistered">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Last sign-in</dt><dd id="residentDetailsLastLogin">—</dd></div>

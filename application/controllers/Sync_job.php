@@ -13,7 +13,7 @@ class Sync_job extends CI_Controller {
 		}
 
 		$this->load->model('Sync_model');
-		$result = $this->Sync_model->flush();
+		$result = $this->Sync_model->try_auto_copy_now(TRUE);
 		echo $result['message'] . PHP_EOL;
 		if ( ! empty($result['ok']))
 		{

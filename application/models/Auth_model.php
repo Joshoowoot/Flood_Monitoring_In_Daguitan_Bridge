@@ -793,7 +793,7 @@ class Auth_model extends CI_Model {
 			$this->security_storage_error('Could not consume the resident email-verification code.');
 		}
 
-		$this->Sync_model->try_copy_now(FALSE);
+		$this->Sync_model->try_auto_copy_now(FALSE);
 		return 'verified';
 	}
 
@@ -1070,7 +1070,7 @@ class Auth_model extends CI_Model {
 		}
 		if ($new_password !== NULL)
 		{
-			$this->Sync_model->try_copy_now(FALSE);
+			$this->Sync_model->try_auto_copy_now(FALSE);
 		}
 
 		unset($user['password_hash']);
@@ -1162,7 +1162,7 @@ class Auth_model extends CI_Model {
 			$this->security_storage_error('Could not consume the resident email-verification token.');
 		}
 
-		$this->Sync_model->try_copy_now(FALSE);
+		$this->Sync_model->try_auto_copy_now(FALSE);
 		return 'verified';
 	}
 
