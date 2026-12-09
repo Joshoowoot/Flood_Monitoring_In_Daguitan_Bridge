@@ -35,12 +35,12 @@ $evacuation_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261210-hazard-overlay-v1">
 	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v25-language-sidebar-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-shell.css?v=resident-shell-v28-map-key-v1">
 </head>
 <body class="portal-page resident-portal evacuation-page">
 
@@ -152,9 +152,12 @@ $evacuation_hazard_icon_paths = array(
 							<span>Dulag boundary</span>
 						</button>
 					</div>
-					<div class="resident-official-hazard-layers" id="evacuationOfficialHazardLayers" role="group" aria-labelledby="evacuationOfficialHazardLayersTitle">
+					<details class="resident-official-hazard-layers" id="evacuationOfficialHazardLayers">
+						<summary class="resident-official-hazard-layers__summary">
+							<span class="resident-official-hazard-layers__summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>
+							<span class="resident-official-hazard-layers__summary-copy"><strong id="evacuationOfficialHazardLayersTitle">Official hazard overlays</strong><small>MGB reference layers · not live alerts</small></span>
+						</summary>
 						<div class="resident-official-hazard-layers__intro">
-							<strong id="evacuationOfficialHazardLayersTitle">Official hazard overlays</strong>
 							<p id="evacuationOfficialHazardOverlayNote">Optional reference layers from the Mines and Geosciences Bureau. They show susceptibility, not live conditions or official warnings.</p>
 						</div>
 						<div class="resident-official-hazard-layers__options">
@@ -171,7 +174,7 @@ $evacuation_hazard_icon_paths = array(
 						</div>
 						<p class="resident-official-hazard-layers__status" data-hazard-overlay-status role="status" aria-live="polite">Official hazard map overlays are off.</p>
 						<a class="resident-official-hazard-layers__link" href="https://hazardhunter.georisk.gov.ph/" target="_blank" rel="noopener noreferrer">Open HazardHunterPH</a>
-					</div>
+					</details>
 					<p class="evacuation-map__key-hint">Choose a key to filter pins. Select All map features to reset; open a marker for details.</p>
 				</div>
 				<div class="resident-map-toolbar">

@@ -5,15 +5,68 @@ class Community_reports_report_pdf extends Residents_report_pdf
 {
 	protected $page_width = 595.28;
 	protected $page_height = 841.89;
-	protected $rows_per_page = 1;
 
-	protected function render_page($rows, $all_rows, $page_number, $page_count, $options)
+	public function render($rows, $options = array())
+	{
+		$logos = $this->load_report_logos();
+		$options['logos'] = $logos;
+		$page_specs = array();
+		foreach ($rows as $row)
+		{
+			foreach ($this->paginate_narrative($row) as $page_index => $events)
+			{
+				$page_specs[] = array(
+					'row' => $row,
+					'events' => $events,
+					'continuation' => $page_index > 0,
+				);
+			}
+		}
+		if (empty($page_specs))
+		{
+			$page_specs[] = array('row' => NULL, 'events' => array(), 'continuation' => FALSE);
+		}
+		$page_count = count($page_specs);
+		$pages = array();
+		foreach ($page_specs as $page_index => $page_spec)
+		{
+			$page_rows = $page_spec['row'] === NULL ? array() : array($page_spec['row']);
+			$pages[] = $this->render_page(
+				$page_rows,
+				$rows,
+				$page_index + 1,
+				$page_count,
+				$options,
+				$page_spec['events'],
+				$page_spec['continuation']
+			);
+		}
+		return $this->assemble_pdf($pages, $logos);
+	}
+
+	protected function render_page($rows, $all_rows, $page_number, $page_count, $options, $narrative_events = array(), $continuation = FALSE)
 	{
 		$content = "q\n";
+		if ($continuation)
+		{
+			$row = $rows[0];
+			$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
+			$content .= $this->render_document_metadata(
+				'COMMUNITY REPORT #' . (int) $row['id'] . ' · CONTINUED',
+				'Continuation of resident observations and MDRRMO follow-up.',
+				$this->option($options, 'reporting_period', 'All matching reports'),
+				$options
+			);
+			$content .= $this->render_narrative_events($narrative_events, 194);
+			$content .= $this->render_report_footer($page_number, $page_count, $options);
+			$content .= "Q\n";
+			return $content;
+		}
+
 		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
 		$content .= $this->render_document_metadata(
 			'COMMUNITY FLOOD AND HAZARD REPORT',
-			'Resident-submitted observations for administrative review; not a verified field inspection.',
+			'Resident observations for review; not a verified field inspection.',
 			$this->option($options, 'reporting_period', 'All matching reports through ' . $this->option($options, 'generated', date('Y-m-d'))),
 			$options
 		);
@@ -21,23 +74,23 @@ class Community_reports_report_pdf extends Residents_report_pdf
 		$summary = $this->summarize_reports($all_rows);
 		$metrics = array(
 			array('Reports included', number_format($summary['total'])),
-			array('Most reported issue', $this->fit_text($summary['top_type'], 108, 7.2)),
+			array('Most reported issue', $this->fit_text($summary['top_type'], 244, 14, 'F2')),
 			array('Awaiting / under review', number_format($summary['pending'])),
 			array('Resolved', number_format($summary['resolved'])),
 		);
-		$x = 32;
-		foreach ($metrics as $metric)
+		foreach ($metrics as $index => $metric)
 		{
-			$content .= $this->rect($x, 168, 126, 38, 'F8F5F0');
-			$content .= $this->text($x + 7, 183, $this->fit_text($metric[0], 112, 6), 'F1', 6, '6B7280');
-			$content .= $this->text($x + 7, 199, $this->fit_text($metric[1], 112, 8.5), 'F2', 8.5, '343A40');
-			$x += 135;
+			$x = 32 + (($index % 2) * 270);
+			$top = 184 + ((int) floor($index / 2) * 50);
+			$content .= $this->rect($x, $top, 260, 44, 'F8F5F0');
+			$content .= $this->text($x + 8, $top + 17, $this->fit_text($metric[0], 244, 12), 'F1', 12, '6B7280');
+			$content .= $this->text($x + 8, $top + 36, $this->fit_text($metric[1], 244, 14, 'F2'), 'F2', 14, '343A40');
 		}
 
 		if (empty($rows))
 		{
-			$content .= $this->rect(32, 216, $this->page_width - 64, 42, 'FAF8F5');
-			$content .= $this->text(42, 241, 'No community reports match the selected filters.', 'F1', 8.5, '4B5563');
+			$content .= $this->rect(32, 292, $this->page_width - 64, 42, 'FAF8F5');
+			$content .= $this->text(42, 317, 'No community reports match the selected filters.', 'F1', 12, '4B5563');
 		}
 		else
 		{
@@ -52,48 +105,90 @@ class Community_reports_report_pdf extends Residents_report_pdf
 			$created_timestamp = $created_at !== '' ? strtotime($created_at) : FALSE;
 			$created_label = $created_timestamp === FALSE ? 'Not recorded' : date('F j, Y g:i A', $created_timestamp);
 
-			$content .= $this->rect(32, 216, $this->page_width - 64, 25, '651B2A');
-			$content .= $this->text(40, 233, 'REPORT #' . $report_id . '  |  ' . $this->fit_text($type, 395, 8), 'F2', 8, 'FFFFFF');
-			$content .= $this->text(442, 233, $this->fit_text('STATUS: ' . strtoupper($status), 110, 6.5), 'F2', 6.5, 'FFFFFF');
+			$content .= $this->rect(32, 292, $this->page_width - 64, 28, '651B2A');
+			$content .= $this->text(40, 312, 'REPORT #' . $report_id . '  |  ' . $this->fit_text($type, 270, 14, 'F2'), 'F2', 14, 'FFFFFF');
+			$content .= $this->text(430, 312, $this->fit_text(strtoupper($status), 125, 14, 'F2'), 'F2', 14, 'FFFFFF');
 
-			$content .= $this->text(40, 258, 'Barangay: ' . $this->fit_text(isset($row['barangay']) ? $row['barangay'] : 'Not specified', 465, 7.5), 'F2', 7.5, '343A40');
-			$content .= $this->text(40, 274, 'Submitted: ' . $created_label, 'F1', 7.5, '343A40');
-			$content .= $this->text(40, 290, 'Location: ' . $this->fit_text(isset($row['landmark']) ? $row['landmark'] : 'Not specified', 465, 7.5), 'F1', 7.5, '343A40');
-			$content .= $this->text(40, 306, 'Submitted by: ' . $this->fit_text($reporter, 465, 7.5), 'F1', 7.5, '343A40');
-			$content .= $this->text(40, 322, ! empty($row['has_photo']) ? 'Photo attached: Yes' : 'Photo attached: No', 'F1', 7, '6B7280');
+			$content .= $this->text(40, 344, 'Barangay: ' . $this->fit_text(isset($row['barangay']) ? $row['barangay'] : 'Not specified', 465, 14, 'F2'), 'F2', 14, '343A40');
+			$content .= $this->text(40, 363, 'Submitted: ' . $created_label, 'F1', 12, '343A40');
+			$content .= $this->text(40, 382, 'Location: ' . $this->fit_text(isset($row['landmark']) ? $row['landmark'] : 'Not specified', 465, 12), 'F1', 12, '343A40');
+			$content .= $this->text(40, 401, 'Submitted by: ' . $this->fit_text($reporter, 465, 12), 'F1', 12, '343A40');
+			$content .= $this->text(40, 420, ! empty($row['has_photo']) ? 'Photo attached: Yes' : 'Photo attached: No', 'F1', 12, '6B7280');
 
-			$description = isset($row['description']) ? $row['description'] : '';
-			$description_lines = $this->wrap_pdf_text($description, 115);
-			$content .= $this->rect(32, 332, $this->page_width - 64, 18, 'F1EEE9');
-			$content .= $this->text(40, 345, 'RESIDENT OBSERVATION', 'F2', 7, '651B2A');
-			$line_top = 361;
-			foreach ($description_lines as $line)
-			{
-				$content .= $this->text(40, $line_top, $line, 'F1', 7.3, '343A40');
-				$line_top += 10;
-			}
-
-			$note_top = $line_top + 5;
-			$content .= $this->rect(32, $note_top, $this->page_width - 64, 18, 'F1EEE9');
-			$content .= $this->text(40, $note_top + 13, 'MDRRMO FOLLOW-UP', 'F2', 7, '651B2A');
-			$note = isset($row['admin_note']) && trim((string) $row['admin_note']) !== ''
-				? $row['admin_note']
-				: 'No follow-up message recorded.';
-			$note_lines = $this->wrap_pdf_text($note, 115);
-			$line_top = $note_top + 29;
-			foreach ($note_lines as $line)
-			{
-				$content .= $this->text(40, $line_top, $line, 'F1', 7.3, '343A40');
-				$line_top += 10;
-			}
-			if ( ! empty($row['reviewed_by']))
-			{
-				$content .= $this->text(40, $line_top + 2, $this->fit_text('Last updated by: ' . $row['reviewed_by'], 700, 7), 'F1', 7, '6B7280');
-			}
+			$content .= $this->render_narrative_events($narrative_events, 473);
 		}
 
 		$content .= $this->render_report_footer($page_number, $page_count, $options);
 		$content .= "Q\n";
+		return $content;
+	}
+
+	protected function paginate_narrative($row)
+	{
+		$description = isset($row['description']) ? $row['description'] : '';
+		$note = isset($row['admin_note']) && trim((string) $row['admin_note']) !== ''
+			? $row['admin_note']
+			: 'No follow-up message recorded.';
+		$note_lines = $this->wrap_pdf_text($note, 72);
+		if ( ! empty($row['reviewed_by']))
+		{
+			$note_lines = array_merge($note_lines, $this->wrap_pdf_text('Last updated by: ' . $row['reviewed_by'], 72));
+		}
+		$sections = array(
+			array('heading' => 'RESIDENT OBSERVATION', 'lines' => $this->wrap_pdf_text($description, 72)),
+			array('heading' => 'MDRRMO FOLLOW-UP', 'lines' => $note_lines),
+		);
+		$pages = array(array());
+		$page_index = 0;
+		$remaining = 277;
+		foreach ($sections as $section)
+		{
+			$line_index = 0;
+			while ($line_index < count($section['lines']))
+			{
+				if ($remaining < 38)
+				{
+					$page_index++;
+					$pages[$page_index] = array();
+					$remaining = 540;
+				}
+				$heading = $section['heading'] . ($line_index > 0 ? ' (CONTINUED)' : '');
+				$pages[$page_index][] = array('type' => 'heading', 'text' => $heading);
+				$remaining -= 22;
+				while ($line_index < count($section['lines']) && $remaining >= 16)
+				{
+					$pages[$page_index][] = array('type' => 'body', 'text' => $section['lines'][$line_index]);
+					$remaining -= 16;
+					$line_index++;
+				}
+				if ($line_index < count($section['lines']))
+				{
+					$page_index++;
+					$pages[$page_index] = array();
+					$remaining = 540;
+				}
+			}
+		}
+		return $pages;
+	}
+
+	protected function render_narrative_events($events, $top)
+	{
+		$content = '';
+		foreach ($events as $event)
+		{
+			if ($event['type'] === 'heading')
+			{
+				$content .= $this->rect(32, $top, $this->page_width - 64, 23, 'F1EEE9');
+				$content .= $this->text(40, $top + 17, $event['text'], 'F2', 14, '651B2A');
+				$top += 22;
+			}
+			else
+			{
+				$content .= $this->text(40, $top + 13, $event['text'], 'F1', 12, '343A40');
+				$top += 16;
+			}
+		}
 		return $content;
 	}
 

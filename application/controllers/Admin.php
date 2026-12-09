@@ -1486,6 +1486,81 @@ class Admin extends CI_Controller {
 		) + $ctx);
 	}
 
+	public function resident_profile_image($user_id = 0)
+	{
+		$this->require_admin();
+		$user_id = (int) $user_id;
+		if ($user_id < 1)
+		{
+			show_404();
+			return;
+		}
+
+		release_auth_session_lock();
+		$filename = $this->Auth_model->resident_profile_image($user_id);
+		$avatars = $this->Auth_model->resident_profile_avatars();
+		$avatar_keys = array_keys($avatars);
+		if (empty($avatar_keys) || ! isset($avatars[$avatar_keys[0]]['file']))
+		{
+			log_message('error', 'No resident profile avatar is available as an image fallback.');
+			show_error('The profile avatar is temporarily unavailable.', 500);
+			return;
+		}
+		$default_avatar_file = $avatars[$avatar_keys[0]]['file'];
+
+		if (isset($avatars[$filename]))
+		{
+			$filename = $avatars[$filename]['file'];
+			$path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR
+				. 'resident-avatars' . DIRECTORY_SEPARATOR . $filename;
+			$mime = 'image/svg+xml';
+		}
+		elseif (is_string($filename) && preg_match('/^[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename))
+		{
+			$path = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'profile_uploads' . DIRECTORY_SEPARATOR . $filename;
+			$image_info = is_file($path) ? @getimagesize($path) : FALSE;
+			$allowed_mimes = array('image/jpeg', 'image/png', 'image/webp');
+			if ($image_info === FALSE || ! isset($image_info['mime']) || ! in_array($image_info['mime'], $allowed_mimes, TRUE))
+			{
+				log_message('error', 'A resident profile picture is missing or invalid; using the default avatar.');
+				$path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR
+					. 'resident-avatars' . DIRECTORY_SEPARATOR . $default_avatar_file;
+				$mime = 'image/svg+xml';
+			}
+			else
+			{
+				$mime = $image_info['mime'];
+			}
+		}
+		else
+		{
+			$path = FCPATH . 'assets' . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR
+				. 'resident-avatars' . DIRECTORY_SEPARATOR . $default_avatar_file;
+			$mime = 'image/svg+xml';
+		}
+
+		if ( ! is_file($path))
+		{
+			log_message('error', 'A resident profile image is missing from storage.');
+			show_error('The profile picture is temporarily unavailable.', 500);
+			return;
+		}
+
+		$image = file_get_contents($path);
+		if ($image === FALSE)
+		{
+			log_message('error', 'Could not read a resident profile image from storage.');
+			show_error('The profile picture is temporarily unavailable.', 500);
+			return;
+		}
+
+		$this->output
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_content_type($mime)
+			->set_output($image);
+	}
+
 	public function family_plans()
 	{
 		$this->require_admin();

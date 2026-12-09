@@ -5,8 +5,8 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'Report_pdf_base.php';
 
 class Analytics_report_pdf extends Report_pdf_base
 {
-	protected $rows_per_page = 22;
-	protected $row_height = 15;
+	protected $rows_per_page = 7;
+	protected $row_height = 44;
 
 	public function render($summary, $monitor, $readings, $alerts, $options = array())
 	{
@@ -61,26 +61,26 @@ class Analytics_report_pdf extends Report_pdf_base
 		}
 		$metrics = array(
 			array('Latest available level', $level),
-			array('Stored readings · last 30 days', number_format(isset($summary['readings']) ? (int) $summary['readings'] : 0)),
-			array('Active alerts · awaiting review', number_format($active_alert_count)),
-			array('Recent alert records included', number_format(count($alerts))),
+			array('Readings · last 30 days', number_format(isset($summary['readings']) ? (int) $summary['readings'] : 0)),
+			array('Active alerts', number_format($active_alert_count)),
+			array('Alert records included', number_format(count($alerts))),
 		);
 		$x = 32;
 		foreach ($metrics as $metric)
 		{
-			$content .= $this->rect($x, 178, 187, 46, 'F8F5F0');
-			$content .= $this->text($x + 9, 195, $this->fit_text($metric[0], 169, 6.4), 'F1', 6.4, '6B7280');
-			$content .= $this->text($x + 9, 214, $this->fit_text($metric[1], 169, 9.5), 'F2', 9.5, '343A40');
+			$content .= $this->rect($x, 183, 187, 48, 'F8F5F0');
+			$content .= $this->text($x + 9, 202, $this->fit_text($metric[0], 169, 12), 'F1', 12, '6B7280');
+			$content .= $this->text($x + 9, 222, $this->fit_text($metric[1], 169, 14, 'F2'), 'F2', 14, '343A40');
 			$x += 197;
 		}
 
-		$content .= $this->text(32, 247, 'CURRENT STATION SNAPSHOT', 'F2', 8, '651B2A');
+		$content .= $this->text(32, 257, 'CURRENT STATION SNAPSHOT', 'F2', 14, '651B2A');
 		$sensor_status = isset($monitor['sensor_status']) ? $monitor['sensor_status'] : 'unavailable';
-		$content .= $this->text(32, 263, 'Sensor status: ' . $this->sensor_status_label($sensor_status), 'F1', 7.5, '343A40');
-		$content .= $this->text(285, 263, 'Warning classification: ' . $warning, 'F2', 7.5, $this->warning_color($monitor['warning_level'] ?? 'unavailable'));
-		$content .= $this->text(32, 278, 'Latest timestamp: ' . $this->format_timestamp(isset($monitor['last_updated']) ? $monitor['last_updated'] : ''), 'F1', 7.2, '343A40');
-		$content .= $this->text(285, 278, 'Rate of change: ' . $this->numeric_value(isset($monitor['rate_cm_min']) ? $monitor['rate_cm_min'] : NULL, ' cm/min'), 'F1', 7.2, '343A40');
-		$content .= $this->text(32, 300, 'LAST 30-DAY READING SUMMARY', 'F2', 8, '651B2A');
+		$content .= $this->text(32, 276, 'Sensor status: ' . $this->sensor_status_label($sensor_status), 'F1', 12, '343A40');
+		$content .= $this->text(285, 276, 'Warning classification: ' . $warning, 'F2', 14, $this->warning_color($monitor['warning_level'] ?? 'unavailable'));
+		$content .= $this->text(32, 294, 'Latest timestamp: ' . $this->format_timestamp(isset($monitor['last_updated']) ? $monitor['last_updated'] : ''), 'F1', 12, '343A40');
+		$content .= $this->text(285, 294, 'Rate of change: ' . $this->numeric_value(isset($monitor['rate_cm_min']) ? $monitor['rate_cm_min'] : NULL, ' cm/min'), 'F1', 12, '343A40');
+		$content .= $this->text(32, 316, 'LAST 30-DAY READING SUMMARY', 'F2', 14, '651B2A');
 
 		$available = ! empty($summary['available']) && ! empty($summary['readings']);
 		$statistics = array(
@@ -91,20 +91,20 @@ class Analytics_report_pdf extends Report_pdf_base
 		$x = 32;
 		foreach ($statistics as $statistic)
 		{
-			$content .= $this->rect($x, 309, 140, 38, 'FCFAF8');
-			$content .= $this->text($x + 8, 324, $statistic[0], 'F1', 6.5, '6B7280');
-			$content .= $this->text($x + 8, 340, $statistic[1], 'F2', 8.5, '343A40');
+			$content .= $this->rect($x, 325, 140, 42, 'FCFAF8');
+			$content .= $this->text($x + 8, 343, $statistic[0], 'F1', 12, '6B7280');
+			$content .= $this->text($x + 8, 361, $statistic[1], 'F2', 14, '343A40');
 			$x += 150;
 		}
 
 		$counts = isset($summary['warning_counts']) && is_array($summary['warning_counts']) ? $summary['warning_counts'] : array();
-		$content .= $this->text(32, 373, 'READINGS BY WARNING LEVEL', 'F2', 8, '651B2A');
-		$content .= $this->legend_item(32, 391, 'Alert Level 1 (Green): ' . (int) (isset($counts['green']) ? $counts['green'] : 0), '16834a');
-		$content .= $this->legend_item(260, 391, 'Alert Level 2 (Yellow): ' . (int) (isset($counts['yellow']) ? $counts['yellow'] : 0), 'c48a00');
-		$content .= $this->legend_item(510, 391, 'Alert Level 3 (Red): ' . (int) (isset($counts['red']) ? $counts['red'] : 0), 'c3323c');
-		$content .= $this->text(32, 412, $this->fit_text($this->option($options, 'threshold_note', 'Configured starting thresholds are provisional and require field validation.'), $this->page_width - 64, 6.6), 'F1', 6.6, '6B7280');
-		$content .= $this->text(32, 426, 'Alert rows cover the 20 most recent stored events and may include dates outside the reading period.', 'F1', 6.6, '6B7280');
-		$content .= $this->render_signature_block(466);
+		$content .= $this->text(32, 388, 'READINGS BY WARNING LEVEL', 'F2', 14, '651B2A');
+		$content .= $this->legend_item(32, 407, 'Alert Level 1 (Green): ' . (int) (isset($counts['green']) ? $counts['green'] : 0), '16834a');
+		$content .= $this->legend_item(290, 407, 'Alert Level 2 (Yellow): ' . (int) (isset($counts['yellow']) ? $counts['yellow'] : 0), 'c48a00');
+		$content .= $this->legend_item(548, 407, 'Alert Level 3 (Red): ' . (int) (isset($counts['red']) ? $counts['red'] : 0), 'c3323c');
+		$content .= $this->text(32, 431, $this->fit_text($this->option($options, 'threshold_note', 'Configured starting thresholds are provisional and require field validation.'), $this->page_width - 64, 12), 'F1', 12, '6B7280');
+		$content .= $this->text(32, 448, 'Alert rows cover the 20 most recent stored events and may include dates outside the reading period.', 'F1', 12, '6B7280');
+		$content .= $this->render_signature_block(484);
 		$content .= $this->render_report_footer(1, $page_count, $options);
 		$content .= "Q\n";
 		return $content;
@@ -120,29 +120,29 @@ class Analytics_report_pdf extends Report_pdf_base
 			$this->option($options, 'reporting_period', 'Last 30 days'),
 			$options
 		);
-		$content .= $this->text(32, 174, 'Reading detail ' . ($rows ? '· ' . count($rows) . ' records on this page' : '· no records available'), 'F1', 7, '6B7280');
+		$content .= $this->text(32, 184, 'Reading detail ' . ($rows ? '· ' . count($rows) . ' records on this page' : '· no records available'), 'F1', 12, '6B7280');
 		$columns = array(
-			array('Date and time', 120),
-			array('Water level (cm)', 82),
+			array('Date/time', 120),
+			array('Level cm', 82),
 			array('Trend', 64),
-			array('Rate (cm/min)', 90),
-			array('Next alert estimate', 128),
+			array('Rate/min', 90),
+			array('Next estimate', 128),
 			array('Warning level', 120),
-			array('Sensor at export', 88),
-			array('Sync status', 86),
+			array('Sensor', 88),
+			array('Sync', 86),
 		);
-		$header_top = 183;
+		$header_top = 198;
 		$content .= $this->table_header($columns, $header_top);
 		if (empty($rows))
 		{
-			$content .= $this->rect(32, $header_top + 22, $this->page_width - 64, 30, 'F8F5F0');
-			$content .= $this->text(40, $header_top + 41, 'No stored water-level readings are available for this period.', 'F1', 7.5, '4B5563');
+			$content .= $this->rect(32, $header_top + 24, $this->page_width - 64, 30, 'F8F5F0');
+			$content .= $this->text(40, $header_top + 43, 'No stored water-level readings are available for this period.', 'F1', 12, '4B5563');
 		}
 		else
 		{
 			foreach ($rows as $index => $row)
 			{
-				$row_top = $header_top + 22 + ($index * $this->row_height);
+				$row_top = $header_top + 24 + ($index * $this->row_height);
 				$fill = ($index % 2 === 0) ? 'FAF8F5' : 'FFFFFF';
 				$content .= $this->rect(32, $row_top, $this->page_width - 64, $this->row_height, $fill);
 				$values = array(
@@ -164,7 +164,11 @@ class Analytics_report_pdf extends Report_pdf_base
 					}
 					else
 					{
-						$content .= $this->text($x + 5, $row_top + 10.5, $this->fit_text($values[$column_index], $column[1] - 10, 6.7), 'F1', 6.7, '343A40');
+						$lines = $this->wrap_text_to_width($values[$column_index], $column[1] - 10);
+						foreach ($lines as $line_index => $line)
+						{
+							$content .= $this->text($x + 5, $row_top + 14 + ($line_index * 14), $line, 'F1', 12, '343A40');
+						}
 					}
 					$x += $column[1];
 				}
@@ -186,28 +190,28 @@ class Analytics_report_pdf extends Report_pdf_base
 			'Latest 20 recorded alerts; all dates',
 			$options
 		);
-		$content .= $this->text(32, 174, 'Alert history ' . ($rows ? '· ' . count($rows) . ' records on this page' : '· no records available'), 'F1', 7, '6B7280');
+		$content .= $this->text(32, 184, 'Alert history ' . ($rows ? '· ' . count($rows) . ' records on this page' : '· no records available'), 'F1', 12, '6B7280');
 		$columns = array(
 			array('ID', 42),
 			array('Triggered at', 112),
 			array('Warning level', 123),
-			array('Water (cm)', 80),
+			array('Water cm', 80),
 			array('Alert title', 190),
 			array('Status', 85),
 			array('Acknowledgement', 146),
 		);
-		$header_top = 183;
+		$header_top = 198;
 		$content .= $this->table_header($columns, $header_top);
 		if (empty($rows))
 		{
-			$content .= $this->rect(32, $header_top + 22, $this->page_width - 64, 30, 'F8F5F0');
-			$content .= $this->text(40, $header_top + 41, 'No stored flood alert events are available.', 'F1', 7.5, '4B5563');
+			$content .= $this->rect(32, $header_top + 24, $this->page_width - 64, 30, 'F8F5F0');
+			$content .= $this->text(40, $header_top + 43, 'No stored flood alert events are available.', 'F1', 12, '4B5563');
 		}
 		else
 		{
 			foreach ($rows as $index => $row)
 			{
-				$row_top = $header_top + 22 + ($index * $this->row_height);
+				$row_top = $header_top + 24 + ($index * $this->row_height);
 				$fill = ($index % 2 === 0) ? 'FAF8F5' : 'FFFFFF';
 				$content .= $this->rect(32, $row_top, $this->page_width - 64, $this->row_height, $fill);
 				$acknowledged = ! empty($row['acknowledged_at'])
@@ -232,7 +236,11 @@ class Analytics_report_pdf extends Report_pdf_base
 					}
 					else
 					{
-						$content .= $this->text($x + 5, $row_top + 10.5, $this->fit_text($values[$column_index], $column[1] - 10, 6.5), 'F1', 6.5, '343A40');
+						$lines = $this->wrap_text_to_width($values[$column_index], $column[1] - 10);
+						foreach ($lines as $line_index => $line)
+						{
+							$content .= $this->text($x + 5, $row_top + 14 + ($line_index * 14), $line, 'F1', 12, '343A40');
+						}
 					}
 					$x += $column[1];
 				}
@@ -246,11 +254,11 @@ class Analytics_report_pdf extends Report_pdf_base
 
 	protected function table_header($columns, $top)
 	{
-		$content = $this->rect(32, $top, $this->page_width - 64, 22, '651B2A');
+		$content = $this->rect(32, $top, $this->page_width - 64, 24, '651B2A');
 		$x = 32;
 		foreach ($columns as $column)
 		{
-			$content .= $this->text($x + 5, $top + 15, $this->fit_text($column[0], $column[1] - 10, 6.5), 'F2', 6.5, 'FFFFFF');
+			$content .= $this->text($x + 5, $top + 17, $this->fit_text($column[0], $column[1] - 10, 14, 'F2'), 'F2', 14, 'FFFFFF');
 			$x += $column[1];
 		}
 		return $content;
@@ -266,14 +274,20 @@ class Analytics_report_pdf extends Report_pdf_base
 			'unavailable' => array('F1F3F5', '596273'),
 		);
 		$color = isset($colors[$level]) ? $colors[$level] : $colors['unavailable'];
-		return $this->rect($x, $top, $width, $height, $color[0])
-			. $this->text($x + 4, $top + ($height / 2) + 2.5, $this->fit_text($label, $width - 8, 6.2), 'F2', 6.2, $color[1]);
+		$content = $this->rect($x, $top, $width, $height, $color[0]);
+		$lines = $this->wrap_text_to_width($label, $width - 8, 'F2');
+		$line_top = $top + (($height - ((count($lines) - 1) * 14)) / 2) + 5;
+		foreach ($lines as $line_index => $line)
+		{
+			$content .= $this->text($x + 4, $line_top + ($line_index * 14), $line, 'F2', 14, $color[1]);
+		}
+		return $content;
 	}
 
 	protected function legend_item($x, $top, $label, $color)
 	{
 		return $this->line($x, $top - 3, $x + 17, $top - 3, $color, 2)
-			. $this->text($x + 22, $top, $this->fit_text($label, 210, 6.5), 'F1', 6.5, '4B5563');
+			. $this->text($x + 22, $top, $this->fit_text($label, 210, 12), 'F1', 12, '4B5563');
 	}
 
 	protected function warning_label($level)

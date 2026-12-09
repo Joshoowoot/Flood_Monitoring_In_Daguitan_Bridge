@@ -1122,6 +1122,8 @@
     "RESIDENT ACCOUNT": ["ACCOUNT NG RESIDENTE", "ACCOUNT HAN RESIDENTE"],
     "Resident details": ["Mga detalye ng residente", "Mga detalye han residente"],
     "Profile information and recent account activity": ["Impormasyon ng profile at kamakailang aktibidad ng account", "Impormasyon han profile ngan bag-o la nga aktibidad han account"],
+    "Email address": ["Email address", "Email address"],
+    "Username": ["Pangalan ng gumagamit", "Username"],
     "SMS readiness": ["Kahandaan sa SMS", "Pagkaandam para ha SMS"],
     "Admin alerts are sent when the station passes its offline interval.": ["Nagpapadala ng mga babala sa admin kapag lumampas ang istasyon sa itinakdang offline interval.", "Nagpapadara hin mga pahibaro ha admin kon malapas han estasyon an gintakda nga offline interval."],
     "Admin account": ["Account ng admin", "Account han admin"],

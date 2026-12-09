@@ -955,7 +955,7 @@
       ? Array.prototype.slice.call(grid.children)
       : Array.prototype.slice.call(body.rows);
     var visibleLimit = table ? (Number(table.getAttribute('data-sort-visible-limit')) || 0) : 0;
-    var pageSize = residentGrid ? 12 : 0;
+    var pageSize = residentGrid ? 10 : 0;
     var currentPage = 1;
     var pagination = residentGrid ? tableWrap.querySelector('#residentPagination') : null;
     var pageSummary = pagination ? pagination.querySelector('#residentPageSummary') : null;
@@ -1086,6 +1086,8 @@
         setResidentDetail('residentDetailsTitle', name);
         setResidentDetail('residentDetailsInitials', initials || 'R');
         setResidentDetail('residentDetailsBarangay', data.residentBarangay || 'Not specified');
+        setResidentDetail('residentDetailsEmail', data.residentEmail || '—');
+        setResidentDetail('residentDetailsUsername', data.residentUsername || '—');
         setResidentDetail('residentDetailsPhone', data.residentPhone || '—');
         setResidentDetail('residentDetailsRegistered', data.residentRegistered || '—');
         setResidentDetail('residentDetailsLastLogin', data.residentLastLogin || '—');
