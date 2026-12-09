@@ -10189,6 +10189,20 @@ body.admin-nav-open {
   stroke-width: 1.7;
 }
 
+.admin-settings-sync-actions .admin-settings-sync-delete {
+  border-color: rgba(155, 41, 53, 0.28);
+  color: #98283b;
+}
+
+.admin-settings-sync-actions .admin-settings-sync-delete:hover:not(:disabled) {
+  background: rgba(155, 41, 53, 0.08);
+}
+
+.admin-settings-sync-actions .admin-settings-sync-delete:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 @media (max-width: 760px) {
   .admin-settings-page .admin-settings-threshold-ranges {
     grid-template-columns: repeat(2, minmax(0, 1fr));

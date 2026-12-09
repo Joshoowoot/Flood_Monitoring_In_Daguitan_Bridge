@@ -25,7 +25,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 				<h2>Flood warning thresholds</h2>
 			</div>
 		</header>
-		<p class="admin-settings-card__intro">Official warning levels are based on validated water level in centimeters. Confirm these starting thresholds against the riverbank markings before operational use.</p>
+		<p class="admin-settings-card__intro">Configured warning levels are based on validated water level in centimeters. These prototype starting thresholds require confirmation against the riverbank markings before operational use.</p>
 		<div class="admin-settings-threshold-ranges" aria-label="Current warning ranges">
 			<div class="admin-settings-threshold-range">
 				<strong>Normal · White</strong>
@@ -33,11 +33,11 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--green">
 				<strong>Alert Level 1 · Green</strong>
-				<span>Above <?php echo html_escape($green_cm); ?> to <?php echo html_escape($yellow_cm); ?> cm</span>
+				<span>Above <?php echo html_escape($green_cm); ?> through <?php echo html_escape($yellow_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--yellow">
 				<strong>Alert Level 2 · Yellow</strong>
-				<span>Above <?php echo html_escape($yellow_cm); ?> to <?php echo html_escape($red_cm); ?> cm</span>
+				<span>Above <?php echo html_escape($yellow_cm); ?> through <?php echo html_escape($red_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--red">
 				<strong>Alert Level 3 · Red</strong>
@@ -228,7 +228,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 		</form>
 	</div>
 	<p class="admin-settings-card__intro">Choose which queued data to send now. This manual sync remains available even when automatic sync is off.</p>
-	<form method="post" action="<?php echo site_url('admin/sync'); ?>" class="admin-settings-sync-form">
+	<form method="post" action="<?php echo site_url('admin/sync'); ?>" class="admin-settings-sync-form" id="adminSettingsSyncForm">
 		<?php echo csrf_field(); ?>
 		<input type="hidden" name="return_to" value="<?php echo html_escape(site_url('admin/settings')); ?>">
 		<fieldset class="admin-settings-sync-options">
@@ -255,6 +255,12 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			<button class="btn btn--primary" type="submit">
 				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17" /><path d="M12 21v-9m-3 3 3-3 3 3" /></svg>
 				<span>Sync selected data</span>
+			</button>
+			<button class="btn btn--ghost admin-settings-sync-delete" type="submit"
+				formaction="<?php echo site_url('admin/delete_pending_readings'); ?>"
+				onclick="return confirm('Delete <?php echo number_format($pending_readings); ?> pending or failed water-level reading(s) from the local database? This cannot be undone.');"<?php echo $pending_readings < 1 ? ' disabled' : ''; ?>>
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
+				<span>Delete pending readings</span>
 			</button>
 		</div>
 	</form>

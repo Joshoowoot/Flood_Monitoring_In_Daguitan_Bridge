@@ -315,9 +315,9 @@
     appendLegend(container, kind === 'water'
       ? [
         { label: 'Recorded water level', color: colors.maroon },
-        { label: 'Alert Level 1 · Green ' + number(data.thresholds.green, 2) + '–<' + number(data.thresholds.yellow, 2) + ' cm', color: colors.green },
-        { label: 'Alert Level 2 · Yellow ' + number(data.thresholds.yellow, 2) + '–<' + number(data.thresholds.red, 2) + ' cm', color: colors.gold },
-        { label: 'Alert Level 3 · Red ≥ ' + number(data.thresholds.red, 2) + ' cm', color: colors.burgundy }
+        { label: 'Alert Level 1 · Green >' + number(data.thresholds.green, 2) + '–≤' + number(data.thresholds.yellow, 2) + ' cm', color: colors.green },
+        { label: 'Alert Level 2 · Yellow >' + number(data.thresholds.yellow, 2) + '–≤' + number(data.thresholds.red, 2) + ' cm', color: colors.gold },
+        { label: 'Alert Level 3 · Red > ' + number(data.thresholds.red, 2) + ' cm', color: colors.burgundy }
       ]
       : [{ label: 'Change between recorded interval averages', color: colors.rain }]);
   }

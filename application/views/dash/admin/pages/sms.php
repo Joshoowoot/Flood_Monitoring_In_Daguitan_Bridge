@@ -176,7 +176,7 @@ Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none
 Pre-emptive evacuation is required for flood-prone households. Barangay loudspeaker announcements should be made.
 Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 2 · Yellow</span></button>
 			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 3 - RED WARNING
-Forced evacuation is directed by authorized local authorities. Two-minute warning siren requires MDRRMO approval before automatic activation.
+Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.
 Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 3 · Red</span></button>
 		</div>
 		<p class="admin-sms-form__hint" id="smsFormHint">Broadcasts go to all <?php echo $recipient_count; ?> listed mobile numbers, regardless of the directory search below.</p>

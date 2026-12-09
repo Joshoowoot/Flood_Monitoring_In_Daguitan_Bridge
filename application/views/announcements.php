@@ -407,7 +407,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 					<div class="safety-guidance-card__content">
 						<p class="safety-guidance-card__level">Alert Level 3 · Red Warning</p>
 						<h3>Forced evacuation</h3>
-						<p class="card-copy">Forced evacuation is directed by authorized local authorities. The two-minute warning siren requires MDRRMO approval before automatic activation.</p>
+						<p class="card-copy">Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.</p>
 					</div>
 				</article>
 			</div>
@@ -593,9 +593,9 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-public-backdrop-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261210-red-guidance-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
 	<?php if ( ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
@@ -604,7 +604,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261012-announcements-nav1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-red-guidance-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

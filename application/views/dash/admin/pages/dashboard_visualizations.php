@@ -273,9 +273,9 @@ $render_chart_export = function ($chart_key) use ($analytics_chart_labels, $anal
 	<section class="glass-card admin-analytics-threshold-note">
 		<p class="admin-kicker">Configured water warning bands</p>
 		<div class="admin-analytics-thresholds">
-			<span class="admin-analytics-threshold admin-analytics-threshold--green">Alert Level 1 · Green · <?php echo number_format((float) $thresholds['green'], 2); ?> to below <?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Alert Level 2 · Yellow · <?php echo number_format((float) $thresholds['yellow'], 2); ?> to below <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--red">Alert Level 3 · Red · <?php echo number_format((float) $thresholds['red'], 2); ?> cm and above</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--green">Alert Level 1 · Green · above <?php echo number_format((float) $thresholds['green'], 2); ?> through <?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Alert Level 2 · Yellow · above <?php echo number_format((float) $thresholds['yellow'], 2); ?> through <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--red">Alert Level 3 · Red · above <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
 		</div>
 	</section>
 </div>

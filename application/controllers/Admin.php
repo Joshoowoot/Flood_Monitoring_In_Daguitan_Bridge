@@ -1915,6 +1915,21 @@ class Admin extends CI_Controller {
 		redirect('admin/settings');
 	}
 
+	public function delete_pending_readings()
+	{
+		$this->require_admin();
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_error('Pending water-level readings must be deleted from the Settings page.', 405);
+			return;
+		}
+
+		$this->load->model('Sync_model');
+		$result = $this->Sync_model->delete_pending_readings();
+		$this->session->set_flashdata('sync_notice', $result['message']);
+		redirect('admin/settings');
+	}
+
 	public function auto_sync()
 	{
 		$this->require_admin();

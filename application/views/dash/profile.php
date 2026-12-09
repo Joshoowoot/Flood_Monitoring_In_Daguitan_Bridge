@@ -217,7 +217,7 @@ $selected_profile_avatar = isset($selected_profile_avatar) ? (string) $selected_
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-profile.js?v=20261201-inclusive-avatars-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-red-guidance-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

@@ -108,7 +108,7 @@ const char* warningName(float level) {
 // Replace these with your actual Wi-Fi information.
 // DO NOT share your Wi-Fi password with anyone.
 
-const char* WIFI_SSID     = "Mauro uro";
+const char* WIFI_SSID     = "LHEMERS";
 const char* WIFI_PASSWORD = "MAYETIMAK";
 
 // ======================================================
@@ -116,7 +116,7 @@ const char* WIFI_PASSWORD = "MAYETIMAK";
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "192.168.100.191";
+const char* PC_IP = "192.168.100.203";
 
 // Must match application/config/monitor.php
 const char* API_KEY = "daguitan-esp32-key";
@@ -147,7 +147,7 @@ String ingestUrl() {
 // It will be replaced after measuring/calibrating
 // the prototype.
 // const float REFERENCE_HEIGHT_CM = 70.37;
-const float REFERENCE_HEIGHT_CM = 84.37;
+const float REFERENCE_HEIGHT_CM = 54.37;
 
 // ======================================================
 // READING VALIDATION

@@ -266,6 +266,37 @@ class Sync_model extends CI_Model {
 		return $this->try_copy_now(TRUE, $limit, $scope);
 	}
 
+	public function delete_pending_readings()
+	{
+		if ( ! $this->db->table_exists('water_readings') || ! $this->has_column('water_readings', 'sync_status'))
+		{
+			return array(
+				'ok' => FALSE,
+				'deleted' => 0,
+				'message' => 'The local water-level sync queue is unavailable.',
+			);
+		}
+
+		$this->db->where_in('sync_status', array('pending', 'failed'));
+		if ( ! $this->db->delete('water_readings'))
+		{
+			return array(
+				'ok' => FALSE,
+				'deleted' => 0,
+				'message' => 'Could not delete the pending water-level readings.',
+			);
+		}
+		$deleted = max(0, (int) $this->db->affected_rows());
+
+		return array(
+			'ok' => TRUE,
+			'deleted' => $deleted,
+			'message' => $deleted > 0
+				? 'Deleted ' . number_format($deleted) . ' pending water-level reading(s) from the local database.'
+				: 'There are no pending water-level readings to delete.',
+		);
+	}
+
 	protected function pending_rows($table, $limit)
 	{
 		if ( ! $this->db->table_exists($table) || ! $this->has_column($table, 'sync_status'))

@@ -15,5 +15,5 @@ $config['sync_force_offline'] = FALSE;
 $config['sync_probe_host'] = '8.8.8.8';
 $config['sync_probe_port'] = 53;
 $config['sync_probe_timeout'] = 1.5;
-$config['sync_batch_size'] = 40;
+$config['sync_batch_size'] = 100;
 $config['sync_probe_ttl'] = 20;

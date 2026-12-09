@@ -513,9 +513,9 @@ class Admin_portal_model extends CI_Model {
 			$start = $now - $period['range'];
 			$level_cm_sql = $this->water_level_cm_sql_expression();
 			$sql = 'SELECT FLOOR((received_at - ?) / ?) AS bucket, '
-				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN ' . $level_cm_sql . ' END) AS green, '
-				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN ' . $level_cm_sql . ' END) AS yellow, '
-				. 'AVG(CASE WHEN ' . $level_cm_sql . ' >= ? THEN ' . $level_cm_sql . ' END) AS red '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' > ? AND ' . $level_cm_sql . ' <= ? THEN ' . $level_cm_sql . ' END) AS green, '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' > ? AND ' . $level_cm_sql . ' <= ? THEN ' . $level_cm_sql . ' END) AS yellow, '
+				. 'AVG(CASE WHEN ' . $level_cm_sql . ' > ? THEN ' . $level_cm_sql . ' END) AS red '
 				. 'FROM water_readings WHERE received_at >= ? AND received_at <= ? '
 				. 'GROUP BY bucket ORDER BY bucket ASC';
 			$query = $this->db->query($sql, array(
@@ -716,7 +716,7 @@ class Admin_portal_model extends CI_Model {
 			),
 			'red' => array(
 				'title' => 'Alert Level 3 · Red Warning',
-				'body' => 'Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.',
+				'body' => 'Forced evacuation is under the direction of authorized local authorities. Follow official instructions and stay away from floodwater.',
 			),
 		);
 		$protocol = $protocols[$monitor['warning_level']];
@@ -1322,9 +1322,9 @@ class Admin_portal_model extends CI_Model {
 		$level_cm_sql = $this->water_level_cm_sql_expression();
 		$sql = 'SELECT COUNT(*) AS readings, MIN(' . $level_cm_sql . ') AS min_level, '
 			. 'MAX(' . $level_cm_sql . ') AS max_level, AVG(' . $level_cm_sql . ') AS avg_level, '
-			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN 1 ELSE 0 END) AS green_count, '
-			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? AND ' . $level_cm_sql . ' < ? THEN 1 ELSE 0 END) AS yellow_count, '
-			. 'SUM(CASE WHEN ' . $level_cm_sql . ' >= ? THEN 1 ELSE 0 END) AS red_count '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' > ? AND ' . $level_cm_sql . ' <= ? THEN 1 ELSE 0 END) AS green_count, '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' > ? AND ' . $level_cm_sql . ' <= ? THEN 1 ELSE 0 END) AS yellow_count, '
+			. 'SUM(CASE WHEN ' . $level_cm_sql . ' > ? THEN 1 ELSE 0 END) AS red_count '
 			. 'FROM water_readings WHERE 1 = 1';
 		$binds = array(
 			$settings['monitor_threshold_green_cm'],

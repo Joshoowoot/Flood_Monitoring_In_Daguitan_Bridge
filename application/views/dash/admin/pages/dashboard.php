@@ -20,15 +20,15 @@ elseif ($water_level === NULL)
 {
 	$threshold_target = 'Water level unavailable';
 }
-elseif ($water_level >= $red_threshold)
+elseif ($water_level > $red_threshold)
 {
 	$threshold_target = 'Alert Level 3 threshold reached';
 }
 else
 {
-	$next_threshold = ($water_level >= $yellow_threshold) ? $red_threshold : (($water_level >= $green_threshold) ? $yellow_threshold : $green_threshold);
+	$next_threshold = ($water_level > $yellow_threshold) ? $red_threshold : (($water_level > $green_threshold) ? $yellow_threshold : $green_threshold);
 	$threshold_distance = number_format(max(0, $next_threshold - $water_level), 2) . ' cm';
-	$threshold_target = ($water_level >= $yellow_threshold) ? 'to Alert Level 3' : (($water_level >= $green_threshold) ? 'to Alert Level 2' : 'to Alert Level 1');
+	$threshold_target = ($water_level > $yellow_threshold) ? 'to Alert Level 3' : (($water_level > $green_threshold) ? 'to Alert Level 2' : 'to Alert Level 1');
 }
 ?>
 <div class="admin-dashboard">
@@ -152,10 +152,10 @@ else
 				<span class="admin-threshold-meter__reading"><?php echo $water_level === NULL ? 'Water level unavailable' : number_format($water_level, 2) . ' cm water level'; ?></span>
 			</div>
 			<div class="admin-threshold-meter__scale">
-				<div class="admin-threshold-meter__level<?php echo $wl === 'red' ? ' is-active' : ''; ?> admin-threshold-meter__level--red"><span>ALERT LEVEL 3 <b>RED WARNING</b></span><small>&ge; <?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
-				<div class="admin-threshold-meter__level<?php echo $wl === 'yellow' ? ' is-active' : ''; ?> admin-threshold-meter__level--yellow"><span>ALERT LEVEL 2 <b>YELLOW WARNING</b></span><small><?php echo number_format($thresholds['yellow'], 2); ?>–<?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
-				<div class="admin-threshold-meter__level<?php echo $wl === 'green' ? ' is-active' : ''; ?> admin-threshold-meter__level--green"><span>ALERT LEVEL 1 <b>GREEN WARNING</b></span><small><?php echo number_format($thresholds['green'], 2); ?>–<?php echo number_format($thresholds['yellow'], 2); ?> cm</small></div>
-				<div class="admin-threshold-meter__level<?php echo $wl === 'normal' ? ' is-active' : ''; ?> admin-threshold-meter__level--neutral"><span>NORMAL</span><small>&lt; <?php echo number_format($thresholds['green'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'red' ? ' is-active' : ''; ?> admin-threshold-meter__level--red"><span>ALERT LEVEL 3 <b>RED WARNING</b></span><small>&gt; <?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'yellow' ? ' is-active' : ''; ?> admin-threshold-meter__level--yellow"><span>ALERT LEVEL 2 <b>YELLOW WARNING</b></span><small>&gt;<?php echo number_format($thresholds['yellow'], 2); ?>–≤<?php echo number_format($thresholds['red'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'green' ? ' is-active' : ''; ?> admin-threshold-meter__level--green"><span>ALERT LEVEL 1 <b>GREEN WARNING</b></span><small>&gt;<?php echo number_format($thresholds['green'], 2); ?>–≤<?php echo number_format($thresholds['yellow'], 2); ?> cm</small></div>
+				<div class="admin-threshold-meter__level<?php echo $wl === 'normal' ? ' is-active' : ''; ?> admin-threshold-meter__level--neutral"><span>NORMAL</span><small>≤ <?php echo number_format($thresholds['green'], 2); ?> cm</small></div>
 			</div>
 		</aside>
 	</div>
