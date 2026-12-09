@@ -3,7 +3,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 /*
 | Hybrid storage: local MySQL is always the source of truth.
-| When the internet is reachable, pending rows are copied to the cloud database.
+| When the internet is reachable and automatic sync is on in admin Settings,
+| pending rows are copied to the cloud database during background sync attempts.
 |
 | The default cloud target is a second MySQL schema on this XAMPP server
 | (MDRRMO_DULAG_CLOUD). Point hostname at a remote MySQL host in production.

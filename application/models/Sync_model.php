@@ -105,7 +105,8 @@ class Sync_model extends CI_Model {
 		$local_hosts = array('localhost', '127.0.0.1', '::1');
 
 		return array(
-			'enabled'          => (bool) $this->cfg('sync_enabled', TRUE),
+			'enabled'           => (bool) $this->cfg('sync_enabled', TRUE),
+			'automatic_enabled' => $this->automatic_sync_enabled(),
 			'internet'         => $online,
 			'internet_label'   => $online ? 'Online' : 'Offline',
 			'cloud_target'     => in_array($cloud_host, $local_hosts, TRUE) ? 'Local development database' : 'Hosted cloud database',
@@ -118,8 +119,29 @@ class Sync_model extends CI_Model {
 		);
 	}
 
-	public function try_copy_now($force_probe = FALSE, $limit = NULL)
+	public function try_auto_copy_now($force_probe = FALSE, $limit = NULL, $scope = 'both')
 	{
+		if ( ! $this->automatic_sync_enabled())
+		{
+			return array(
+				'ok'      => TRUE,
+				'online'  => $this->is_online($force_probe),
+				'pushed'  => 0,
+				'failed'  => 0,
+				'skipped' => 0,
+				'message' => 'Automatic cloud sync is turned off. Pending data remains local.',
+			);
+		}
+
+		return $this->try_copy_now($force_probe, $limit, $scope);
+	}
+
+	public function try_copy_now($force_probe = FALSE, $limit = NULL, $scope = 'both')
+	{
+		if ( ! in_array($scope, array('water_level', 'user_accounts', 'both'), TRUE))
+		{
+			throw new InvalidArgumentException('The cloud sync scope is not valid.');
+		}
 		if ($limit === NULL)
 		{
 			$limit = (int) $this->cfg('sync_batch_size', 40);
@@ -163,39 +185,45 @@ class Sync_model extends CI_Model {
 
 		try
 		{
-			foreach ($this->pending_rows('resident_deletions', $limit) as $deletion)
+			if ($scope === 'user_accounts' || $scope === 'both')
 			{
-				if ($this->push_user_deletion($cloud, $deletion))
+				foreach ($this->pending_rows('resident_deletions', $limit) as $deletion)
 				{
-					$result['pushed']++;
+					if ($this->push_user_deletion($cloud, $deletion))
+					{
+						$result['pushed']++;
+					}
+					else
+					{
+						$result['failed']++;
+					}
 				}
-				else
+
+				foreach ($this->pending_rows('users', $limit) as $user)
 				{
-					$result['failed']++;
+					if ($this->push_user($cloud, $user))
+					{
+						$result['pushed']++;
+					}
+					else
+					{
+						$result['failed']++;
+					}
 				}
 			}
 
-			foreach ($this->pending_rows('users', $limit) as $user)
+			if ($scope === 'water_level' || $scope === 'both')
 			{
-				if ($this->push_user($cloud, $user))
+				foreach ($this->pending_rows('water_readings', $limit) as $reading)
 				{
-					$result['pushed']++;
-				}
-				else
-				{
-					$result['failed']++;
-				}
-			}
-
-			foreach ($this->pending_rows('water_readings', $limit) as $reading)
-			{
-				if ($this->push_reading($cloud, $reading))
-				{
-					$result['pushed']++;
-				}
-				else
-				{
-					$result['failed']++;
+					if ($this->push_reading($cloud, $reading))
+					{
+						$result['pushed']++;
+					}
+					else
+					{
+						$result['failed']++;
+					}
 				}
 			}
 		}
@@ -209,7 +237,11 @@ class Sync_model extends CI_Model {
 
 		if ($result['pushed'] === 0 && $result['failed'] === 0)
 		{
-			$result['message'] = 'Internet is up. Everything already on the cloud copy is in sync.';
+			$result['message'] = $scope === 'water_level'
+				? 'Internet is up. Water-level readings are already in sync.'
+				: ($scope === 'user_accounts'
+					? 'Internet is up. User accounts are already in sync.'
+					: 'Internet is up. Everything already on the cloud copy is in sync.');
 		}
 		elseif ($result['failed'] > 0)
 		{
@@ -218,15 +250,20 @@ class Sync_model extends CI_Model {
 		}
 		else
 		{
-			$result['message'] = 'Copied ' . $result['pushed'] . ' pending row(s) to the cloud database.';
+			$scope_label = $scope === 'water_level'
+				? 'water-level'
+				: ($scope === 'user_accounts' ? 'user-account' : '');
+			$result['message'] = 'Copied ' . $result['pushed'] . ' pending '
+				. ($scope_label !== '' ? $scope_label . ' ' : '')
+				. 'row(s) to the cloud database.';
 		}
 
 		return $result;
 	}
 
-	public function flush($limit = NULL)
+	public function flush($limit = NULL, $scope = 'both')
 	{
-		return $this->try_copy_now(TRUE, $limit);
+		return $this->try_copy_now(TRUE, $limit, $scope);
 	}
 
 	protected function pending_rows($table, $limit)
@@ -717,5 +754,31 @@ class Sync_model extends CI_Model {
 	{
 		$val = $this->config->item($key, 'sync');
 		return ($val === NULL) ? $default : $val;
+	}
+
+	protected function automatic_sync_enabled()
+	{
+		$path = APPPATH . 'data' . DIRECTORY_SEPARATOR . 'admin_settings.json';
+		if ( ! is_file($path))
+		{
+			return TRUE;
+		}
+
+		$contents = @file_get_contents($path);
+		if ($contents === FALSE)
+		{
+			log_message('error', 'Could not read the automatic cloud sync setting from ' . $path . '.');
+			return FALSE;
+		}
+		$settings = json_decode($contents, TRUE);
+		if ( ! is_array($settings))
+		{
+			log_message('error', 'The admin settings file is invalid; automatic cloud sync is disabled.');
+			return FALSE;
+		}
+
+		return array_key_exists('sync_auto_enabled', $settings)
+			? (bool) $settings['sync_auto_enabled']
+			: TRUE;
 	}
 }

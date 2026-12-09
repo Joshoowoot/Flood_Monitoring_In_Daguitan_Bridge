@@ -255,14 +255,6 @@
     }
   }
 
-  document.getElementById("notifyBtn")?.addEventListener("click", () => {
-    if (isAnnouncePage || isAboutPage) {
-      window.location.href = `${data.homeUrl || ""}#alerts`;
-      return;
-    }
-    window.location.hash = "alerts";
-  });
-
   const arrows = { rising: "↑", falling: "↓", steady: "→" };
   const fmtRate = (n) => `${n > 0 ? "+" : ""}${Number(n).toFixed(2)} cm/min`;
 
@@ -420,7 +412,7 @@
   };
 
   const alertLevelLabels = {
-    green: "ALERT LEVEL 1 — GREEN",
+    green: "ALERT LEVEL 1",
     yellow: "ALERT LEVEL 2 — YELLOW",
     red: "ALERT LEVEL 3 — RED",
     normal: "Normal",

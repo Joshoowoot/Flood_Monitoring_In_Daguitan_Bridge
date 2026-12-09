@@ -42,14 +42,14 @@ function admin_nav_icon($key) {
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261207-history-warning-wrap-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261209-auto-cloud-sync-v6">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-shell.css?v=20261126-shell-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-dashboard-cards.css?v=20261126-dashboard-cards-v2">
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261206-analytics-refresh-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261209-admin-graphs-v4">
 	<?php endif; ?>
 	<?php if ($section === 'live'): ?>
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261203-live-layout-v1">
@@ -92,7 +92,6 @@ function admin_nav_icon($key) {
 			</div>
 
 			<div class="admin-sidebar__foot">
-				<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'Admin', 'picker_variant' => 'admin')); ?>
 				<a class="admin-nav__link admin-nav__link--logout" href="<?php echo html_escape($logout_url); ?>">
 					<span class="admin-nav__icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/><path d="M19 4v16"/></svg></span>
 					<span class="admin-nav__text">Logout</span>
@@ -120,14 +119,6 @@ function admin_nav_icon($key) {
 						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
 						<span>Public site</span>
 					</a>
-					<form method="post" action="<?php echo site_url('admin/sync'); ?>">
-						<?php echo csrf_field(); ?>
-						<input type="hidden" name="return_to" value="<?php echo html_escape(current_url()); ?>">
-						<button class="btn btn--primary btn--compact admin-header__sync" type="submit">
-							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17"/><path d="M12 21v-9m-3 3 3-3 3 3"/></svg>
-							<span>Sync to cloud<?php if (! empty($portal_stats['pending_sync'])): ?> (<?php echo (int) $portal_stats['pending_sync']; ?>)<?php endif; ?></span>
-						</button>
-					</form>
 				</div>
 			</header>
 
@@ -178,9 +169,9 @@ function admin_nav_icon($key) {
 		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=cm-alert-levels-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261209-admin-resident-pagination-v1"></script>
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261206-analytics-refresh-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261209-admin-graphs-v2"></script>
 	<?php endif; ?>
 	<?php if ($section === 'community_reports'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-community-reports.js?v=20261201-report-trend-v1"></script>

@@ -541,7 +541,8 @@
     if (!el) return;
     if (el.classList && el.classList.contains('status-badge')) {
       var isWaiting = m.sensor_status === 'waiting';
-      var warningLabel = m.warning_label || 'Alert level unavailable';
+      var warningLabels = { green: 'ALERT LEVEL 1', yellow: 'ALERT LEVEL 2', red: 'ALERT LEVEL 3' };
+      var warningLabel = warningLabels[m.warning_level] || m.warning_label || 'Alert level unavailable';
       el.textContent = isWaiting ? 'Awaiting telemetry' : warningLabel;
       el.className = 'status-badge status-badge--' + (m.water_level_cm == null ? (isWaiting ? 'waiting' : 'unavailable') : (m.warning_level || 'unavailable'));
       return;
@@ -949,25 +950,64 @@
     var body = table && table.tBodies[0];
     var sortContainer = grid || body;
     if (!sortContainer) return;
+    var residentGrid = Boolean(grid && control.closest('.admin-residents-page'));
     var originalRows = grid
       ? Array.prototype.slice.call(grid.children)
       : Array.prototype.slice.call(body.rows);
     var visibleLimit = table ? (Number(table.getAttribute('data-sort-visible-limit')) || 0) : 0;
+    var pageSize = residentGrid ? 12 : 0;
+    var currentPage = 1;
+    var pagination = residentGrid ? tableWrap.querySelector('#residentPagination') : null;
+    var pageSummary = pagination ? pagination.querySelector('#residentPageSummary') : null;
+    var currentPageLabel = pagination ? pagination.querySelector('#residentCurrentPage') : null;
+    var pageCountLabel = pagination ? pagination.querySelector('#residentPageCount') : null;
+    var previousPageButton = pagination ? pagination.querySelector('#residentPrevious') : null;
+    var nextPageButton = pagination ? pagination.querySelector('#residentNext') : null;
     var showMore = tableWrap.querySelector('[data-sort-toggle]');
     var expanded = false;
 
     function updateVisibleRows(rows) {
+      var pageCount = pageSize > 0 ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+      currentPage = Math.min(currentPage, pageCount);
+      var firstIndex = pageSize > 0 ? (currentPage - 1) * pageSize : 0;
+      var lastIndex = pageSize > 0 ? Math.min(firstIndex + pageSize, rows.length) : rows.length;
       rows.forEach(function (row, index) {
-        row.hidden = visibleLimit > 0 && !expanded && index >= visibleLimit;
+        var exceedsVisibleLimit = visibleLimit > 0 && !expanded && index >= visibleLimit;
+        var outsideCurrentPage = pageSize > 0 && (index < firstIndex || index >= lastIndex);
+        row.hidden = exceedsVisibleLimit || outsideCurrentPage;
       });
       if (showMore) {
         showMore.hidden = visibleLimit <= 0 || rows.length <= visibleLimit;
         showMore.textContent = expanded ? 'Show fewer' : 'Show all ' + rows.length + ' alerts';
         showMore.setAttribute('aria-expanded', expanded ? 'true' : 'false');
       }
+      if (pagination) {
+        pagination.hidden = rows.length <= pageSize;
+        pageSummary.textContent = rows.length
+          ? 'Showing ' + (firstIndex + 1).toLocaleString() + '–' + lastIndex.toLocaleString() + ' of ' + rows.length.toLocaleString() + ' residents'
+          : '';
+        currentPageLabel.textContent = currentPage.toLocaleString();
+        pageCountLabel.textContent = pageCount.toLocaleString();
+        previousPageButton.disabled = currentPage <= 1;
+        nextPageButton.disabled = currentPage >= pageCount;
+      }
     }
 
     updateVisibleRows(originalRows);
+
+    if (pagination) {
+      previousPageButton.addEventListener('click', function () {
+        if (currentPage <= 1) return;
+        currentPage -= 1;
+        updateVisibleRows(Array.prototype.slice.call(sortContainer.children));
+      });
+      nextPageButton.addEventListener('click', function () {
+        var rows = Array.prototype.slice.call(sortContainer.children);
+        if (currentPage >= Math.ceil(rows.length / pageSize)) return;
+        currentPage += 1;
+        updateVisibleRows(rows);
+      });
+    }
 
     if (showMore) {
       showMore.addEventListener('click', function () {
@@ -978,10 +1018,12 @@
 
     control.addEventListener('change', function () {
       if (!control.value) {
+        currentPage = 1;
         originalRows.forEach(function (row) { sortContainer.appendChild(row); });
         updateVisibleRows(originalRows);
         return;
       }
+      currentPage = 1;
       var settings = control.value.split(':');
       var column = Number(settings[0]);
       var direction = settings[1] === 'asc' ? 1 : -1;
@@ -1043,7 +1085,6 @@
         residentDialogTrigger = trigger;
         setResidentDetail('residentDetailsTitle', name);
         setResidentDetail('residentDetailsInitials', initials || 'R');
-        setResidentDetail('residentDetailsUsername', data.residentUsername ? '@' + data.residentUsername : 'Resident account');
         setResidentDetail('residentDetailsBarangay', data.residentBarangay || 'Not specified');
         setResidentDetail('residentDetailsPhone', data.residentPhone || '—');
         setResidentDetail('residentDetailsRegistered', data.residentRegistered || '—');

@@ -17,6 +17,52 @@ $custom_range = $analytics_range_value === 'custom';
 $analytics_range_from_value = isset($analytics_range_from) ? $analytics_range_from : '';
 $analytics_range_to_value = isset($analytics_range_to) ? $analytics_range_to : '';
 $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
+$analytics_export_base = site_url('admin/analytics-chart-export');
+$analytics_export_period = array('range' => $analytics_range_value);
+if ($custom_range)
+{
+	$analytics_export_period['from'] = $analytics_range_from_value;
+	$analytics_export_period['to'] = $analytics_range_to_value;
+}
+$analytics_chart_labels = array(
+	'water' => 'Water level history',
+	'rainfall' => 'Rainfall monitoring',
+	'trend' => 'Water level trend',
+	'alerts' => 'Flood alert distribution',
+	'sensor' => 'Sensor readings',
+	'reports' => 'Community report status',
+);
+$analytics_chart_exports = array();
+foreach ($analytics_chart_labels as $chart_key => $chart_label)
+{
+	$analytics_chart_exports[$chart_key] = array();
+	foreach (array('csv', 'pdf') as $format)
+	{
+		$query = http_build_query(array_merge($analytics_export_period, array('chart' => $chart_key, 'format' => $format)));
+		$analytics_chart_exports[$chart_key][$format] = $analytics_export_base . '?' . $query;
+	}
+}
+$render_chart_export = function ($chart_key) use ($analytics_chart_labels, $analytics_chart_exports) {
+	$chart_label = $analytics_chart_labels[$chart_key];
+	?>
+	<details class="admin-history-export admin-analytics-export">
+		<summary class="btn btn--ghost btn--compact admin-history-export__trigger" aria-label="Export <?php echo html_escape($chart_label); ?> graph">
+			<span>Export</span>
+			<span class="admin-history-export__chevron" aria-hidden="true"></span>
+		</summary>
+		<div class="admin-history-export__menu" aria-label="<?php echo html_escape($chart_label); ?> export formats">
+			<a class="admin-history-export__option" href="<?php echo html_escape($analytics_chart_exports[$chart_key]['csv']); ?>">
+				<span>CSV spreadsheet</span>
+				<small>Chart values with report metadata</small>
+			</a>
+			<a class="admin-history-export__option" href="<?php echo html_escape($analytics_chart_exports[$chart_key]['pdf']); ?>">
+				<span>Branded PDF report</span>
+				<small>Graph preview, data, official header and footer</small>
+			</a>
+		</div>
+	</details>
+	<?php
+};
 ?>
 <div class="admin-analytics-page<?php echo $is_standalone_analytics ? ' admin-analytics-page--standalone' : ''; ?>">
 	<section class="admin-analytics-intro">
@@ -108,7 +154,14 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 					<h2>Water level history &amp; thresholds</h2>
 					<p class="admin-muted">Bucket averages from recorded sensor readings; horizontal guides use the configured warning thresholds.</p>
 				</div>
-				<span class="admin-analytics-unit">Water level · cm</span>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<span class="admin-analytics-unit">Water level · cm</span>
+						<?php $render_chart_export('water'); ?>
+					</div>
+				<?php else: ?>
+					<span class="admin-analytics-unit">Water level · cm</span>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-chart" data-chart="water" aria-label="Water level history chart"></div>
 		</section>
@@ -120,7 +173,14 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 					<h2>Rainfall monitoring</h2>
 					<p class="admin-muted">Daily totals from Open-Meteo weather data, separate from river sensor readings.</p>
 				</div>
-				<span class="admin-analytics-unit">Precipitation · mm</span>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<span class="admin-analytics-unit">Precipitation · mm</span>
+						<?php $render_chart_export('rainfall'); ?>
+					</div>
+				<?php else: ?>
+					<span class="admin-analytics-unit">Precipitation · mm</span>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-chart" data-chart="rainfall" aria-label="Open-Meteo precipitation chart"></div>
 			<?php if ( ! empty($analytics_data['rainfall']['partial']) && ! empty($analytics_data['rainfall']['message'])): ?>
@@ -137,9 +197,16 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 				<div>
 					<p class="admin-kicker">Change between intervals</p>
 					<h2>Water level trend analysis</h2>
-					<p class="admin-muted">Rate derived from consecutive bucket-average readings; gaps remain visible.</p>
+					<p class="admin-muted">Each horizontal bar shows the rate between consecutive bucket-average readings; gaps remain visible.</p>
 				</div>
-				<span class="admin-analytics-unit">Rate · cm/min</span>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<span class="admin-analytics-unit">Rate · cm/min</span>
+						<?php $render_chart_export('trend'); ?>
+					</div>
+				<?php else: ?>
+					<span class="admin-analytics-unit">Rate · cm/min</span>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-chart" data-chart="trend" aria-label="Water level change rate chart"></div>
 		</section>
@@ -151,6 +218,11 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 					<h2>Flood alert distribution</h2>
 					<p class="admin-muted">Alerts by recorded warning severity.</p>
 				</div>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<?php $render_chart_export('alerts'); ?>
+					</div>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-chart" data-chart="alerts" aria-label="Flood alert distribution doughnut chart"></div>
 		</section>
@@ -162,6 +234,11 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 					<h2>Sensor &amp; internet availability</h2>
 					<p class="admin-muted">Bars show real sensor packets received per interval, not estimated uptime.</p>
 				</div>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<?php $render_chart_export('sensor'); ?>
+					</div>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-status-row">
 				<span class="admin-analytics-status admin-analytics-status--<?php echo html_escape($sensor_status_class); ?>">
@@ -182,6 +259,11 @@ $analytics_today_value = isset($analytics_today) ? $analytics_today : '';
 					<h2>Community reports &amp; response</h2>
 					<p class="admin-muted">Reports created in this period, grouped by their current stored status.</p>
 				</div>
+				<?php if ($is_standalone_analytics): ?>
+					<div class="admin-analytics-chart-head__tools">
+						<?php $render_chart_export('reports'); ?>
+					</div>
+				<?php endif; ?>
 			</div>
 			<div class="admin-analytics-chart" data-chart="reports" aria-label="Community report status doughnut chart"></div>
 			<p class="admin-analytics-source-note">Response-time statistics are unavailable: status transition timestamps are not stored.</p>

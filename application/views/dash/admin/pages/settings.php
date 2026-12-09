@@ -6,7 +6,13 @@ $red_cm = number_format((float) $s['monitor_threshold_red_cm'], 2, '.', '');
 $push_delivery_status = ! empty($push_delivery_configured)
 	? 'Server delivery is configured.'
 	: 'Server delivery is not configured.';
+$auto_sync_enabled = isset($sync['automatic_enabled'])
+	? (bool) $sync['automatic_enabled']
+	: ! empty($s['sync_auto_enabled']);
+$pending_readings = isset($sync['pending_readings']) ? (int) $sync['pending_readings'] : 0;
+$pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 0;
 ?>
+<div class="admin-settings-content admin-settings-page">
 <form method="post" action="<?php echo site_url('admin/settings'); ?>" class="admin-settings-grid admin-settings-page">
 	<?php echo csrf_field(); ?>
 	<section class="glass-card admin-settings-card admin-settings-card--thresholds">
@@ -163,6 +169,19 @@ $push_delivery_status = ! empty($push_delivery_configured)
 			<div><dt>Published advisories</dt><dd><?php echo (int) $published_announcements; ?></dd></div>
 		</dl>
 	</section>
+	<section class="glass-card admin-settings-card admin-settings-card--language">
+		<header class="admin-settings-card__head">
+			<span class="admin-settings-card__icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
+			</span>
+			<div>
+				<p class="admin-kicker">LANGUAGE</p>
+				<h2>Admin interface language</h2>
+			</div>
+		</header>
+		<p class="admin-settings-card__intro">Choose the language used across the admin portal. This preference is saved in this browser.</p>
+		<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'AdminSettings', 'picker_variant' => 'topbar')); ?>
+	</section>
 	<div class="admin-settings-actions">
 		<p>Changes take effect after you save these settings.</p>
 		<button class="btn btn--primary" type="submit">
@@ -171,3 +190,73 @@ $push_delivery_status = ! empty($push_delivery_configured)
 		</button>
 	</div>
 </form>
+<section class="glass-card admin-settings-card admin-settings-card--sync" aria-labelledby="adminCloudSyncTitle">
+	<header class="admin-settings-card__head">
+		<span class="admin-settings-card__icon admin-settings-card__icon--storage" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none"><path d="M7 18.5h11a4 4 0 0 0 .4-8A6.5 6.5 0 0 0 6 9a4.8 4.8 0 0 0 1 9.5Z" /><path d="M12 14v6m-2.5-2.5L12 20l2.5-2.5" /></svg>
+		</span>
+		<div>
+			<p class="admin-kicker">DATA PIPELINE</p>
+			<h2 id="adminCloudSyncTitle">Cloud synchronization</h2>
+		</div>
+	</header>
+	<p class="admin-settings-card__intro">Control background cloud sending and choose what to copy during a manual sync.</p>
+	<div class="admin-settings-auto-sync">
+		<div class="admin-settings-auto-sync__status">
+			<div>
+				<strong>Automatic cloud sync</strong>
+				<p><?php echo $auto_sync_enabled
+					? 'On · New and pending data can be sent during normal background sync.'
+					: 'Off · Pending data stays local until you manually sync it.'; ?></p>
+			</div>
+			<span class="admin-settings-auto-sync__badge <?php echo $auto_sync_enabled ? 'is-on' : 'is-off'; ?>">
+				<?php echo $auto_sync_enabled ? 'ON' : 'OFF'; ?>
+			</span>
+		</div>
+		<form method="post" action="<?php echo site_url('admin/auto_sync'); ?>" class="admin-settings-auto-sync__form">
+			<?php echo csrf_field(); ?>
+			<div class="admin-settings-auto-sync__buttons" role="group" aria-label="Automatic cloud sync">
+				<button class="admin-settings-auto-sync__button <?php echo $auto_sync_enabled ? 'is-active is-on' : ''; ?>"
+					type="submit" name="sync_auto_enabled" value="1" aria-pressed="<?php echo $auto_sync_enabled ? 'true' : 'false'; ?>">
+					Turn automatic sync on
+				</button>
+				<button class="admin-settings-auto-sync__button <?php echo ! $auto_sync_enabled ? 'is-active is-off' : ''; ?>"
+					type="submit" name="sync_auto_enabled" value="0" aria-pressed="<?php echo ! $auto_sync_enabled ? 'true' : 'false'; ?>">
+					Turn automatic sync off
+				</button>
+			</div>
+		</form>
+	</div>
+	<p class="admin-settings-card__intro">Choose which queued data to send now. This manual sync remains available even when automatic sync is off.</p>
+	<form method="post" action="<?php echo site_url('admin/sync'); ?>" class="admin-settings-sync-form">
+		<?php echo csrf_field(); ?>
+		<input type="hidden" name="return_to" value="<?php echo html_escape(site_url('admin/settings')); ?>">
+		<fieldset class="admin-settings-sync-options">
+			<legend>Choose data to sync</legend>
+			<label class="admin-settings-sync-option">
+				<input type="radio" name="sync_scope" value="water_level" required>
+				<span><strong>Water level only</strong><small>Send queued water-level readings; leave account changes and removals queued.</small></span>
+			</label>
+			<label class="admin-settings-sync-option">
+				<input type="radio" name="sync_scope" value="user_accounts" required>
+				<span><strong>User accounts only</strong><small>Send eligible account changes and queued resident removals; leave readings queued.</small></span>
+			</label>
+			<label class="admin-settings-sync-option">
+				<input type="radio" name="sync_scope" value="both" checked required>
+				<span><strong>Both</strong><small>Send queued water-level readings, account changes, and resident removals.</small></span>
+			</label>
+		</fieldset>
+		<div class="admin-settings-sync-summary" aria-label="Pending data">
+			<span>Water-level readings <strong><?php echo number_format($pending_readings); ?> pending</strong></span>
+			<span>User accounts and removals <strong><?php echo number_format($pending_users); ?> pending</strong></span>
+		</div>
+		<div class="admin-settings-sync-actions">
+			<p>Only pending or previously failed rows in the selected categories will be sent.</p>
+			<button class="btn btn--primary" type="submit">
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17" /><path d="M12 21v-9m-3 3 3-3 3 3" /></svg>
+				<span>Sync selected data</span>
+			</button>
+		</div>
+	</form>
+</section>
+</div>

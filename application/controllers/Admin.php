@@ -443,7 +443,198 @@ class Admin extends CI_Controller {
 		) + $this->dashboard_analytics_data($ctx) + $ctx);
 	}
 
-	protected function dashboard_analytics_data($ctx)
+	public function analytics_chart_export()
+	{
+		$this->require_admin();
+		$chart_raw = $this->input->get('chart', TRUE);
+		$format_raw = $this->input->get('format', TRUE);
+		$chart = is_scalar($chart_raw) ? trim((string) $chart_raw) : '';
+		$format = is_scalar($format_raw) ? trim((string) $format_raw) : '';
+		if ( ! in_array($chart, array('water', 'rainfall', 'trend', 'alerts', 'sensor', 'reports'), TRUE)
+			|| ! in_array($format, array('csv', 'pdf'), TRUE))
+		{
+			show_error('Choose a valid analytics chart export format.', 400);
+			return;
+		}
+
+		$this->load->model('Admin_portal_model');
+		$ctx = $this->Admin_portal_model->portal_context();
+		$export = $this->dashboard_analytics_data($ctx, $chart === 'rainfall');
+		$definition = $this->analytics_chart_export_definition($chart, $export['analytics_data']);
+		$period = $export['analytics_range_label'] . ' (' . $export['analytics_range_from'] . ' through ' . $export['analytics_range_to'] . ')';
+		$options = $this->report_options('ANALYTICS-CHART', $period, 'Chart: ' . $definition['title']);
+
+		if ($format === 'csv')
+		{
+			$metadata_columns = array('report_reference', 'generated_at', 'generated_by', 'reporting_period');
+			$columns = array_merge($metadata_columns, array_keys($definition['csv_fields']));
+			$csv_rows = array();
+			foreach ($definition['rows'] as $row)
+			{
+				$csv_rows[] = $this->report_csv_row($columns, array(
+					'report_reference' => $options['reference'],
+					'generated_at' => $options['generated_at'],
+					'generated_by' => $options['generated_by'],
+					'reporting_period' => $period,
+				), array_intersect_key($row, $definition['csv_fields']));
+			}
+			$filename = 'dulag-analytics-' . $chart . '-' . $export['analytics_range'] . '-generated-' . date('Y-m-d') . '.csv';
+			$this->report_csv_download($filename, $columns, $csv_rows);
+			return;
+		}
+
+		$options['green_threshold'] = $export['analytics_data']['thresholds']['green'];
+		$options['yellow_threshold'] = $export['analytics_data']['thresholds']['yellow'];
+		$options['red_threshold'] = $export['analytics_data']['thresholds']['red'];
+		$this->load->library('Analytics_chart_report_pdf');
+		$pdf = $this->analytics_chart_report_pdf->render($definition, $options);
+		$filename = 'dulag-analytics-' . $chart . '-' . $export['analytics_range'] . '-generated-' . date('Y-m-d') . '.pdf';
+		$this->output
+			->set_header('Content-Type: application/pdf')
+			->set_header('Content-Disposition: attachment; filename="' . $filename . '"')
+			->set_header('Cache-Control: private, no-store, max-age=0')
+			->set_header('X-Content-Type-Options: nosniff')
+			->set_output($pdf);
+	}
+
+	protected function analytics_chart_export_definition($chart, $analytics_data)
+	{
+		$definitions = array(
+			'water' => array(
+				'title' => 'Water level history and thresholds',
+				'description' => 'Bucket-average water levels from the sensor database. Threshold guides use configured warning levels.',
+				'unit' => 'cm', 'plot_type' => 'line', 'data_key' => 'water',
+				'csv_fields' => array('timestamp' => TRUE, 'average_level_cm' => TRUE, 'minimum_level_cm' => TRUE, 'maximum_level_cm' => TRUE, 'readings' => TRUE),
+				'columns' => array(
+					array('field' => 'timestamp', 'label' => 'Date and time', 'width' => 145),
+					array('field' => 'average_level_cm', 'label' => 'Average (cm)', 'width' => 120),
+					array('field' => 'minimum_level_cm', 'label' => 'Minimum (cm)', 'width' => 120),
+					array('field' => 'maximum_level_cm', 'label' => 'Maximum (cm)', 'width' => 120),
+					array('field' => 'readings', 'label' => 'Readings', 'width' => 90),
+				),
+			),
+			'rainfall' => array(
+				'title' => 'Rainfall monitoring',
+				'description' => 'Daily precipitation totals from Open-Meteo, separate from river sensor readings.',
+				'unit' => 'mm', 'plot_type' => 'bar', 'data_key' => 'rainfall',
+				'csv_fields' => array('date' => TRUE, 'precipitation_mm' => TRUE),
+				'columns' => array(
+					array('field' => 'date', 'label' => 'Date', 'width' => 150),
+					array('field' => 'precipitation_mm', 'label' => 'Precipitation (mm)', 'width' => 160),
+				),
+			),
+			'trend' => array(
+				'title' => 'Water level change between intervals',
+				'description' => 'Rate derived from consecutive bucket-average readings; positive values indicate rising levels.',
+				'unit' => 'cm/min', 'plot_type' => 'diverging', 'data_key' => 'trend',
+				'csv_fields' => array('timestamp' => TRUE, 'rate_cm_min' => TRUE),
+				'columns' => array(
+					array('field' => 'timestamp', 'label' => 'Date and time', 'width' => 180),
+					array('field' => 'rate_cm_min', 'label' => 'Rate (cm/min)', 'width' => 150),
+				),
+			),
+			'alerts' => array(
+				'title' => 'Flood alert distribution',
+				'description' => 'Stored flood alerts grouped by warning severity during the selected reporting period.',
+				'unit' => 'alerts', 'plot_type' => 'distribution', 'data_key' => 'alerts',
+				'csv_fields' => array('warning_level' => TRUE, 'alert_count' => TRUE),
+				'columns' => array(
+					array('field' => 'warning_level', 'label' => 'Warning level', 'width' => 240),
+					array('field' => 'alert_count', 'label' => 'Alerts', 'width' => 120),
+				),
+			),
+			'sensor' => array(
+				'title' => 'Sensor readings received per interval',
+				'description' => 'Stored sensor packets received in each bucket; this is not an estimate of network uptime.',
+				'unit' => 'readings', 'plot_type' => 'bar', 'data_key' => 'sensor',
+				'csv_fields' => array('timestamp' => TRUE, 'readings' => TRUE),
+				'columns' => array(
+					array('field' => 'timestamp', 'label' => 'Date and time', 'width' => 180),
+					array('field' => 'readings', 'label' => 'Sensor readings', 'width' => 150),
+				),
+			),
+			'reports' => array(
+				'title' => 'Community report status',
+				'description' => 'Resident-submitted reports grouped by their current stored status.',
+				'unit' => 'reports', 'plot_type' => 'distribution', 'data_key' => 'reports',
+				'csv_fields' => array('status' => TRUE, 'report_count' => TRUE),
+				'columns' => array(
+					array('field' => 'status', 'label' => 'Report status', 'width' => 240),
+					array('field' => 'report_count', 'label' => 'Reports', 'width' => 120),
+				),
+			),
+		);
+		$definition = $definitions[$chart];
+		$data_key = $definition['data_key'];
+		$series = isset($analytics_data[$data_key]) && is_array($analytics_data[$data_key])
+			? $analytics_data[$data_key]
+			: array();
+		$definition['rows'] = array();
+		if (empty($series['available']))
+		{
+			$definition['empty_message'] = 'Data is unavailable for this chart.';
+			return $definition;
+		}
+
+		if ($chart === 'alerts' || $chart === 'reports')
+		{
+			$counts = isset($series['counts']) && is_array($series['counts']) ? $series['counts'] : array();
+			$labels = $chart === 'alerts'
+				? array('green' => 'Alert Level 1 - Green', 'yellow' => 'Alert Level 2 - Yellow', 'red' => 'Alert Level 3 - Red')
+				: array('received' => 'Received', 'reviewing' => 'Reviewing', 'action_taken' => 'Action taken', 'resolved' => 'Resolved');
+			$value_field = $chart === 'alerts' ? 'alert_count' : 'report_count';
+			$label_field = $chart === 'alerts' ? 'warning_level' : 'status';
+			foreach ($labels as $key => $label)
+			{
+				$count = isset($counts[$key]) && is_numeric($counts[$key]) ? (int) $counts[$key] : 0;
+				$definition['rows'][] = array('label' => $label, 'value' => $count, $label_field => $label, $value_field => $count);
+			}
+			$definition['empty_message'] = 'No distribution records are available for this period.';
+			return $definition;
+		}
+
+		$points = isset($series['points']) && is_array($series['points']) ? $series['points'] : array();
+		$timezone = new DateTimeZone('Asia/Manila');
+		foreach ($points as $point)
+		{
+			if ( ! is_array($point) || ! isset($point['ts']) || ! is_numeric($point['ts']))
+			{
+				continue;
+			}
+			$date = (new DateTimeImmutable('@' . (int) $point['ts']))->setTimezone($timezone);
+			$timestamp = $date->format($chart === 'rainfall' ? 'Y-m-d' : 'Y-m-d H:i:s');
+			if ($chart === 'water' && isset($point['avg_level_cm']) && is_numeric($point['avg_level_cm']))
+			{
+				$average = (float) $point['avg_level_cm'];
+				$definition['rows'][] = array(
+					'label' => $timestamp, 'value' => $average, 'timestamp' => $timestamp,
+					'average_level_cm' => number_format($average, 2, '.', ''),
+					'minimum_level_cm' => isset($point['min_level_cm']) ? number_format((float) $point['min_level_cm'], 2, '.', '') : '',
+					'maximum_level_cm' => isset($point['max_level_cm']) ? number_format((float) $point['max_level_cm'], 2, '.', '') : '',
+					'readings' => isset($point['readings']) ? (int) $point['readings'] : 0,
+				);
+			}
+			elseif ($chart === 'rainfall' && isset($point['precipitation_mm']) && is_numeric($point['precipitation_mm']))
+			{
+				$value = (float) $point['precipitation_mm'];
+				$definition['rows'][] = array('label' => $timestamp, 'value' => $value, 'date' => $timestamp, 'precipitation_mm' => number_format($value, 1, '.', ''));
+			}
+			elseif ($chart === 'trend')
+			{
+				$rate = isset($point['rate_cm_min']) && is_numeric($point['rate_cm_min']) ? (float) $point['rate_cm_min'] : NULL;
+				$definition['rows'][] = array('label' => $timestamp, 'value' => $rate, 'timestamp' => $timestamp, 'rate_cm_min' => $rate === NULL ? '' : number_format($rate, 3, '.', ''));
+			}
+			elseif ($chart === 'sensor' && isset($point['readings']) && is_numeric($point['readings']))
+			{
+				$count = (int) $point['readings'];
+				$definition['rows'][] = array('label' => $timestamp, 'value' => $count, 'timestamp' => $timestamp, 'readings' => $count);
+			}
+		}
+		$definition['empty_message'] = 'No records are available for this period.';
+		return $definition;
+	}
+
+	protected function dashboard_analytics_data($ctx, $include_rainfall = TRUE)
 	{
 		$this->load->model('Monitor_model');
 		$timezone = new DateTimeZone('Asia/Manila');
@@ -534,7 +725,10 @@ class Admin extends CI_Controller {
 			: ($range === '7d' ? 'Last 7 days'
 			: ($range === '30d' ? 'Last 30 days' : 'Custom range'));
 		$analytics_data = $this->Admin_portal_model->analytics_chart_data($start_ts, $end_ts);
-		$analytics_data['rainfall'] = $this->Monitor_model->historical_rainfall_series($start_ts, $end_ts);
+		if ($include_rainfall)
+		{
+			$analytics_data['rainfall'] = $this->Monitor_model->historical_rainfall_series($start_ts, $end_ts);
+		}
 		$analytics_data['current'] = array(
 			'sensor_status' => isset($ctx['monitor']['sensor_status']) ? $ctx['monitor']['sensor_status'] : 'unavailable',
 			'internet_online' => ! empty($ctx['sync']['internet']),
@@ -1694,8 +1888,23 @@ class Admin extends CI_Controller {
 	public function sync()
 	{
 		$this->require_admin();
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_error('Cloud synchronization must be submitted from the Settings page.', 405);
+			return;
+		}
+		$scope_raw = $this->input->post('sync_scope', TRUE);
+		$scope = is_scalar($scope_raw) && trim((string) $scope_raw) !== ''
+			? trim((string) $scope_raw)
+			: 'both';
+		if ( ! in_array($scope, array('water_level', 'user_accounts', 'both'), TRUE))
+		{
+			$this->session->set_flashdata('sync_notice', 'Choose water level, user accounts, or both before syncing.');
+			redirect('admin/settings');
+			return;
+		}
 		$this->load->model('Sync_model');
-		$result = $this->Sync_model->flush();
+		$result = $this->Sync_model->flush(NULL, $scope);
 		$this->session->set_flashdata('sync_notice', $result['message']);
 		$return = trim((string) $this->input->post('return_to'));
 		if ($return !== '' && $this->is_safe_admin_return($return))
@@ -1703,7 +1912,41 @@ class Admin extends CI_Controller {
 			redirect($return);
 			return;
 		}
-		redirect('admin');
+		redirect('admin/settings');
+	}
+
+	public function auto_sync()
+	{
+		$this->require_admin();
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_error('Automatic cloud sync must be changed from the Settings page.', 405);
+			return;
+		}
+
+		$value = $this->input->post('sync_auto_enabled', TRUE);
+		if ($value !== '1' && $value !== '0')
+		{
+			$this->session->set_flashdata('sync_notice', 'Choose whether automatic cloud sync should be on or off.');
+			redirect('admin/settings');
+			return;
+		}
+
+		$this->load->model('Admin_portal_model');
+		$result = $this->Admin_portal_model->set_sync_auto_enabled($value === '1');
+		if (empty($result['ok']))
+		{
+			$this->session->set_flashdata('sync_notice', isset($result['error'])
+				? $result['error']
+				: 'Could not save the automatic cloud sync setting.');
+		}
+		else
+		{
+			$this->session->set_flashdata('sync_notice', $value === '1'
+				? 'Automatic cloud sync is on. Pending data will be sent during normal background sync.'
+				: 'Automatic cloud sync is off. Pending data stays local; manual sync remains available.');
+		}
+		redirect('admin/settings');
 	}
 
 	public function residents_export()

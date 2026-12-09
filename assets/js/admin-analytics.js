@@ -66,9 +66,19 @@
   function showEmpty(container, message) {
     clearChart(container);
     container.classList.add('is-empty');
-    var empty = document.createElement('p');
+    var empty = document.createElement('div');
     empty.className = 'admin-analytics-chart-empty';
-    empty.textContent = message;
+    var icon = svgElement('svg', {
+      viewBox: '0 0 32 32',
+      class: 'admin-analytics-chart-empty__icon',
+      'aria-hidden': 'true',
+      focusable: 'false'
+    }, empty);
+    svgElement('rect', { x: 3.5, y: 4.5, width: 25, height: 23, rx: 5 }, icon);
+    svgElement('path', { d: 'M8 21h16M9 18l4-4 3 3 6-7' }, icon);
+    var copy = document.createElement('p');
+    copy.textContent = message;
+    empty.appendChild(copy);
     container.appendChild(empty);
   }
 
@@ -312,6 +322,115 @@
       : [{ label: 'Change between recorded interval averages', color: colors.rain }]);
   }
 
+  function renderTrendBarChart(container, points) {
+    var valid = [];
+    var previousTs = null;
+    var stepSeconds = Math.max(1, Number(data.step_seconds) || 3600);
+
+    points.forEach(function (point) {
+      var ts = Number(point.ts);
+      if (!Number.isFinite(ts)) return;
+      var hasRate = point.rate_cm_min !== null && point.rate_cm_min !== undefined && Number.isFinite(Number(point.rate_cm_min));
+      if (hasRate) {
+        var gapSeconds = previousTs === null ? 0 : ts - previousTs;
+        valid.push({
+          point: point,
+          value: Number(point.rate_cm_min),
+          gapSeconds: gapSeconds,
+          hasGap: previousTs !== null && gapSeconds > stepSeconds * 1.8
+        });
+      }
+      previousTs = ts;
+    });
+
+    if (!valid.length) {
+      showEmpty(container, 'At least two recorded intervals are needed to calculate a level-change rate.');
+      return;
+    }
+
+    var maxMagnitude = Math.max.apply(null, valid.map(function (item) { return Math.abs(item.value); }));
+    maxMagnitude = Math.max(0.001, maxMagnitude * 1.15);
+    var width = 860;
+    var left = 190;
+    var right = 32;
+    var top = 22;
+    var bottom = 48;
+    var rowHeight = 26;
+    var plot = {
+      left: left,
+      top: top,
+      width: width - left - right,
+      height: valid.length * rowHeight
+    };
+    var height = top + plot.height + bottom;
+    var svg = makeSvg(container, 'Water level change rate by interval; positive bars indicate rising levels and negative bars indicate falling levels', height, width);
+    var x = function (value) {
+      return plot.left + ((Number(value) + maxMagnitude) / (maxMagnitude * 2)) * plot.width;
+    };
+    var zeroX = x(0);
+
+    for (var tick = 0; tick <= 4; tick++) {
+      var tickValue = -maxMagnitude + (maxMagnitude * 2 * tick / 4);
+      var tickX = x(tickValue);
+      svgElement('line', {
+        x1: tickX,
+        y1: plot.top,
+        x2: tickX,
+        y2: plot.top + plot.height,
+        class: 'analytics-grid-line'
+      }, svg);
+      addText(svg, tickX, height - 14, (tickValue > 0 ? '+' : '') + number(tickValue, 3), {
+        'text-anchor': tick === 0 ? 'start' : (tick === 4 ? 'end' : 'middle')
+      });
+    }
+
+    svgElement('line', {
+      x1: zeroX,
+      y1: plot.top,
+      x2: zeroX,
+      y2: plot.top + plot.height,
+      class: 'analytics-trend-zero'
+    }, svg);
+
+    valid.forEach(function (item, index) {
+      var centerY = plot.top + index * rowHeight + rowHeight / 2;
+      var valueX = x(item.value);
+      var bar = svgElement('rect', {
+        x: Math.min(zeroX, valueX),
+        y: centerY - 7,
+        width: Math.max(2, Math.abs(valueX - zeroX)),
+        height: 14,
+        class: 'analytics-trend-bar ' + (item.value > 0
+          ? 'analytics-trend-bar--rising'
+          : (item.value < 0 ? 'analytics-trend-bar--falling' : 'analytics-trend-bar--stable'))
+      }, svg);
+      var intervalLabel = fullTimestamp(item.point.ts) + ' · ' + (item.value > 0 ? '+' : '') + number(item.value, 3) + ' cm/min';
+      if (item.hasGap) {
+        intervalLabel += ' · Gap of ' + number(item.gapSeconds / 60, 0) + ' minutes since previous interval';
+        svgElement('line', {
+          x1: plot.left,
+          y1: centerY - rowHeight / 2,
+          x2: plot.left + plot.width,
+          y2: centerY - rowHeight / 2,
+          class: 'analytics-trend-gap'
+        }, svg);
+        addText(svg, 12, centerY + 4, 'GAP', { class: 'analytics-trend-gap-label' });
+      }
+      addText(svg, plot.left - 12, centerY + 4, fullTimestamp(item.point.ts), {
+        'text-anchor': 'end',
+        class: 'analytics-trend-time-label'
+      });
+      var title = svgElement('title', {}, bar);
+      title.textContent = intervalLabel;
+    });
+
+    appendLegend(container, [
+      { label: 'Rising', color: colors.burgundy },
+      { label: 'Falling', color: colors.rain },
+      { label: 'No change', color: colors.muted }
+    ]);
+  }
+
   function renderBarChart(container, points, valueField, kind) {
     var valid = points.filter(function (point) {
       return Number.isFinite(Number(point[valueField]));
@@ -469,7 +588,7 @@
         showEmpty(container, 'Water-level trend data is unavailable because the sensor readings table is not present.');
         return;
       }
-      renderLineChart(container, data.trend.points || [], 'rate_cm_min', 'trend');
+      renderTrendBarChart(container, data.trend.points || []);
     },
     sensor: function (container) {
       if (!data.sensor || !data.sensor.available) {
