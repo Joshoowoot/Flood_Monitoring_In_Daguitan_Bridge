@@ -1,6 +1,10 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $section = isset($admin_section) ? $admin_section : 'dashboard';
 $admin_login_notice = $this->session->flashdata('admin_login_notice');
+$sync_notice_type = $this->session->flashdata('sync_notice_type');
+$sync_notice_type = in_array($sync_notice_type, array('success', 'error', 'warning', 'info'), TRUE)
+	? $sync_notice_type
+	: 'info';
 $nav_groups = array(
 	'Overview' => array('dashboard', 'live', 'analytics', 'history'),
 	'Operations' => array('alerts', 'announcements', 'community_reports', 'evacuation', 'hazards', 'sms', 'sensors'),
@@ -42,14 +46,14 @@ function admin_nav_icon($key) {
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261210-settings-actions-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261210-branch-merge-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-shell.css?v=20261126-shell-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-dashboard-cards.css?v=20261126-dashboard-cards-v2">
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261209-admin-graphs-v4">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261210-kpi-layout-v3">
 	<?php endif; ?>
 	<?php if ($section === 'live'): ?>
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261203-live-layout-v1">
@@ -128,11 +132,44 @@ function admin_nav_icon($key) {
 				<?php endif; ?>
 
 				<?php if ( ! empty($sync_notice)): ?>
-					<p class="admin-notice" role="status"><?php echo html_escape($sync_notice); ?></p>
+					<div class="admin-notice admin-notice--<?php echo html_escape($sync_notice_type); ?>"
+						role="<?php echo $sync_notice_type === 'error' ? 'alert' : 'status'; ?>"
+						aria-live="<?php echo $sync_notice_type === 'error' ? 'assertive' : 'polite'; ?>"
+						aria-atomic="true" data-admin-notice>
+						<span class="admin-notice__icon" aria-hidden="true">
+							<?php if ($sync_notice_type === 'success'): ?>
+								<svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" /></svg>
+							<?php elseif ($sync_notice_type === 'error'): ?>
+								<svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 3h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg>
+							<?php elseif ($sync_notice_type === 'warning'): ?>
+								<svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 3h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg>
+							<?php else: ?>
+								<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></svg>
+							<?php endif; ?>
+						</span>
+						<div class="admin-notice__content">
+							<strong><?php echo $sync_notice_type === 'success' ? 'Success' : ($sync_notice_type === 'error' ? 'Action failed' : ($sync_notice_type === 'warning' ? 'Partial success' : 'Information')); ?></strong>
+							<p><?php echo html_escape($sync_notice); ?></p>
+						</div>
+						<button class="admin-notice__dismiss" type="button" aria-label="Dismiss notice" data-admin-notice-dismiss>
+							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+						</button>
+					</div>
 				<?php endif; ?>
 
 				<?php if ( ! empty($admin_login_notice)): ?>
-					<p class="admin-notice admin-notice--login" role="status" aria-live="polite" aria-atomic="true"><?php echo html_escape($admin_login_notice); ?></p>
+					<div class="admin-notice admin-notice--success" role="status" aria-live="polite" aria-atomic="true" data-admin-notice>
+						<span class="admin-notice__icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" /></svg>
+						</span>
+						<div class="admin-notice__content">
+							<strong>Signed in</strong>
+							<p><?php echo html_escape($admin_login_notice); ?></p>
+						</div>
+						<button class="admin-notice__dismiss" type="button" aria-label="Dismiss notice" data-admin-notice-dismiss>
+							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+						</button>
+					</div>
 				<?php endif; ?>
 
 				<div class="admin-content">
@@ -169,7 +206,7 @@ function admin_nav_icon($key) {
 		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261209-admin-resident-pagination-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261210-sync-notice-v1"></script>
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261210-threshold-ranges-v1"></script>
 	<?php endif; ?>
@@ -182,7 +219,7 @@ function admin_nav_icon($key) {
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-red-guidance-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-branch-merge-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

@@ -76,9 +76,22 @@ $sms_status_notes = array(
 			<p class="admin-sms-auto__pending" data-auto-sms-pending role="status" aria-live="polite" hidden>Saving automatic SMS setting…</p>
 		</form>
 	</div>
-	<?php if (! empty($sms_error)): ?><p class="admin-notice admin-notice--error" role="alert"><?php echo html_escape($sms_error); ?></p><?php endif; ?>
+	<?php if (! empty($sms_error)): ?>
+		<div class="admin-notice admin-notice--error" role="alert" aria-live="assertive" aria-atomic="true" data-admin-notice>
+			<span class="admin-notice__icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none"><path d="M12 8v5m0 3h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13a2 2 0 0 0-3.4-.1Z" /></svg>
+			</span>
+			<div class="admin-notice__content">
+				<strong>Request not successful</strong>
+				<p><?php echo html_escape($sms_error); ?></p>
+			</div>
+			<button class="admin-notice__dismiss" type="button" aria-label="Dismiss notice" data-admin-notice-dismiss>
+				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+			</button>
+		</div>
+	<?php endif; ?>
 	<?php if (! empty($sms_success)): ?>
-		<div class="admin-notice admin-notice--sms-toast" role="status" aria-live="polite" aria-atomic="true" data-sms-success-toast>
+		<div class="admin-notice admin-notice--sms-toast" role="status" aria-live="polite" aria-atomic="true" data-sms-success-toast data-admin-notice>
 			<span class="admin-sms-toast__icon" aria-hidden="true">
 				<svg viewBox="0 0 24 24" fill="none"><path d="m6 12 4 4 8-8"/></svg>
 			</span>
@@ -87,7 +100,7 @@ $sms_status_notes = array(
 				<p class="admin-sms-toast__message"><?php echo html_escape($sms_success); ?></p>
 				<p class="admin-sms-toast__delivery">Queue acceptance does not confirm delivery to the recipient's handset.</p>
 			</div>
-			<button class="admin-sms-toast__close" type="button" data-sms-toast-close aria-label="Dismiss SMS status">
+			<button class="admin-sms-toast__close" type="button" data-sms-toast-close data-admin-notice-dismiss aria-label="Dismiss SMS status">
 				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
 			</button>
 		</div>

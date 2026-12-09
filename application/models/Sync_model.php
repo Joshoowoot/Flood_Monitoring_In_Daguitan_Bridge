@@ -160,6 +160,7 @@ class Sync_model extends CI_Model {
 		{
 			if ( ! $this->is_online($force_probe))
 			{
+				$result['ok'] = FALSE;
 				$result['message'] = 'No internet. Data stays in local SQL until the connection returns.';
 				return $result;
 			}

@@ -93,6 +93,7 @@ $route['admin/community_reports_export'] = 'admin/community_reports_export';
 $route['admin/community-reports-export-pdf'] = 'admin/community_reports_export_pdf';
 $route['admin/family-plans'] = 'admin/family_plans';
 $route['admin/community-report-photo/(:num)'] = 'admin/community_report_photo/$1';
+$route['admin/resident-profile-image/(:num)'] = 'admin/resident_profile_image/$1';
 $route['admin/alert_acknowledge_all'] = 'admin/alert_acknowledge_all';
 $route['admin/(:any)'] = 'admin/$1';
 $route['admin/(:any)/(:num)'] = 'admin/$1/$2';

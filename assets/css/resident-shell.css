@@ -1965,11 +1965,17 @@
   }
 
   .resident-dashboard .resident-map-key .hazard-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
     gap: 0.45rem;
+    padding: 0.15rem 0.1rem 0.55rem;
+    scrollbar-width: thin;
   }
 
   .resident-dashboard .resident-map-key .hazard-legend > .resident-map-key__item {
+    flex: 0 0 clamp(8.5rem, 42vw, 10.5rem);
     min-height: 46px;
     gap: 0.45rem;
     padding: 0.4rem;
@@ -1980,6 +1986,11 @@
     width: 28px;
     height: 28px;
     flex-basis: 28px;
+  }
+
+  .resident-dashboard .resident-official-hazard-layers {
+    margin: 0.15rem 0 0;
+    padding: 0.65rem;
   }
 
   .resident-dashboard .resident-map-toolbar {
@@ -1996,12 +2007,6 @@
   .resident-dashboard .evacuation-map__canvas {
     height: min(58vh, 390px);
     min-height: 320px;
-  }
-}
-
-@media (max-width: 360px) {
-  .resident-dashboard .resident-map-key .hazard-legend {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2279,11 +2284,17 @@
   }
 
   .evacuation-page .resident-map-key .hazard-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
     gap: 0.45rem;
+    padding: 0.15rem 0.1rem 0.55rem;
+    scrollbar-width: thin;
   }
 
   .evacuation-page .resident-map-key .hazard-legend > .resident-map-key__item {
+    flex: 0 0 clamp(8.5rem, 42vw, 10.5rem);
     min-height: 46px;
     gap: 0.45rem;
     padding: 0.4rem;
@@ -2294,6 +2305,11 @@
     width: 28px;
     height: 28px;
     flex-basis: 28px;
+  }
+
+  .evacuation-page .resident-official-hazard-layers {
+    margin: 0.15rem 0 0;
+    padding: 0.65rem;
   }
 
   .evacuation-page .resident-map-toolbar {
@@ -2310,12 +2326,6 @@
   .evacuation-page .evacuation-map__canvas {
     height: min(58vh, 390px);
     min-height: 320px;
-  }
-}
-
-@media (max-width: 360px) {
-  .evacuation-page .resident-map-key .hazard-legend {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

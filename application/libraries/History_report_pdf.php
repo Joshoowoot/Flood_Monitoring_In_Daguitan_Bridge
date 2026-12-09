@@ -5,8 +5,8 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'Report_pdf_base.php';
 
 class History_report_pdf extends Report_pdf_base
 {
-	protected $row_height = 15;
-	protected $rows_per_page = 22;
+	protected $row_height = 44;
+	protected $rows_per_page = 7;
 
 	public function render($rows, $options = array())
 	{
@@ -58,11 +58,11 @@ class History_report_pdf extends Report_pdf_base
 		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
 		$content .= $this->render_document_metadata(
 			'WATER LEVEL MONITORING REPORT',
-			'Historical station readings. Warning labels use current configured thresholds; sensor status is age-derived at export, not stored per reading.',
+			'Historical station readings. Warning levels use current thresholds; sensor status reflects age at export.',
 			$this->option($options, 'reporting_period', 'All available dates'),
 			$options
 		);
-		$content .= $this->text(32, 174, 'Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 7, '6B7280');
+		$content .= $this->text(32, 184, 'Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 12, '6B7280');
 
 		$unavailable = 'Unavailable';
 		$metrics = array(
@@ -74,18 +74,18 @@ class History_report_pdf extends Report_pdf_base
 		$x = 32;
 		foreach ($metrics as $metric)
 		{
-			$content .= $this->rect($x, 183, 187, 42, 'F8F5F0');
-			$content .= $this->text($x + 10, 190, $metric[0], 'F1', 7, '6B7280');
-			$content .= $this->text($x + 10, 212, $this->fit_text($metric[1], 167, 10.5), 'F2', 10.5, '343A40');
+			$content .= $this->rect($x, 196, 187, 48, 'F8F5F0');
+			$content .= $this->text($x + 10, 216, $metric[0], 'F1', 12, '6B7280');
+			$content .= $this->text($x + 10, 237, $this->fit_text($metric[1], 167, 14, 'F2'), 'F2', 14, '343A40');
 			$x += 197;
 		}
-		$content .= $this->text(32, 240, 'Summary is calculated only from the readings included in this report.', 'F1', 7, '6B7280');
-		$content .= $this->text(32, 259, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 9, '343A40');
-		$content .= $this->legend_item(32, 275, 'Alert Level 1 · Green', '16834a');
-		$content .= $this->legend_item(178, 275, 'Alert Level 2 · Yellow', 'c48a00');
-		$content .= $this->legend_item(350, 275, 'Alert Level 3 · Red', 'c3323c');
+		$content .= $this->text(32, 258, 'Summary is calculated only from the readings included in this report.', 'F1', 12, '6B7280');
+		$content .= $this->text(32, 276, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 14, '343A40');
+		$content .= $this->legend_item(32, 293, 'Alert Level 1 · Green', '16834a');
+		$content .= $this->legend_item(250, 293, 'Alert Level 2 · Yellow', 'c48a00');
+		$content .= $this->legend_item(468, 293, 'Alert Level 3 · Red', 'c3323c');
 		$content .= $this->chart_graphics($options);
-		$content .= $this->render_signature_block(500);
+		$content .= $this->render_signature_block(488);
 		$content .= $this->render_report_footer(1, $page_count, $options);
 		$content .= "Q\n";
 		return $content;
@@ -97,29 +97,29 @@ class History_report_pdf extends Report_pdf_base
 		$content .= $this->render_letterhead($options['logos'], 'Daguitan Bridge Flood Monitoring Station');
 		$content .= $this->render_document_metadata(
 			'WATER LEVEL MONITORING HISTORY',
-			'Historical station readings. Warning labels use current configured thresholds; sensor status is age-derived at export, not stored per reading.',
+			'Historical station readings. Warning levels use current thresholds; sensor status reflects age at export.',
 			$this->option($options, 'reporting_period', 'All available dates'),
 			$options
 		);
-		$content .= $this->text(32, 174, 'Records on this page: ' . count($rows) . ' | Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 7, '6B7280');
+		$content .= $this->text(32, 184, 'Records on this page: ' . count($rows) . ' | Chart period: ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F1', 12, '6B7280');
 
 		$columns = array(
-			array('Date and time', 120),
-			array('Water level (cm)', 82),
+			array('Date/time', 120),
+			array('Level cm', 82),
 			array('Trend', 64),
-			array('Rate (cm/min)', 90),
-			array('Next alert estimate', 128),
+			array('Rate/min', 90),
+			array('Next estimate', 128),
 			array('Warning level', 120),
-			array('Sensor at export', 88),
-			array('Sync status', 86),
+			array('Sensor', 88),
+			array('Sync', 86),
 		);
 		$x = $this->margin;
-		$header_top = 183;
-		$header_height = 22;
+		$header_top = 198;
+		$header_height = 24;
 		$content .= $this->rect($x, $header_top, $this->page_width - (2 * $this->margin), $header_height, '651B2A');
 		foreach ($columns as $column)
 		{
-			$content .= $this->text($x + 5, $header_top + 15, $column[0], 'F2', 7.5, 'FFFFFF');
+			$content .= $this->text($x + 5, $header_top + 17, $this->fit_text($column[0], $column[1] - 10, 14, 'F2'), 'F2', 14, 'FFFFFF');
 			$x += $column[1];
 		}
 
@@ -155,7 +155,11 @@ class History_report_pdf extends Report_pdf_base
 					}
 					else
 					{
-						$content .= $this->text($x + 5, $row_top + 10.5, $this->fit_text($values[$column_index], $column[1] - 10, 6.7), 'F1', 6.7, '343A40');
+						$lines = $this->wrap_text_to_width($values[$column_index], $column[1] - 10);
+						foreach ($lines as $line_index => $line)
+						{
+							$content .= $this->text($x + 5, $row_top + 14 + ($line_index * 14), $line, 'F1', 12, '343A40');
+						}
 					}
 					$x += $column[1];
 				}
@@ -172,7 +176,7 @@ class History_report_pdf extends Report_pdf_base
 	protected function legend_item($x, $top, $label, $color)
 	{
 		return $this->line($x, $top - 3, $x + 17, $top - 3, $color, 2)
-			. $this->text($x + 22, $top, $label, 'F1', 7, '4B5563');
+			. $this->text($x + 22, $top, $label, 'F1', 12, '4B5563');
 	}
 
 	protected function chart_graphics($options)
@@ -200,8 +204,8 @@ class History_report_pdf extends Report_pdf_base
 		$max_y = max($green * 1.12, $yellow * 1.12, $red * 1.12, ceil($max_value * 1.12 * 2) / 2, 0.5);
 		$left = 78;
 		$right = $this->page_width - $this->margin;
-		$top = 286;
-		$bottom = 430;
+		$top = 300;
+		$bottom = 422;
 		$plot_width = $right - $left;
 		$plot_height = $bottom - $top;
 		$content = $this->rect($left, $top, $plot_width, $plot_height, 'FCFCFB');
@@ -214,7 +218,7 @@ class History_report_pdf extends Report_pdf_base
 			$value = ($max_y / 4) * $tick;
 			$y = $bottom - (($value / $max_y) * $plot_height);
 			$content .= $this->line($left, $y, $right, $y, 'E5E8EB', 0.45);
-			$content .= $this->text(34, $y + 3, number_format($value, 1) . ' cm', 'F1', 6.5, '687585');
+			$content .= $this->text(34, $y + 4, number_format($value, 1) . ' cm', 'F1', 12, '687585');
 		}
 
 		foreach (array(array($green, '16834a'), array($yellow, 'b47e00'), array($red, 'b3323c')) as $threshold)
@@ -268,16 +272,16 @@ class History_report_pdf extends Report_pdf_base
 					continue;
 				}
 				$x = $left + (((float) $point['ts'] - $start) / max(1, $end - $start) * $plot_width);
-				$text_x = max($left, min($right - 36, $x - (strlen($point['label']) * 1.7)));
-				$content .= $this->text($text_x, 443, $this->fit_text($point['label'], 72, 6), 'F1', 6, '687585');
+				$text_x = max($left, min($right - 72, $x - (strlen($point['label']) * 3.3)));
+				$content .= $this->text($text_x, 436, $this->fit_text($point['label'], 72, 12), 'F1', 12, '687585');
 			}
 		}
 
-		$threshold_note = 'Provisional thresholds (cm): Alert Level 1 · Green ' . number_format($green, 2)
-			. ' | Alert Level 2 · Yellow ' . number_format($yellow, 2)
-			. ' | Alert Level 3 · Red ' . number_format($red, 2);
-		$content .= $this->text(32, 462, $this->fit_text($threshold_note, $this->page_width - 64, 6.8), 'F1', 6.8, '6B7280');
-		$content .= $this->text(32, 478, 'Calibration requires field validation. Chart lines show averages of historical readings by warning category.', 'F1', 6.4, '6B7280');
+		$threshold_note = 'Provisional thresholds (cm): L1 Green ' . number_format($green, 2)
+			. ' | L2 Yellow ' . number_format($yellow, 2)
+			. ' | L3 Red ' . number_format($red, 2);
+		$content .= $this->text(32, 457, $this->fit_text($threshold_note, $this->page_width - 64, 12), 'F1', 12, '6B7280');
+		$content .= $this->text(32, 474, 'Calibration requires field validation. Chart lines show historical averages by warning category.', 'F1', 12, '6B7280');
 		return $content;
 	}
 
@@ -291,8 +295,14 @@ class History_report_pdf extends Report_pdf_base
 			'unavailable' => array('F1F3F5', '596273'),
 		);
 		$style = isset($styles[$level]) ? $styles[$level] : $styles['unavailable'];
-		return $this->rect($x, $top, $width, $height, $style[0])
-			. $this->text($x + 4, $top + ($height / 2) + 2.5, $this->fit_text($label, $width - 8, 6.2), 'F2', 6.2, $style[1]);
+		$content = $this->rect($x, $top, $width, $height, $style[0]);
+		$lines = $this->wrap_text_to_width($label, $width - 8, 'F2');
+		$line_top = $top + (($height - ((count($lines) - 1) * 14)) / 2) + 5;
+		foreach ($lines as $line_index => $line)
+		{
+			$content .= $this->text($x + 4, $line_top + ($line_index * 14), $line, 'F2', 14, $style[1]);
+		}
+		return $content;
 	}
 
 	protected function dashed_line($x1, $top1, $x2, $top2, $color)
@@ -314,6 +324,7 @@ class History_report_pdf extends Report_pdf_base
 
 	protected function text($x, $top, $text, $font, $size, $color)
 	{
+		$size = $font === 'F2' ? 14 : 12;
 		$y = $this->page_height - $top;
 		$rgb = $this->rgb($color);
 		return $rgb . " rg\nBT\n/" . $font . ' ' . $size . " Tf\n1 0 0 1 " . $x . ' ' . $y . " Tm\n(" . $this->escape_text($text) . ") Tj\nET\n";
@@ -347,9 +358,9 @@ class History_report_pdf extends Report_pdf_base
 		return str_replace(array('\\', '(', ')'), array('\\\\', '\\(', '\\)'), $text);
 	}
 
-	protected function fit_text($text, $width, $font_size)
+	protected function fit_text($text, $width, $font_size, $font = 'F1')
 	{
-		return parent::fit_text($text, $width, $font_size);
+		return parent::fit_text($text, $width, $font_size, $font);
 	}
 
 	protected function option($options, $key, $default)

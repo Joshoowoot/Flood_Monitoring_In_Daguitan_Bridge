@@ -116,6 +116,9 @@
 			$resident_barangay_label = $resident_barangay === ''
 				? 'Not specified'
 				: (isset($barangays[$resident_barangay]) ? $barangays[$resident_barangay] : $resident_barangay);
+			$resident_profile_image = isset($u['profile_image']) ? trim((string) $u['profile_image']) : '';
+			$resident_email = ! empty($u['email']) ? (string) $u['email'] : '—';
+			$resident_username = ! empty($u['username']) ? (string) $u['username'] : '—';
 			$resident_phone = ! empty($u['phone']) ? (string) $u['phone'] : '—';
 			$resident_registered = isset($u['created_at']) ? (string) $u['created_at'] : '';
 			$resident_last_login = $u['last_login_at_display'] === '—' ? '' : (string) $u['last_login_at_display'];
@@ -139,6 +142,8 @@
 					data-resident-detail
 					data-resident-name="<?php echo html_escape($u['name']); ?>"
 					data-resident-barangay="<?php echo html_escape($resident_barangay_label); ?>"
+					data-resident-email="<?php echo html_escape($resident_email); ?>"
+					data-resident-username="<?php echo html_escape($resident_username); ?>"
 					data-resident-phone="<?php echo html_escape($resident_phone); ?>"
 					data-resident-registered="<?php echo html_escape($resident_registered !== '' ? $resident_registered : '—'); ?>"
 					data-resident-last-login="<?php echo html_escape($u['last_login_at_display']); ?>"
@@ -147,7 +152,13 @@
 					aria-haspopup="dialog"
 					aria-controls="residentDetailsDialog"
 				>
-					<span class="admin-resident-file__avatar" aria-hidden="true"><?php echo html_escape($resident_initials !== '' ? $resident_initials : 'R'); ?></span>
+					<span class="admin-resident-file__avatar" aria-hidden="true">
+						<?php if ($resident_profile_image !== ''): ?>
+							<img src="<?php echo html_escape(site_url('admin/resident-profile-image/' . (int) $u['id'])); ?>" alt="" loading="lazy">
+						<?php else: ?>
+							<?php echo html_escape($resident_initials !== '' ? $resident_initials : 'R'); ?>
+						<?php endif; ?>
+					</span>
 					<span class="admin-resident-open__name"><?php echo html_escape($u['name']); ?></span>
 					<span class="admin-resident-file__barangay"><?php echo html_escape($resident_barangay_label); ?></span>
 					<span class="admin-resident-file__footer">
@@ -241,6 +252,8 @@
 		</div>
 		<p class="admin-resident-dialog__section-label">Account information</p>
 		<dl class="admin-resident-dialog__details">
+			<div class="admin-resident-dialog__detail"><dt>Email address</dt><dd id="residentDetailsEmail">—</dd></div>
+			<div class="admin-resident-dialog__detail"><dt>Username</dt><dd id="residentDetailsUsername">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Mobile number</dt><dd id="residentDetailsPhone">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Registered</dt><dd id="residentDetailsRegistered">—</dd></div>
 			<div class="admin-resident-dialog__detail"><dt>Last sign-in</dt><dd id="residentDetailsLastLogin">—</dd></div>
