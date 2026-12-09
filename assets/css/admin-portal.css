@@ -10086,15 +10086,12 @@ body.admin-nav-open {
 }
 
 .admin-settings-page .admin-settings-actions {
-  position: sticky;
-  bottom: 0.75rem;
-  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.8rem 1.25rem;
   grid-column: 1 / -1;
-  margin-top: 0.1rem;
+  margin-top: 0;
   padding: 0.7rem 0.85rem;
   border: 1px solid rgba(31, 26, 26, 0.1);
   border-radius: 10px;
@@ -10310,10 +10307,8 @@ body.admin-nav-open {
 }
 
 .admin-settings-sync-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  gap: 0.75rem;
 }
 
 .admin-settings-sync-actions p {
@@ -10330,6 +10325,15 @@ body.admin-nav-open {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.admin-settings-sync-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
 }
 
 .admin-settings-sync-actions .btn svg {
@@ -10339,6 +10343,29 @@ body.admin-nav-open {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.7;
+}
+
+.admin-settings-sync-actions .admin-settings-sync-delete {
+  border-color: rgba(155, 41, 53, 0.28);
+  color: #98283b;
+}
+
+.admin-settings-sync-actions .admin-settings-sync-delete:hover:not(:disabled) {
+  background: rgba(155, 41, 53, 0.08);
+}
+
+.admin-settings-sync-actions .admin-settings-sync-delete:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.admin-settings-sync-actions .admin-settings-sync-pull {
+  border-color: rgba(38, 91, 130, 0.24);
+  color: #285b82;
+}
+
+.admin-settings-sync-actions .admin-settings-sync-pull:hover {
+  background: rgba(38, 91, 130, 0.08);
 }
 
 @media (max-width: 760px) {
@@ -10384,11 +10411,15 @@ body.admin-nav-open {
   }
 
   .admin-settings-sync-actions {
+    gap: 0.65rem;
+  }
+
+  .admin-settings-sync-action-buttons {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .admin-settings-sync-actions .btn {
+  .admin-settings-sync-action-buttons .btn {
     width: 100%;
   }
 }

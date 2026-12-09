@@ -66,7 +66,7 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($warning_label); ?></strong>
 			<span class="admin-alerts-snapshot__detail">
 				<?php if ($threshold_yellow !== NULL && $threshold_red !== NULL): ?>
-					Green from <?php echo number_format($threshold_green, 2); ?> cm · Yellow from <?php echo number_format($threshold_yellow, 2); ?> cm · Red from <?php echo number_format($threshold_red, 2); ?> cm
+					Green above <?php echo number_format($threshold_green, 2); ?> cm · Yellow above <?php echo number_format($threshold_yellow, 2); ?> cm · Red above <?php echo number_format($threshold_red, 2); ?> cm
 				<?php else: ?>
 					Threshold configuration unavailable
 				<?php endif; ?>

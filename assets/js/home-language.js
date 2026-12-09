@@ -43,6 +43,8 @@
     ],
     "Flood alert status": ["Kalagayan ng babala sa baha", "Kahimtang han pahibaro ha baha"],
     "Current alert": ["Kasalukuyang babala", "Yana nga pahibaro"],
+    "Current reading recorded": ["May naitalang kasalukuyang reading", "May nairekord nga yana nga reading"],
+    "Last reading recorded": ["May naitalang huling reading", "May nairekord nga urhi nga reading"],
     "Last recorded alert": ["Huling naitalang babala", "Kataposan nga nairekord nga pahibaro"],
     "Alert status unavailable": ["Hindi available ang status ng babala", "Waray makuha nga kahimtang han pahibaro"],
     "Current level": ["Kasalukuyang antas", "Yana nga lebel"],
@@ -122,9 +124,9 @@
       "Umabot na sa dilaw na marka ang tubig-baha. Sundin ang mga anunsyo ng barangay at maghanda sa maagang paglikas mula sa mga lugar na binabaha.",
       "Naabot na han tubig-baha an dilaw nga marka. Sunda an mga pahibaro han barangay ngan magin andam bumakwit hin temprano tikang ha mga lugar nga nababaha."
     ],
-    "Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.": [
-      "Ang mga awtorisadong lokal na awtoridad ang mag-uutos ng sapilitang paglikas. Kailangan muna ng pag-apruba ng MDRRMO bago awtomatikong patunugin ang dalawang-minutong sirena ng babala.",
-      "An awtorisado nga lokal nga mga awtoridad an magtutugon han pinirit nga pagbakwit. Kinahanglan anay an pag-apruba han MDRRMO antes awtomatiko nga patunugon an sirena hin duha ka minuto."
+    "Forced evacuation is under the direction of authorized local authorities. Stay away from floodwater and follow official instructions.": [
+      "Ang mga awtorisadong lokal na awtoridad ang namamahala sa sapilitang paglikas. Lumayo sa tubig-baha at sundin ang mga opisyal na tagubilin.",
+      "An awtorisado nga lokal nga mga awtoridad an nagdudumara han pinirit nga pagbakwit. Likayi an tubig-baha ngan sundon an opisyal nga mga sugo."
     ],
     "View protocol & actions": ["Tingnan ang protocol at mga hakbang", "Kitaa an protocol ngan mga buhaton"],
     "Choose a warning for guidance": ["Pumili ng babala para sa gabay", "Pili hin pahibaro para ha giya"],
@@ -176,10 +178,6 @@
       "Kinahanglan an pinirit nga pagbakwit ha pagdumara han awtorisado nga lokal nga mga awtoridad kon Alert Level 3 (RED WARNING)."
     ],
     "Floodwater has reached the red marking.": ["Umabot na sa pulang marka ang tubig-baha.", "Naabot na han tubig-baha an pula nga marka."],
-    "The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.": [
-      "Kailangan muna ng pag-apruba ng MDRRMO bago awtomatikong patunugin ang dalawang-minutong sirena ng babala.",
-      "Kinahanglan anay an pag-apruba han MDRRMO antes awtomatiko nga patunugon an sirena hin duha ka minuto."
-    ],
     "Follow forced evacuation instructions from authorized local authorities immediately.": ["Agad sundin ang utos ng sapilitang paglikas mula sa mga awtorisadong lokal na awtoridad.", "Sunda dayon an sugo han pinirit nga pagbakwit tikang ha awtorisado nga lokal nga mga awtoridad."],
     "Stay away from floodwater and use the evacuation route directed by officials.": ["Lumayo sa tubig-baha at gamitin ang rutang itinuro ng mga opisyal para sa paglikas.", "Likayi an tubig-baha ngan gamita an ruta han pagbakwit nga igintutdo han mga opisyal."],
     "Dulag weather": ["Panahon sa Dulag", "Panahon ha Dulag"],
@@ -211,9 +209,9 @@
       "Dapat lumikas nang maaga ang mga pamilyang nasa lugar na binabaha. Dapat mag-anunsyo ang barangay sa loudspeaker.",
       "Kinahanglan bumakwit hin temprano an mga panimalay ha mga lugar nga nababaha. Kinahanglan magpahibaro an barangay pinaagi hin loudspeaker."
     ],
-    "Forced evacuation is directed by authorized local authorities. The two-minute warning siren requires MDRRMO approval before automatic activation.": [
-      "Ang mga awtorisadong lokal na awtoridad ang mag-uutos ng sapilitang paglikas. Kailangan ng pag-apruba ng MDRRMO bago awtomatikong patunugin ang dalawang-minutong sirena.",
-      "An awtorisado nga lokal nga mga awtoridad an magtutugon han pinirit nga pagbakwit. Kinahanglan an pag-apruba han MDRRMO antes awtomatiko nga patunugon an sirena hin duha ka minuto."
+    "Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.": [
+      "Ang mga awtorisadong lokal na awtoridad ang namamahala sa sapilitang paglikas. Sundin ang mga opisyal na tagubilin at lumayo sa tubig-baha.",
+      "An awtorisado nga lokal nga mga awtoridad an nagdudumara han pinirit nga pagbakwit. Sunda an opisyal nga mga sugo ngan likayi an tubig-baha."
     ],
     "Emergency hotlines": ["Mga emergency hotline", "Mga numero para ha emerhensya"],
     "Call MDRRMO Dulag or barangay responders if someone is trapped.": [
@@ -924,7 +922,7 @@
     "Open live monitoring": ["Buksan ang live na pagsubaybay", "Abrihi an live nga pagbantay"],
     "Offline window settings": ["Mga setting ng offline na panahon", "Mga setting han offline nga panahon"],
     "Flood warning thresholds": ["Mga threshold ng babala sa baha", "Mga threshold han pahibaro ha baha"],
-    "Official warning levels are based on validated water level in centimeters. Confirm these starting thresholds against the riverbank markings before operational use.": ["Batay sa napatunayang antas ng tubig sa sentimetro ang mga opisyal na antas ng babala. Kumpirmahin ang mga panimulang threshold na ito gamit ang mga marka sa pampang bago gamitin sa operasyon.", "Sumala ha napamatud-an nga kahitaas han tubig ha sentimetro an opisyal nga mga Alert Level. Kumpirmaha ini nga mga tinikangan nga threshold pinaagi han mga marka ha pangpang antes gamiton ha operasyon."],
+    "Configured warning levels are based on validated water level in centimeters. These prototype starting thresholds require confirmation against the riverbank markings before operational use.": ["Batay sa napatunayang antas ng tubig sa sentimetro ang mga naka-configure na antas ng babala. Kailangang kumpirmahin ang mga panimulang threshold ng prototype na ito gamit ang mga marka sa pampang bago gamitin sa operasyon.", "Sumala ha napamatud-an nga kahitaas han tubig ha sentimetro an mga naka-configure nga Alert Level. Kinahanglan kumpirmahon ini nga mga tinikangan nga threshold han prototype pinaagi han mga marka ha pangpang antes gamiton ha operasyon."],
     "Alert Level 1 · Green starting threshold": ["Panimulang threshold ng Alert Level 1 · GREEN", "Tinikangan nga threshold han Alert Level 1 · GREEN"],
     "Readings above this value enter official Alert Level 1.": ["Pumapasok sa opisyal na Alert Level 1 ang mga reading na lampas sa halagang ito.", "Masulod ha opisyal nga Alert Level 1 an mga reading nga labaw hini nga kantidad."],
     "Alert Level 2 · Yellow starting threshold": ["Panimulang threshold ng Alert Level 2 · YELLOW", "Tinikangan nga threshold han Alert Level 2 · YELLOW"],

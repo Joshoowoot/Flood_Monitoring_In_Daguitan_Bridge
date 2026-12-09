@@ -1185,7 +1185,7 @@ class Monitor_model extends CI_Model {
 				'active' => TRUE,
 				'level'  => 'red',
 				'title'  => 'Alert Level 3 · Red Warning',
-				'body'   => 'Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation. Follow official instructions and stay away from floodwater.',
+				'body'   => 'Forced evacuation is under the direction of authorized local authorities. Follow official instructions and stay away from floodwater.',
 				'issuer' => 'MDRRMO Dulag',
 			);
 		}

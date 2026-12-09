@@ -135,7 +135,7 @@ $admin_water_level_display = $m['water_level_cm'] === NULL
 	<script>
 		window.DAGUITAN = <?php echo json_encode(array('statusUrl' => $status_url, 'pollMs' => 5000), JSON_UNESCAPED_SLASHES); ?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=cm-alert-levels-v2"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

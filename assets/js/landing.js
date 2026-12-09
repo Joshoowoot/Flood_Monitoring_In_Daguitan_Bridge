@@ -449,7 +449,6 @@
       intro: "Alert Level 3 (Red Warning) requires forced evacuation under the direction of authorized local authorities.",
       effects: [
         "Floodwater has reached the red marking.",
-        "The two-minute warning siren protocol requires MDRRMO approval before any automatic activation."
       ],
       actions: [
         "Follow forced evacuation instructions from authorized local authorities immediately.",
@@ -486,7 +485,7 @@
       ["warningThresholdRed", monitor?.threshold_red_cm],
     ].forEach(([id, thresholdCm]) => {
       if (!Number.isFinite(Number(thresholdCm))) return;
-      setText(id, `≥ ${(Number(thresholdCm) / 100).toFixed(2)} m`);
+      setText(id, `> ${Number(thresholdCm).toFixed(2)} cm`);
     });
   };
   const updateWarningDetails = () => {
@@ -583,10 +582,14 @@
       statusPanel.dataset.alertLevel = hasReading && alertLabel ? monitor.warning_level : "unavailable";
     }
     setText("heroStatusLabel", label);
+    const hideLandingNumericLevel = document.body.classList.contains("landing-home")
+      && !document.body.classList.contains("portal-page");
     const waterLevelText = hasReading
-      ? (current && monitor.warning_level === "normal"
-        ? "Normal"
-        : `${(Number(monitor.water_level_cm) / 100).toFixed(2)} m${current ? "" : " · last recorded"}`)
+      ? (hideLandingNumericLevel
+        ? (current ? "Current reading recorded" : "Last reading recorded")
+        : (current && monitor.warning_level === "normal"
+          ? "Normal"
+          : `${(Number(monitor.water_level_cm) / 100).toFixed(2)} m${current ? "" : " · last recorded"}`))
       : "";
     setText("heroWaterLevel", hasReading
       ? waterLevelText

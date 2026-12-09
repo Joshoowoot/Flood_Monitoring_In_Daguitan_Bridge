@@ -267,6 +267,208 @@ class Sync_model extends CI_Model {
 		return $this->try_copy_now(TRUE, $limit, $scope);
 	}
 
+	public function delete_pending_readings()
+	{
+		if ( ! $this->db->table_exists('water_readings') || ! $this->has_column('water_readings', 'sync_status'))
+		{
+			return array(
+				'ok' => FALSE,
+				'deleted' => 0,
+				'message' => 'The local water-level sync queue is unavailable.',
+			);
+		}
+
+		$this->db->where_in('sync_status', array('pending', 'failed'));
+		if ( ! $this->db->delete('water_readings'))
+		{
+			return array(
+				'ok' => FALSE,
+				'deleted' => 0,
+				'message' => 'Could not delete the pending water-level readings.',
+			);
+		}
+		$deleted = max(0, (int) $this->db->affected_rows());
+
+		return array(
+			'ok' => TRUE,
+			'deleted' => $deleted,
+			'message' => $deleted > 0
+				? 'Deleted ' . number_format($deleted) . ' pending water-level reading(s) from the local database.'
+				: 'There are no pending water-level readings to delete.',
+		);
+	}
+
+	public function pull_cloud_readings()
+	{
+		if ( ! $this->db->table_exists('water_readings') || ! $this->has_column('water_readings', 'sync_status'))
+		{
+			return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'message' => 'The local water-level table is unavailable.');
+		}
+
+		try
+		{
+			if ( ! $this->is_online(TRUE))
+			{
+				return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'message' => 'No internet connection. Cloud readings could not be downloaded.');
+			}
+
+			$cloud = $this->cloud_db();
+			if ( ! $cloud)
+			{
+				return array(
+					'ok' => FALSE,
+					'imported' => 0,
+					'skipped' => 0,
+					'message' => $this->cloud_connection_error !== '' ? $this->cloud_connection_error : 'The cloud database could not be reached.',
+				);
+			}
+
+			$cursor_key = 'cloud_water_readings_cursor';
+			$cursor_row = $this->db->get_where('sync_state', array('state_key' => $cursor_key))->row_array();
+			$cursor = isset($cursor_row['state_value']) && ctype_digit((string) $cursor_row['state_value'])
+				? (int) $cursor_row['state_value']
+				: 0;
+			$cloud_max_row = $cloud->select_max('id', 'max_id')->get('water_readings')->row_array();
+			$cloud_max_id = isset($cloud_max_row['max_id']) ? (int) $cloud_max_row['max_id'] : 0;
+			if ($cloud_max_id < $cursor)
+			{
+				$cursor = 0;
+			}
+			$batch_size = max(1, (int) $this->cfg('sync_batch_size', 100));
+			$local_has_water_level_cm = $this->has_column('water_readings', 'water_level_cm');
+			$local_has_distance_cm = $this->has_column('water_readings', 'distance_cm');
+			$local_has_sensor_height = $this->has_column('water_readings', 'sensor_height_cm');
+			$imported = 0;
+			$skipped = 0;
+
+			while (TRUE)
+			{
+				$query = $cloud->select('id, record_uid, water_level_m, water_level_cm, distance_cm, sensor_height_cm, received_at')
+					->where('id >', $cursor)
+					->where('id <=', $cloud_max_id)
+					->order_by('id', 'ASC')
+					->limit($batch_size)
+					->get('water_readings');
+				if ( ! $query)
+				{
+					return array('ok' => FALSE, 'imported' => $imported, 'skipped' => $skipped, 'message' => 'Could not read water-level readings from the cloud database.');
+				}
+
+				$rows = $query->result_array();
+				if (empty($rows))
+				{
+					break;
+				}
+
+				$uids = array();
+				foreach ($rows as $row)
+				{
+					$uid = isset($row['record_uid']) ? trim((string) $row['record_uid']) : '';
+					if ($uid !== '')
+					{
+						$uids[] = $uid;
+					}
+				}
+				$local_uid_set = array();
+				if ( ! empty($uids))
+				{
+					$local_uids = $this->db->select('record_uid')
+						->where_in('record_uid', array_values(array_unique($uids)))
+						->get('water_readings')->result_array();
+					foreach ($local_uids as $local_uid)
+					{
+						$local_uid_set[(string) $local_uid['record_uid']] = TRUE;
+					}
+				}
+
+				$batch_cursor = $cursor;
+				foreach ($rows as $row)
+				{
+					$cloud_id = isset($row['id']) ? (int) $row['id'] : 0;
+					$uid = isset($row['record_uid']) ? trim((string) $row['record_uid']) : '';
+					if ($cloud_id <= $batch_cursor)
+					{
+						continue;
+					}
+					if ($uid === '' || ! isset($row['water_level_m'], $row['received_at'])
+						|| ! is_numeric($row['water_level_m']) || ! is_numeric($row['received_at']))
+					{
+						$skipped++;
+						$batch_cursor = $cloud_id;
+						continue;
+					}
+
+					if (isset($local_uid_set[$uid]))
+					{
+						$skipped++;
+						$batch_cursor = $cloud_id;
+						continue;
+					}
+
+					$local_row = array(
+						'record_uid' => $uid,
+						'water_level_m' => (float) $row['water_level_m'],
+						'received_at' => (int) $row['received_at'],
+						'sync_status' => 'synced',
+						'synced_at' => date('Y-m-d H:i:s'),
+						'sync_error' => NULL,
+					);
+					if ($local_has_water_level_cm)
+					{
+						$local_row['water_level_cm'] = isset($row['water_level_cm']) ? $row['water_level_cm'] : NULL;
+					}
+					if ($local_has_distance_cm)
+					{
+						$local_row['distance_cm'] = isset($row['distance_cm']) ? $row['distance_cm'] : NULL;
+					}
+					if ($local_has_sensor_height)
+					{
+						$local_row['sensor_height_cm'] = isset($row['sensor_height_cm']) ? $row['sensor_height_cm'] : NULL;
+					}
+					if ( ! $this->db->insert('water_readings', $local_row))
+					{
+						log_message('error', 'Could not import cloud water-level reading UID ' . $uid . ' into the local database.');
+						return array('ok' => FALSE, 'imported' => $imported, 'skipped' => $skipped, 'message' => 'Cloud import stopped because a reading could not be saved locally. Run the import again to continue.');
+					}
+
+					$imported++;
+					$local_uid_set[$uid] = TRUE;
+					$batch_cursor = $cloud_id;
+				}
+
+				$cursor_saved = $this->db->query(
+					'INSERT INTO `sync_state` (`state_key`, `state_value`, `updated_at`) VALUES (?, ?, ?) '
+					. 'ON DUPLICATE KEY UPDATE `state_value` = VALUES(`state_value`), `updated_at` = VALUES(`updated_at`)',
+					array($cursor_key, (string) $batch_cursor, date('Y-m-d H:i:s'))
+				);
+				if ( ! $cursor_saved)
+				{
+					return array('ok' => FALSE, 'imported' => $imported, 'skipped' => $skipped, 'message' => 'Imported readings, but could not save the cloud import position. Run the import again safely.');
+				}
+
+				$cursor = $batch_cursor;
+				if (count($rows) < $batch_size)
+				{
+					break;
+				}
+			}
+
+			return array(
+				'ok' => TRUE,
+				'imported' => $imported,
+				'skipped' => $skipped,
+				'message' => $imported > 0
+					? 'Imported ' . number_format($imported) . ' cloud water-level reading(s). ' . number_format($skipped) . ' existing or invalid row(s) were skipped.'
+					: 'No new cloud water-level readings were found. ' . number_format($skipped) . ' existing or invalid row(s) were skipped.',
+			);
+		}
+		catch (Throwable $e)
+		{
+			log_message('error', 'Cloud water-level import failed: ' . $e->getMessage());
+			return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'message' => 'Cloud import failed. Check the cloud database connection and try again.');
+		}
+	}
+
 	protected function pending_rows($table, $limit)
 	{
 		if ( ! $this->db->table_exists($table) || ! $this->has_column($table, 'sync_status'))
@@ -590,7 +792,7 @@ class Sync_model extends CI_Model {
 	{
 		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
 		// Bump the marker version whenever local schema requirements change.
-		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'sync_local_schema_v1_'
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'sync_local_schema_v2_'
 			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
 		if (is_file($marker))
 		{
@@ -634,6 +836,13 @@ class Sync_model extends CI_Model {
 
 	protected function apply_local_schema()
 	{
+		$this->db->query("CREATE TABLE IF NOT EXISTS `sync_state` (
+			`state_key` VARCHAR(64) NOT NULL,
+			`state_value` VARCHAR(255) NOT NULL,
+			`updated_at` DATETIME NOT NULL,
+			PRIMARY KEY (`state_key`)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
 		$this->db->query("CREATE TABLE IF NOT EXISTS `resident_deletions` (
 			`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			`record_uid` CHAR(36) NOT NULL,

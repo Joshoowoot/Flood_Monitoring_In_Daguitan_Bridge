@@ -193,8 +193,10 @@ Current development configuration has used placeholder values:
 
 ```php
 monitor_sensor_height_cm = 400
-monitor_threshold_yellow_m = 0.10
-monitor_threshold_red_m = 0.20
+monitor_threshold_white_cm = 13.44
+monitor_threshold_green_cm = 13.44
+monitor_threshold_yellow_cm = 24.12
+monitor_threshold_red_cm = 35.26
 ```
 
 The current ESP32 prototype testing sketch has also used:
@@ -205,7 +207,7 @@ REFERENCE_HEIGHT_CM = 200.0
 
 These are **development/testing values**, not final field threshold values.
 
-The current requested warning bands are Green from 0 to below 10 cm, Yellow from 10 to below 20 cm, and Red from 20 cm upward. Do not treat these prototype thresholds as final official field thresholds without MDRRMO confirmation.
+The current backend warning bands use the configured thresholds: Normal through 13.44 cm, Alert Level 1 / Green above 13.44 cm through 24.12 cm, Alert Level 2 / Yellow above 24.12 cm through 35.26 cm, and Alert Level 3 / Red above 35.26 cm. These are prototype thresholds, not final official field thresholds; confirm them with MDRRMO before operational use.
 
 ---
 
@@ -233,6 +235,8 @@ Used for:
 - remote access
 - synchronization
 - backup/data availability
+
+Queued local water-level readings and eligible account changes synchronize to the cloud. Admins may also import cloud water-level readings that are missing locally; this import does not overwrite matching local records. Resident account changes and deletion records remain local-to-cloud only.
 
 When connectivity is interrupted:
 
@@ -501,12 +505,14 @@ These are test observations, not final field measurements.
 Current warning logic is conceptually:
 
 ```text
-if water_level >= red threshold:
+if water_level > red threshold:
     Red / Critical
-else if water_level >= yellow threshold:
+else if water_level > yellow threshold:
     Yellow / Monitor
+else if water_level > green threshold:
+    Green / Alert Level 1
 else:
-    Green / Safe
+    Normal / White
 ```
 
 This classification must remain based on water level only.

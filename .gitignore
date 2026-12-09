@@ -21,6 +21,19 @@ user_guide_src/cilexer/pycilexer.egg-info/*
 /application/config/secrets.php
 /arduino/daguitan_flood_monitor/secrets.h
 
+# Local environment variables, API credentials, and private key material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+/arduino/**/secrets.h
+
+# Runtime account data contains password hashes; keep a local copy only.
+/application/data/users.json
+
 # IDE Files
 #-------------------------
 /nbproject/

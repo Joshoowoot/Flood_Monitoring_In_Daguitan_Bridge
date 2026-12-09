@@ -14,11 +14,9 @@ $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'onl
 $station_is_waiting = isset($m['sensor_status']) && $m['sensor_status'] === 'waiting';
 $connection_label = $reading_is_current ? 'LIVE' : ($station_is_waiting ? 'WAITING' : 'OFFLINE');
 $has_reading = isset($m['source']) && $m['source'] !== 'none';
-$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'normal')
-	? 'Normal'
-	: ($has_reading
-		? number_format((float) $m['water_level_cm'] / 100, 2) . ' m' . ($reading_is_current ? '' : ' · last recorded')
-		: '');
+$water_level_display = $has_reading
+	? ($reading_is_current ? 'Current reading recorded' : 'Last reading recorded')
+	: '';
 $client_monitor = $m;
 unset($client_monitor['water_level_m'], $client_monitor['threshold_yellow_m'], $client_monitor['threshold_red_m'], $client_monitor['sensor_height_cm'], $client_monitor['gauge_pct']);
 $wx_theme = isset($w['theme']) ? (string) $w['theme'] : 'cloudy';
@@ -259,7 +257,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'green' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 1</strong>
 								<span class="warn-board__phase">Preparedness and monitoring</span>
-								<span class="warn-board__threshold" id="warningThresholdGreen">≥ <?php echo number_format((float) $m['threshold_green_cm'] / 100, 2); ?> m</span>
+								<span class="warn-board__threshold" id="warningThresholdGreen">&gt; <?php echo number_format((float) $m['threshold_green_cm'], 2); ?> cm</span>
 							</span>
 							<span class="warn-board__status-group">
 								<span class="warn-board__status">Floodwater has reached the green marker. Listen for barangay loudspeaker updates and prepare to follow evacuation guidance.</span>
@@ -274,7 +272,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'yellow' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 2</strong>
 								<span class="warn-board__phase">Pre-emptive evacuation</span>
-								<span class="warn-board__threshold" id="warningThresholdYellow">≥ <?php echo number_format((float) $m['threshold_yellow_cm'] / 100, 2); ?> m</span>
+								<span class="warn-board__threshold" id="warningThresholdYellow">&gt; <?php echo number_format((float) $m['threshold_yellow_cm'], 2); ?> cm</span>
 							</span>
 							<span class="warn-board__status-group">
 								<span class="warn-board__status">Floodwater has reached the yellow marker. Follow barangay loudspeaker updates and prepare for pre-emptive evacuation from flood-prone areas.</span>
@@ -289,10 +287,10 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 								<span class="warn-board__current"<?php echo $warning_key !== 'red' || ! $has_reading ? ' hidden' : ''; ?>><?php echo $reading_is_current ? 'Current level' : 'Last recorded'; ?></span>
 								<strong class="warn-board__level">ALERT LEVEL 3</strong>
 								<span class="warn-board__phase">Forced evacuation</span>
-								<span class="warn-board__threshold" id="warningThresholdRed">≥ <?php echo number_format((float) $m['threshold_red_cm'] / 100, 2); ?> m</span>
+								<span class="warn-board__threshold" id="warningThresholdRed">&gt; <?php echo number_format((float) $m['threshold_red_cm'], 2); ?> cm</span>
 							</span>
 							<span class="warn-board__status-group">
-								<span class="warn-board__status">Forced evacuation is under the direction of authorized local authorities. The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.</span>
+								<span class="warn-board__status">Forced evacuation is under the direction of authorized local authorities. Stay away from floodwater and follow official instructions.</span>
 								<span class="warn-board__action">View protocol &amp; actions <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></span>
 							</span>
 						</button>
@@ -413,7 +411,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
 					</div>
 					<h3>Alert Level 3 · Red Warning</h3>
-					<p class="card-copy">Forced evacuation is directed by authorized local authorities. The two-minute warning siren requires MDRRMO approval before automatic activation.</p>
+					<p class="card-copy">Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.</p>
 				</article>
 			</div>
 			<article class="hotline-panel glass-card reveal">
@@ -505,15 +503,15 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			'statusUrl' => $status_url,
 			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 5000,
+			'pollMs' => 1000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-forecast-icons-v1"></script>
 	<?php if (isset($auth_role) && $auth_role === 'user'): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=cm-alert-reminder-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261210-red-guidance-v1"></script>
 	<?php endif; ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261209-alert-level-label-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261209-exclude-government-header-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-red-guidance-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>

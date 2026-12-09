@@ -113,7 +113,7 @@ $status_url = isset($status_url) ? $status_url : site_url('api/status');
 				<div class="help-level-panel" id="helpPanelRed" role="tabpanel" aria-labelledby="helpTabRed" data-level-panel="red" <?php echo $selected_level === 'red' ? '' : 'hidden'; ?>>
 					<p class="help-level-panel__eyebrow">Alert Level 3 · Red Warning</p>
 					<h3>Follow official instructions immediately</h3>
-					<ul><li>Forced evacuation is under the direction of authorized local authorities.</li><li>The two-minute warning siren protocol requires MDRRMO approval before any automatic activation.</li><li>Do not walk, drive, or ride through floodwater; follow the evacuation route directed by officials.</li></ul>
+					<ul><li>Forced evacuation is under the direction of authorized local authorities.</li><li>Do not walk, drive, or ride through floodwater; follow the evacuation route directed by officials.</li></ul>
 				</div>
 				<div class="help-guide-links">
 					<a href="<?php echo html_escape(site_url('portal/announcements')); ?>">Official announcements <span aria-hidden="true">→</span></a>
@@ -148,7 +148,7 @@ $status_url = isset($status_url) ? $status_url : site_url('api/status');
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/help-guide.js?v=cm-alert-levels-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261207-announcement-image-size-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/home-language.js?v=20261210-red-guidance-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/motion.js?v=20261112-motion"></script>
 </body>
 </html>
