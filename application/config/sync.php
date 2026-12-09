@@ -2,9 +2,9 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /*
-| Hybrid storage: local MySQL is always the source of truth.
-| When the internet is reachable and automatic sync is on in admin Settings,
-| pending rows are copied to the cloud database during background sync attempts.
+| Local MySQL is the primary database for app requests and device ingestion.
+| Pending local rows are copied to the cloud. An admin can also import missing
+| cloud water readings locally; existing local rows and account data are untouched.
 |
 | The default cloud target is a second MySQL schema on this XAMPP server
 | (MDRRMO_DULAG_CLOUD). Point hostname at a remote MySQL host in production.

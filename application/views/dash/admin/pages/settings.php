@@ -13,7 +13,7 @@ $pending_readings = isset($sync['pending_readings']) ? (int) $sync['pending_read
 $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 0;
 ?>
 <div class="admin-settings-content admin-settings-page">
-<form method="post" action="<?php echo site_url('admin/settings'); ?>" class="admin-settings-grid admin-settings-page">
+<form method="post" action="<?php echo site_url('admin/settings'); ?>" class="admin-settings-grid admin-settings-page" id="adminSettingsForm">
 	<?php echo csrf_field(); ?>
 	<section class="glass-card admin-settings-card admin-settings-card--thresholds">
 		<header class="admin-settings-card__head">
@@ -182,13 +182,6 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 		<p class="admin-settings-card__intro">Choose the language used across the admin portal. This preference is saved in this browser.</p>
 		<?php $this->load->view('partials/home_language_picker', array('picker_id' => 'AdminSettings', 'picker_variant' => 'topbar')); ?>
 	</section>
-	<div class="admin-settings-actions">
-		<p>Changes take effect after you save these settings.</p>
-		<button class="btn btn--primary" type="submit">
-			<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h12l3 3v13H4V4h1Z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg>
-			<span>Save settings</span>
-		</button>
-	</div>
 </form>
 <section class="glass-card admin-settings-card admin-settings-card--sync" aria-labelledby="adminCloudSyncTitle">
 	<header class="admin-settings-card__head">
@@ -227,7 +220,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			</div>
 		</form>
 	</div>
-	<p class="admin-settings-card__intro">Choose which queued data to send now. This manual sync remains available even when automatic sync is off.</p>
+	<p class="admin-settings-card__intro">Send queued local data to the cloud or import missing water-level readings from the cloud to this database.</p>
 	<form method="post" action="<?php echo site_url('admin/sync'); ?>" class="admin-settings-sync-form" id="adminSettingsSyncForm">
 		<?php echo csrf_field(); ?>
 		<input type="hidden" name="return_to" value="<?php echo html_escape(site_url('admin/settings')); ?>">
@@ -251,18 +244,33 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			<span>User accounts and removals <strong><?php echo number_format($pending_users); ?> pending</strong></span>
 		</div>
 		<div class="admin-settings-sync-actions">
-			<p>Only pending or previously failed rows in the selected categories will be sent.</p>
-			<button class="btn btn--primary" type="submit">
-				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17" /><path d="M12 21v-9m-3 3 3-3 3 3" /></svg>
-				<span>Sync selected data</span>
-			</button>
-			<button class="btn btn--ghost admin-settings-sync-delete" type="submit"
-				formaction="<?php echo site_url('admin/delete_pending_readings'); ?>"
-				onclick="return confirm('Delete <?php echo number_format($pending_readings); ?> pending or failed water-level reading(s) from the local database? This cannot be undone.');"<?php echo $pending_readings < 1 ? ' disabled' : ''; ?>>
-				<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
-				<span>Delete pending readings</span>
-			</button>
+			<p>Sync sends pending or failed rows. Cloud import adds missing readings without replacing existing local readings.</p>
+			<div class="admin-settings-sync-action-buttons" role="group" aria-label="Cloud data actions">
+				<button class="btn btn--primary" type="submit">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17" /><path d="M12 21v-9m-3 3 3-3 3 3" /></svg>
+					<span>Sync selected data</span>
+				</button>
+				<button class="btn btn--ghost admin-settings-sync-delete" type="submit"
+					formaction="<?php echo site_url('admin/delete_pending_readings'); ?>"
+					onclick="return confirm('Delete <?php echo number_format($pending_readings); ?> pending or failed water-level reading(s) from the local database? This cannot be undone.');"<?php echo $pending_readings < 1 ? ' disabled' : ''; ?>>
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" /></svg>
+					<span>Delete pending readings</span>
+				</button>
+				<button class="btn btn--ghost admin-settings-sync-pull" type="submit"
+					formaction="<?php echo site_url('admin/pull_cloud_readings'); ?>"
+					onclick="return confirm('Import missing water-level readings from the cloud to this local database? Existing local readings will not be replaced.');">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M5 17v3h14v-3" /></svg>
+					<span>Get readings from cloud</span>
+				</button>
+			</div>
 		</div>
 	</form>
 </section>
+<div class="admin-settings-actions">
+	<p>Changes take effect after you save these settings.</p>
+	<button class="btn btn--primary" type="submit" form="adminSettingsForm">
+		<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h12l3 3v13H4V4h1Z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg>
+		<span>Save settings</span>
+	</button>
+</div>
 </div>

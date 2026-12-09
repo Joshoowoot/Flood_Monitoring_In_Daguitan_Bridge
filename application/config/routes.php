@@ -78,6 +78,7 @@ $route['api/notifications/push_test'] = 'api/notifications_push_test';
 $route['admin'] = 'admin';
 $route['admin/sync'] = 'admin/sync';
 $route['admin/delete_pending_readings'] = 'admin/delete_pending_readings';
+$route['admin/pull_cloud_readings'] = 'admin/pull_cloud_readings';
 $route['admin/auto_sync'] = 'admin/auto_sync';
 $route['admin/analytics-chart-export'] = 'admin/analytics_chart_export';
 $route['admin/history_export'] = 'admin/history_export';

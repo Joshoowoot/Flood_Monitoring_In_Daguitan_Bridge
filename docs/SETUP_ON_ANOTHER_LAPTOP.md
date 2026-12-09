@@ -53,7 +53,7 @@ If PHP is not found, add the XAMPP PHP folder (normally `C:\xampp\php`) to the W
 
 This baseline SQL includes the current local schema and example account rows. For an existing production database, back it up first and use the applicable migration files in `database/` against that database. Do not run legacy `ALTER TABLE` migrations on a fresh database created from the current baseline SQL; they may duplicate columns. Some tables are also created automatically as related app features initialize.
 
-The local database connection is configured in `application/config/database.php`. Its checked-in defaults are for XAMPP (`localhost`, `root`, blank password, schema `MDRRMO_DULAG`). Change only the local `default` connection if your MySQL setup differs. Keep the primary local database available even if you enable cloud sync; local MySQL is the app's source of truth.
+The local database connection is configured in `application/config/database.php`. Its checked-in defaults are for XAMPP (`localhost`, `root`, blank password, schema `MDRRMO_DULAG`). Change only the local `default` connection if your MySQL setup differs. Keep the primary local database available even if you enable cloud sync; it serves the app and receives device readings.
 
 ## 5. Create private application configuration
 
@@ -121,7 +121,7 @@ Set up only the integrations this laptop will use.
 
 ### TiDB Cloud sync
 
-Cloud sync is one-way from this laptop's local database to TiDB and is not required to run the site. Follow [`CLOUD_DATABASE_SETUP.md`](CLOUD_DATABASE_SETUP.md) to create the TiDB schema/user, configure TLS, and set the `FLOOD_CLOUD_DB_*` environment variables. Configure those variables for both Apache and any scheduled sync process. The sync worker command is:
+Cloud sync sends queued local changes to TiDB and is not required to run the site. Admins can also manually download missing cloud water-level readings from Settings; existing local readings are not replaced. Resident-account changes and deletions only sync from this laptop to the cloud. Follow [`CLOUD_DATABASE_SETUP.md`](CLOUD_DATABASE_SETUP.md) to create the TiDB schema/user, configure TLS, and set the `FLOOD_CLOUD_DB_*` environment variables. Configure those variables for both Apache and any scheduled sync process. The sync worker command is:
 
 ```powershell
 php index.php sync_job run

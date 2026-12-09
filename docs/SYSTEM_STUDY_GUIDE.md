@@ -259,6 +259,7 @@ Uses `analytics_summary($since)`, `chart_series()`, `history_table()` with filte
 | Control | Method | URL |
 |---------|--------|-----|
 | Force cloud sync | POST | `/admin/sync` |
+| Import missing cloud water readings | POST | `/admin/pull_cloud_readings` |
 | Open live monitoring | GET | `/admin/live` |
 | Offline window settings | GET | `/admin/settings` |
 
@@ -392,7 +393,7 @@ The cloud database connection defaults to a second local XAMPP schema for develo
 | `FLOOD_CLOUD_DB_USERNAME` | Database user |
 | `FLOOD_CLOUD_DB_PASSWORD` | Database password |
 
-Create the cloud database/schema with the hosting provider first and allow connections from the web server. The app creates/updates the sync tables after connecting, but does not create a remote database. Then use **Admin → Sync to cloud** and check the sync status and PHP application log if the connection fails. Some providers require additional TLS settings.
+Create the cloud database/schema with the hosting provider first and allow connections from the web server. The app creates/updates the sync tables after connecting, but does not create a remote database. Use **Admin → Settings → Sync selected data** to send queued local records, or **Get readings from cloud** to import missing water-level readings into this local database. Cloud import skips readings whose `record_uid` already exists locally. Check the sync status and PHP application log if the connection fails. Some providers require additional TLS settings.
 
 For automatic retries even when no new sensor packet or admin request arrives, schedule the CLI worker `php index.php sync_job run` to run once per minute. On Windows, create a Task Scheduler task with the XAMPP PHP executable (for example, `C:\xampp\php\php.exe`) as the program and `index.php sync_job run` as the arguments; set the repository root as the task's working directory. The worker only runs from CLI, copies pending/failed rows when internet is reachable, and returns a non-zero exit code if the cloud connection or copy fails.
 
