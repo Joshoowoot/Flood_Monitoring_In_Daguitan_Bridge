@@ -9,6 +9,7 @@
     "notify_admin_on_red": true,
     "notify_admin_on_offline": true,
     "notify_residents_sms_auto": false,
+    "sync_auto_enabled": false,
     "sms_auto_last_result": null,
     "monitor_threshold_yellow_m": 0.1,
     "monitor_threshold_red_m": 0.2

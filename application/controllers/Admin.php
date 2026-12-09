@@ -412,7 +412,7 @@ class Admin extends CI_Controller {
 		$this->require_admin();
 		$this->load->model('Admin_portal_model');
 		$this->Admin_portal_model->acknowledge_alert((int) $id, (string) $this->session->userdata('auth_user'));
-		$this->session->set_flashdata('sync_notice', 'Alert acknowledged.');
+		$this->set_admin_notice('Alert acknowledged.', 'success');
 		redirect('admin/alerts');
 	}
 
@@ -426,7 +426,10 @@ class Admin extends CI_Controller {
 		}
 		$this->load->model('Admin_portal_model');
 		$n = $this->Admin_portal_model->acknowledge_all_alerts((string) $this->session->userdata('auth_user'));
-		$this->session->set_flashdata('sync_notice', $n > 0 ? $n . ' alert(s) acknowledged.' : 'No active alerts to acknowledge.');
+		$this->set_admin_notice(
+			$n > 0 ? $n . ' alert(s) acknowledged.' : 'No active alerts to acknowledge.',
+			$n > 0 ? 'success' : 'info'
+		);
 		redirect('admin/alerts');
 	}
 
@@ -771,9 +774,9 @@ class Admin extends CI_Controller {
 			if ($action === 'delete')
 			{
 				$deleted = $this->Admin_portal_model->delete_announcement((int) $this->input->post('id'));
-				$this->session->set_flashdata(
-					'sync_notice',
-					$deleted ? 'Announcement deleted.' : 'The announcement could not be deleted. It may already be gone or local storage may be unavailable.'
+				$this->set_admin_notice(
+					$deleted ? 'Announcement deleted.' : 'The announcement could not be deleted. It may already be gone or local storage may be unavailable.',
+					$deleted ? 'success' : 'error'
 				);
 			}
 			elseif ($action === 'publish' || $action === 'unpublish')
@@ -798,7 +801,7 @@ class Admin extends CI_Controller {
 						$msg .= ' Browser push goes to subscribed devices when configured; the in-app advisory remains available to everyone.';
 					}
 				}
-				$this->session->set_flashdata('sync_notice', $msg);
+				$this->set_admin_notice($msg, $updated ? 'success' : 'error');
 			}
 			else
 			{
@@ -808,7 +811,7 @@ class Admin extends CI_Controller {
 					: NULL;
 				if ($announcement_id > 0 && ! $existing)
 				{
-					$this->session->set_flashdata('sync_notice', 'That announcement could not be found.');
+					$this->set_admin_notice('That announcement could not be found.', 'error');
 					redirect('admin/announcements');
 					return;
 				}
@@ -818,7 +821,7 @@ class Admin extends CI_Controller {
 				);
 				if ( ! empty($upload['error']))
 				{
-					$this->session->set_flashdata('sync_notice', $upload['error']);
+					$this->set_admin_notice($upload['error'], 'error');
 					redirect('admin/announcements' . ($announcement_id > 0 ? '?edit=' . $announcement_id : ''));
 					return;
 				}
@@ -835,9 +838,12 @@ class Admin extends CI_Controller {
 				{
 					$this->remove_announcement_uploads($upload['images']);
 				}
-				$this->session->set_flashdata('sync_notice', empty($result['ok'])
-					? (isset($result['error']) ? $result['error'] : 'Could not save.')
-					: 'Announcement saved.');
+				$this->set_admin_notice(
+					empty($result['ok'])
+						? (isset($result['error']) ? $result['error'] : 'Could not save.')
+						: 'Announcement saved.',
+					empty($result['ok']) ? 'error' : 'success'
+				);
 			}
 			redirect('admin/announcements');
 			return;
@@ -1009,7 +1015,7 @@ class Admin extends CI_Controller {
 							$result['admin_note']
 						);
 					}
-					$this->session->set_flashdata('sync_notice', 'Community report updated.');
+					$this->set_admin_notice('Community report updated.', 'success');
 					redirect('admin/community-reports');
 					return;
 				}
@@ -1428,15 +1434,18 @@ class Admin extends CI_Controller {
 			$session_token = (string) $this->session->userdata('resident_delete_token');
 			if ($session_token === '' || ! hash_equals($session_token, $posted_token))
 			{
-				$this->session->set_flashdata('sync_notice', 'The delete form expired. Refresh the page and try again.');
+				$this->set_admin_notice('The delete form expired. Refresh the page and try again.', 'error');
 			}
 			elseif ($this->Admin_portal_model->delete_resident((int) $this->input->post('id')))
 			{
-				$this->session->set_flashdata('sync_notice', 'Resident account deleted from the local database. Cloud deletion is queued for the next sync.');
+				$this->set_admin_notice(
+					'Resident account deleted from the local database. Cloud deletion is queued for the next sync.',
+					'success'
+				);
 			}
 			else
 			{
-				$this->session->set_flashdata('sync_notice', 'Resident account could not be deleted. Check the database log and try again.');
+				$this->set_admin_notice('Resident account could not be deleted. Check the database log and try again.', 'error');
 			}
 			$query = array_filter(array(
 				'q'      => trim((string) $this->input->get('q')),
@@ -1614,15 +1623,17 @@ class Admin extends CI_Controller {
 				$delete_id = $this->input->post('id');
 				$existing_center = $this->Evacuation_center_model->find(is_scalar($delete_id) ? (int) $delete_id : 0);
 				$deleted = $this->Evacuation_center_model->delete(is_scalar($delete_id) ? (int) $delete_id : 0);
+				$photo_warning = FALSE;
 				$notice = $deleted
 					? 'Evacuation pin deleted.'
 					: 'The evacuation center could not be deleted. Refresh and try again.';
 				if ($deleted && $existing_center && ! empty($existing_center['image'])
 					&& ! $this->remove_evacuation_center_image($existing_center['image']))
 				{
+					$photo_warning = TRUE;
 					$notice = 'Evacuation pin deleted, but its photo could not be removed. Please contact the system administrator.';
 				}
-				$this->session->set_flashdata('sync_notice', $notice);
+				$this->set_admin_notice($notice, ! $deleted ? 'error' : ($photo_warning ? 'warning' : 'success'));
 			}
 			else
 			{
@@ -1734,12 +1745,14 @@ class Admin extends CI_Controller {
 					else
 					{
 						$notice = $id > 0 ? 'Evacuation pin updated.' : 'Evacuation pin saved.';
+						$notice_type = 'success';
 						if ($image !== NULL && $existing_center && ! empty($existing_center['image'])
 							&& ! $this->remove_evacuation_center_image($existing_center['image']))
 						{
 							$notice .= ' The previous photo could not be removed; contact the system administrator.';
+							$notice_type = 'warning';
 						}
-						$this->session->set_flashdata('sync_notice', $notice);
+						$this->set_admin_notice($notice, $notice_type);
 					}
 				}
 
@@ -1871,9 +1884,11 @@ class Admin extends CI_Controller {
 						}
 					}
 				}
+				$notice_type = 'success';
 				if ($upload_error !== '')
 				{
 					$notice = 'Photo upload failed: ' . $upload_error;
+					$notice_type = 'error';
 				}
 				else
 				{
@@ -1881,6 +1896,7 @@ class Admin extends CI_Controller {
 					$notice = $result['ok']
 						? ($id > 0 ? 'Hazard pin updated.' : 'Hazard pin saved.')
 						: $result['error'];
+					$notice_type = $result['ok'] ? 'success' : 'error';
 					if ( ! $result['ok'] && $image !== NULL && ! $this->remove_hazard_image($image))
 					{
 						$notice .= ' The uploaded photo could not be removed; contact the system administrator.';
@@ -1889,10 +1905,11 @@ class Admin extends CI_Controller {
 						&& ! $this->remove_hazard_image($existing['image']))
 					{
 						$notice .= ' The previous photo could not be removed; contact the system administrator.';
+						$notice_type = 'warning';
 					}
 				}
 			}
-			$this->session->set_flashdata('sync_notice', $notice);
+			$this->set_admin_notice($notice, $notice_type);
 			redirect('admin/hazards');
 			return;
 		}
@@ -1931,6 +1948,17 @@ class Admin extends CI_Controller {
 		return TRUE;
 	}
 
+	protected function set_admin_notice($message, $type = 'info')
+	{
+		if ( ! in_array($type, array('success', 'error', 'warning', 'info'), TRUE))
+		{
+			throw new InvalidArgumentException('The admin notice type is not valid.');
+		}
+
+		$this->session->set_flashdata('sync_notice', $message);
+		$this->session->set_flashdata('sync_notice_type', $type);
+	}
+
 	public function settings()
 	{
 		$this->require_admin();
@@ -1940,9 +1968,12 @@ class Admin extends CI_Controller {
 		if ($this->input->method(TRUE) === 'POST')
 		{
 			$result = $this->Admin_portal_model->save_settings($this->input->post());
-			$this->session->set_flashdata('sync_notice', empty($result['ok'])
-				? (isset($result['error']) ? $result['error'] : 'Could not save settings.')
-				: 'Settings saved.');
+			$this->set_admin_notice(
+				empty($result['ok'])
+					? (isset($result['error']) ? $result['error'] : 'Could not save settings.')
+					: 'Settings saved.',
+				empty($result['ok']) ? 'error' : 'success'
+			);
 			redirect('admin/settings');
 			return;
 		}
@@ -1974,13 +2005,17 @@ class Admin extends CI_Controller {
 			: 'both';
 		if ( ! in_array($scope, array('water_level', 'user_accounts', 'both'), TRUE))
 		{
-			$this->session->set_flashdata('sync_notice', 'Choose water level, user accounts, or both before syncing.');
+			$this->set_admin_notice('Choose water level, user accounts, or both before syncing.', 'error');
 			redirect('admin/settings');
 			return;
 		}
 		$this->load->model('Sync_model');
 		$result = $this->Sync_model->flush(NULL, $scope);
-		$this->session->set_flashdata('sync_notice', $result['message']);
+		$sync_ok = ! empty($result['ok']);
+		$this->set_admin_notice(
+			($sync_ok ? 'Sync successful. ' : 'Sync not successful. ') . $result['message'],
+			$sync_ok ? 'success' : 'error'
+		);
 		$return = trim((string) $this->input->post('return_to'));
 		if ($return !== '' && $this->is_safe_admin_return($return))
 		{
@@ -2002,7 +2037,7 @@ class Admin extends CI_Controller {
 		$value = $this->input->post('sync_auto_enabled', TRUE);
 		if ($value !== '1' && $value !== '0')
 		{
-			$this->session->set_flashdata('sync_notice', 'Choose whether automatic cloud sync should be on or off.');
+			$this->set_admin_notice('Choose whether automatic cloud sync should be on or off.', 'error');
 			redirect('admin/settings');
 			return;
 		}
@@ -2011,15 +2046,19 @@ class Admin extends CI_Controller {
 		$result = $this->Admin_portal_model->set_sync_auto_enabled($value === '1');
 		if (empty($result['ok']))
 		{
-			$this->session->set_flashdata('sync_notice', isset($result['error'])
-				? $result['error']
-				: 'Could not save the automatic cloud sync setting.');
+			$this->set_admin_notice(
+				isset($result['error']) ? $result['error'] : 'Could not save the automatic cloud sync setting.',
+				'error'
+			);
 		}
 		else
 		{
-			$this->session->set_flashdata('sync_notice', $value === '1'
-				? 'Automatic cloud sync is on. Pending data will be sent during normal background sync.'
-				: 'Automatic cloud sync is off. Pending data stays local; manual sync remains available.');
+			$this->set_admin_notice(
+				$value === '1'
+					? 'Automatic cloud sync is on. Pending data will be sent during normal background sync.'
+					: 'Automatic cloud sync is off. Pending data stays local; manual sync remains available.',
+				'success'
+			);
 		}
 		redirect('admin/settings');
 	}

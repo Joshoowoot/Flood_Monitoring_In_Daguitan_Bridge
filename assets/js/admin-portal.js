@@ -1,6 +1,6 @@
 (function () {
   var cfg = window.DAGUITAN_ADMIN || {};
-  var loginNotice = document.querySelector('.admin-notice--login');
+  var statusNotices = document.querySelectorAll('[data-admin-notice]');
   var canvas = document.getElementById('adminWaterChart');
   var historyCanvas = document.getElementById('adminHistoryChart');
   var historyExport = document.getElementById('adminHistoryExport');
@@ -13,13 +13,19 @@
     return typeof window.DAGUITAN_TRANSLATE === 'function' ? window.DAGUITAN_TRANSLATE(text) : text;
   }
 
-  if (loginNotice) {
-    window.setTimeout(function () {
-      loginNotice.classList.add('is-dismissing');
-      window.setTimeout(function () {
-        loginNotice.remove();
-      }, 300);
-    }, 2700);
+  for (var noticeIndex = 0; noticeIndex < statusNotices.length; noticeIndex += 1) {
+    (function (notice) {
+      var dismissNotice = function () {
+        if (notice.classList.contains('is-dismissing')) return;
+        notice.classList.add('is-dismissing');
+        window.setTimeout(function () {
+          notice.remove();
+        }, 240);
+      };
+      var dismissButton = notice.querySelector('[data-admin-notice-dismiss]');
+      if (dismissButton) dismissButton.addEventListener('click', dismissNotice);
+      window.setTimeout(dismissNotice, 5000);
+    })(statusNotices[noticeIndex]);
   }
 
   function drawChart() {
