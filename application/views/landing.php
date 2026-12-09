@@ -515,7 +515,7 @@ if ( ! preg_match('/^[a-z]+(-[a-z]+)?$/', $wx_theme))
 			'statusUrl' => $status_url,
 			'weatherUrl' => site_url('api/weather'),
 			'homeUrl' => isset($home_url) ? $home_url : site_url(),
-			'pollMs' => 5000,
+			'pollMs' => 1000,
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261130-forecast-icons-v1"></script>
