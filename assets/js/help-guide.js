@@ -14,9 +14,9 @@
   const refreshButton = document.getElementById("helpRefreshStatus");
   const printButton = document.getElementById("helpPrint");
   const labels = {
-    green: "Alert Level 1 · Green Warning",
-    yellow: "Alert Level 2 · Yellow Warning",
-    red: "Alert Level 3 · Red Warning",
+    green: "ALERT LEVEL 1",
+    yellow: "Alert Level 2",
+    red: "Alert Level 3",
     normal: "Normal"
   };
 

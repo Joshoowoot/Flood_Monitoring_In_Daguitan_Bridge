@@ -134,19 +134,6 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				<?php endif; ?>
 				<?php if ( ! empty($resident_portal)): ?>
 				<?php $this->load->view('partials/notifications_bell'); ?>
-				<?php else: ?>
-				<?php if ( ! empty($notify_config)): ?>
-				<?php $this->load->view('partials/notifications_bell'); ?>
-				<?php else: ?>
-				<button class="icon-btn" type="button" id="notifyBtn" aria-label="Notifications, no unread alerts">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-						<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/>
-						<path d="M10 19a2 2 0 0 0 4 0"/>
-					</svg>
-				</button>
-				<?php endif; ?>
-				<?php endif; ?>
-				<?php if ( ! empty($resident_portal)): ?>
 				<button class="resident-sidebar-toggle" type="button" id="residentSidebarToggle" aria-label="Open resident navigation" aria-controls="residentSidebar" aria-expanded="false">
 					<span></span><span></span><span></span>
 				</button>
@@ -385,7 +372,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="M2.5 12s3.3-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.3 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">Alert Level 1 · Green Warning</p>
+						<p class="safety-guidance-card__level">ALERT LEVEL 1</p>
 						<h3>Prepare and monitor</h3>
 						<p class="card-copy">Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers.</p>
 					</div>
@@ -395,7 +382,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">Alert Level 2 · Yellow Warning</p>
+						<p class="safety-guidance-card__level">Alert Level 2</p>
 						<h3>Pre-emptive evacuation</h3>
 						<p class="card-copy">Households in flood-prone areas should evacuate pre-emptively. Barangay announcements should be made through loudspeakers.</p>
 					</div>
@@ -405,7 +392,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<svg viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3.3 8.5-8 10-4.7-1.5-8-5-8-10V6l8-3Z"/><path d="M12 8v5M12 16h.01"/></svg>
 					</span>
 					<div class="safety-guidance-card__content">
-						<p class="safety-guidance-card__level">Alert Level 3 · Red Warning</p>
+						<p class="safety-guidance-card__level">Alert Level 3</p>
 						<h3>Forced evacuation</h3>
 						<p class="card-copy">Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.</p>
 					</div>
@@ -596,7 +583,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261210-red-guidance-v1"></script>
 	<?php endif; ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
-	<?php if ( ! empty($notify_config)): ?>
+	<?php if ( ! empty($resident_portal) && ! empty($notify_config)): ?>
 	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
 	<?php endif; ?>

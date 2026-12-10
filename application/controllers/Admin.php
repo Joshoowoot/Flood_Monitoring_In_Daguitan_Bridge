@@ -44,7 +44,9 @@ class Admin extends CI_Controller {
 	protected function login_form()
 	{
 		$error = '';
+		$notice = '';
 		$username = '';
+		$login_locked = FALSE;
 		$this->load->model('Monitor_model');
 		$station_health = $this->Monitor_model->station_health();
 		$challenge = $this->session->userdata('admin_email_challenge');
@@ -60,6 +62,48 @@ class Admin extends CI_Controller {
 				$this->session->unset_userdata('admin_email_challenge');
 				$challenge = NULL;
 			}
+			elseif ($this->input->post('request_admin_lockout_restart') !== NULL)
+			{
+				$posted_username = $this->input->post('username');
+				$username = is_string($posted_username) ? trim($posted_username) : '';
+				$ip_address = $this->input->ip_address();
+				$blocked_seconds = $this->Auth_model->admin_login_block_seconds($username, $ip_address);
+
+				if ($blocked_seconds > 0)
+				{
+					$login_locked = TRUE;
+					$this->session->unset_userdata('admin_email_challenge');
+					$challenge = NULL;
+					$issued = $this->Auth_model->issue_admin_lockout_restart_token($username, $ip_address);
+					if ( ! empty($issued['issued']) && ! empty($issued['token']))
+					{
+						$recipient = $this->config->item('admin_mfa_email', 'auth');
+						$smtp = $this->config->item('admin_mfa_smtp', 'auth');
+						if ($this->send_admin_lockout_restart_link($recipient, $issued['token'], $smtp))
+						{
+							$notice = 'A confirmation link was sent to the configured administrator security email. Confirm it to restart the full 15-minute sign-in wait. The link expires in 10 minutes.';
+						}
+						else
+						{
+							$this->Auth_model->revoke_admin_lockout_restart_token($issued['token']);
+							log_message('error', 'Administrator lockout-restart email could not be sent. Check SMTP configuration.');
+							$error = 'The recovery email could not be sent. Please wait for the sign-in lockout to expire or contact the system administrator.';
+						}
+					}
+					elseif ( ! empty($issued['throttled']))
+					{
+						$error = 'A recovery link was recently requested. Check the configured administrator security email, or wait for the sign-in lockout to expire.';
+					}
+					else
+					{
+						$error = 'A recovery link is unavailable right now. Please wait for the sign-in lockout to expire or contact the system administrator.';
+					}
+				}
+				else
+				{
+					$error = 'The sign-in lockout is no longer active. Try signing in again.';
+				}
+			}
 			elseif ($challenge)
 			{
 				$ip_address = $this->input->ip_address();
@@ -70,6 +114,7 @@ class Admin extends CI_Controller {
 
 				if ($blocked_seconds > 0)
 				{
+					$login_locked = TRUE;
 					$wait_minutes = max(1, (int) ceil($blocked_seconds / 60));
 					$error = 'Too many sign-in attempts. Please wait ' . $wait_minutes . ' minute' . ($wait_minutes === 1 ? '' : 's') . ' and try again.';
 				}
@@ -130,6 +175,7 @@ class Admin extends CI_Controller {
 
 				if ($blocked_seconds > 0)
 				{
+					$login_locked = TRUE;
 					$wait_minutes = max(1, (int) ceil($blocked_seconds / 60));
 					$error = 'Too many sign-in attempts. Please wait ' . $wait_minutes . ' minute' . ($wait_minutes === 1 ? '' : 's') . ' and try again.';
 				}
@@ -202,13 +248,218 @@ class Admin extends CI_Controller {
 			'asset_url'  => $base . '/assets/',
 			'page_title' => 'Administrator Sign in',
 			'error'      => $error,
+			'notice'     => $notice,
 			'username'   => $username,
+			'login_locked' => $login_locked,
+			'email_challenge_username' => $challenge && isset($challenge['username']) ? (string) $challenge['username'] : '',
 			'email_challenge_active' => (bool) $challenge,
 			'station_health' => $station_health,
 		));
 	}
 
-	protected function send_admin_email_code($recipient, $code, $smtp)
+	public function forgot_password()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		$this->output->set_header('Referrer-Policy: no-referrer');
+		if ($this->session->userdata('auth_role') === 'admin')
+		{
+			redirect('admin');
+			return;
+		}
+		if ( ! in_array($this->input->method(TRUE), array('GET', 'POST'), TRUE))
+		{
+			show_404();
+			return;
+		}
+
+		$posted_username = $this->input->post('username');
+		$username = is_string($posted_username) ? trim($posted_username) : '';
+		$error = '';
+		$notice = '';
+		if ($this->input->method(TRUE) === 'POST')
+		{
+			if ($username === '' || strlen($username) > 64)
+			{
+				$error = 'Enter the administrator username associated with the account.';
+			}
+			else
+			{
+				$issued = $this->Auth_model->issue_admin_password_reset_code(
+					$username,
+					(string) $this->input->ip_address()
+				);
+				if ( ! empty($issued['issued']) && ! empty($issued['code']))
+				{
+					$smtp = $this->config->item('admin_mfa_smtp', 'auth');
+					$recipient = $this->config->item('admin_mfa_email', 'auth');
+					if ( ! $this->send_admin_email_code($recipient, $issued['code'], $smtp, 'password_reset'))
+					{
+						log_message('error', 'Administrator password-reset email delivery was not confirmed. The code remains available in case the message was delivered.');
+					}
+				}
+
+				$notice = 'If the username belongs to an administrator account, a six-digit reset code will be sent to the configured administrator security email when delivery is available. It expires in 10 minutes. If you request another code, use the newest one.';
+			}
+		}
+
+		$this->load->view('auth/admin_password_reset', array(
+			'asset_url' => rtrim(base_url(), '/') . '/assets/',
+			'username' => $username,
+			'code' => '',
+			'error' => $error,
+			'notice' => $notice,
+			'success' => '',
+			'show_reset_form' => $notice !== '',
+		));
+	}
+
+	public function reset_password()
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		$this->output->set_header('Referrer-Policy: no-referrer');
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			redirect('admin/forgot-password');
+			return;
+		}
+		if ($this->session->userdata('auth_role') === 'admin')
+		{
+			redirect('admin');
+			return;
+		}
+
+		$posted_username = $this->input->post('username');
+		$posted_code = $this->input->post('code');
+		$password = $this->input->post('password');
+		$confirmation = $this->input->post('confirm_password');
+		$username = is_string($posted_username) ? trim($posted_username) : '';
+		$code = is_string($posted_code) ? trim($posted_code) : '';
+		$error = '';
+		$success = '';
+
+		if ($username === '' || strlen($username) > 64)
+		{
+			$error = 'Enter the administrator username associated with the reset code.';
+		}
+		elseif ( ! preg_match('/^\d{6}$/', $code))
+		{
+			$error = 'Enter the six-digit code sent to the administrator security email.';
+		}
+		elseif ( ! is_string($password) || strlen($password) < 15 || strlen($password) > 72)
+		{
+			$error = 'The new password must be 15–72 bytes long.';
+		}
+		elseif ( ! is_string($confirmation) || ! hash_equals($password, $confirmation))
+		{
+			$error = 'The password confirmation does not match.';
+		}
+		else
+		{
+			$result = $this->Auth_model->reset_admin_password_with_code($username, $code, $password);
+			$status = isset($result['status']) ? $result['status'] : '';
+			if ($status === 'reset')
+			{
+				$success = 'Your administrator password has been changed. Sign in with your new password.';
+			}
+			else
+			{
+				$messages = array(
+					'expired' => 'That code has expired. Request a new reset code.',
+					'too_many_attempts' => 'Too many incorrect attempts. Request a new reset code.',
+					'invalid_code' => 'That username and code could not be verified. Use the administrator sign-in username and the newest code; requesting another code replaces the previous one.',
+					'invalid_input' => 'Check the username, code, and password requirements, then try again.',
+				);
+				$error = isset($messages[$status]) ? $messages[$status] : 'Could not change the password. Please try again.';
+			}
+		}
+
+		$this->load->view('auth/admin_password_reset', array(
+			'asset_url' => rtrim(base_url(), '/') . '/assets/',
+			'username' => $username,
+			'code' => $code,
+			'error' => $error,
+			'notice' => '',
+			'success' => $success,
+			'show_reset_form' => $success === '',
+		));
+	}
+
+	public function restart_login($token = '')
+	{
+		$this->output->set_header('Cache-Control: no-store, private');
+		$this->output->set_header('Referrer-Policy: no-referrer');
+		$token = is_string($token) ? strtolower($token) : '';
+		$state = 'invalid';
+
+		if ($this->input->method(TRUE) === 'GET')
+		{
+			if ($this->Auth_model->admin_lockout_restart_token_is_valid($token))
+			{
+				$state = 'confirm';
+			}
+		}
+		elseif ($this->input->method(TRUE) === 'POST')
+		{
+			if ($this->Auth_model->consume_admin_lockout_restart_token($token))
+			{
+				$state = 'restarted';
+			}
+		}
+		else
+		{
+			show_404();
+			return;
+		}
+
+		$this->load->view('auth/admin_lockout_restart', array(
+			'asset_url' => rtrim(base_url(), '/') . '/assets/',
+			'state' => $state,
+			'token' => $state === 'confirm' ? $token : '',
+		));
+	}
+
+	protected function send_admin_lockout_restart_link($recipient, $token, $smtp)
+	{
+		if ( ! is_string($recipient) || ! filter_var($recipient, FILTER_VALIDATE_EMAIL)
+			|| ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/', $token)
+			|| ! is_array($smtp) || empty($smtp['host']) || empty($smtp['user'])
+			|| empty($smtp['password']) || empty($smtp['port']))
+		{
+			return FALSE;
+		}
+
+		$confirmation_url = site_url('admin/restart-login/' . $token);
+		$this->load->library('email');
+		$this->email->initialize(array(
+			'protocol' => 'smtp',
+			'smtp_host' => $smtp['host'],
+			'smtp_port' => (int) $smtp['port'],
+			'smtp_user' => $smtp['user'],
+			'smtp_pass' => $smtp['password'],
+			'smtp_crypto' => 'tls',
+			'smtp_timeout' => 15,
+			'mailtype' => 'html',
+			'charset' => 'utf-8',
+			'newline' => "\r\n",
+			'crlf' => "\r\n",
+		));
+		$this->email->from($smtp['user'], 'Daguitan Flood Monitor');
+		$this->email->to($recipient);
+		$this->email->subject('Confirm administrator sign-in wait restart');
+		$this->email->set_alt_message(
+			"A request was made to restart the administrator sign-in wait.\n\n"
+			. "Open this link and confirm the request: " . $confirmation_url
+			. "\n\nThe confirmation link expires in 10 minutes. Confirming it restarts the full 15-minute wait; it does not unlock sign-in immediately."
+			. "\n\nIf you did not request this, ignore this email."
+		);
+		$this->email->message($this->load->view('emails/admin_lockout_restart', array(
+			'confirmation_url' => $confirmation_url,
+		), TRUE));
+
+		return $this->email->send();
+	}
+
+	protected function send_admin_email_code($recipient, $code, $smtp, $purpose = 'signin')
 	{
 		if ( ! is_string($recipient) || ! filter_var($recipient, FILTER_VALIDATE_EMAIL)
 			|| ! is_array($smtp) || empty($smtp['host']) || empty($smtp['user']) || empty($smtp['password'])
@@ -233,20 +484,33 @@ class Admin extends CI_Controller {
 		));
 		$this->email->from($smtp['user'], 'Daguitan Flood Monitor');
 		$this->email->to($recipient);
-		$this->email->subject('Your MDRRMO administrator sign-in code');
+		$is_password_reset = $purpose === 'password_reset';
+		$expiry_notice = $is_password_reset
+			? 'This code expires in 10 minutes.'
+			: 'This code expires in 5 minutes.';
+		$this->email->subject($is_password_reset
+			? 'Your MDRRMO administrator password-reset code'
+			: 'Your MDRRMO administrator sign-in code');
 		$this->email->set_alt_message(
-			"Your administrator sign-in code is: " . $code
-			. "\n\nEnter this code on the administrator sign-in page. It expires in 5 minutes."
+			"Your administrator " . ($is_password_reset ? 'password-reset' : 'sign-in') . " code is: " . $code
+			. "\n\nEnter this code on the administrator " . ($is_password_reset ? 'password reset' : 'sign-in') . " page. "
+			. ($is_password_reset ? 'It expires in 10 minutes.' : 'It expires in 5 minutes.')
 			. "\n\nNever share this code. If you did not request it, you can ignore this email."
 		);
 		$this->email->message($this->load->view('emails/security_code', array(
-			'eyebrow' => 'Administrator security check',
-			'heading' => 'Your sign-in code',
-			'intro' => 'Enter this code on the administrator sign-in page to continue.',
+			'eyebrow' => $is_password_reset ? 'Administrator password recovery' : 'Administrator security check',
+			'heading' => $is_password_reset ? 'Reset your password' : 'Your sign-in code',
+			'intro' => $is_password_reset
+				? 'Enter this code on the administrator password-reset page to choose a new password.'
+				: 'Enter this code on the administrator sign-in page to continue.',
 			'code' => $code,
-			'expiry_notice' => 'This code expires in 5 minutes.',
-			'expiry_detail' => 'If it expires, return to sign-in and request a new one.',
-			'closing_note' => 'If you did not try to sign in, you can ignore this email. No action is needed.',
+			'expiry_notice' => $expiry_notice,
+			'expiry_detail' => $is_password_reset
+				? 'If it expires, return to administrator sign-in and request a new reset code.'
+				: 'If it expires, return to sign-in and request a new one.',
+			'closing_note' => $is_password_reset
+				? 'If you did not request a password change, you can ignore this email. No action is needed.'
+				: 'If you did not try to sign in, you can ignore this email. No action is needed.',
 		), TRUE));
 
 		return $this->email->send();
@@ -505,7 +769,7 @@ class Admin extends CI_Controller {
 		$definitions = array(
 			'water' => array(
 				'title' => 'Water level history and thresholds',
-				'description' => 'Bucket-average water levels from the sensor database. Threshold guides use configured warning levels.',
+				'description' => 'Bucket-average water levels from the sensor database. Threshold guides use configured levels.',
 				'unit' => 'cm', 'plot_type' => 'line', 'data_key' => 'water',
 				'csv_fields' => array('timestamp' => TRUE, 'average_level_cm' => TRUE, 'minimum_level_cm' => TRUE, 'maximum_level_cm' => TRUE, 'readings' => TRUE),
 				'columns' => array(
@@ -583,7 +847,7 @@ class Admin extends CI_Controller {
 		{
 			$counts = isset($series['counts']) && is_array($series['counts']) ? $series['counts'] : array();
 			$labels = $chart === 'alerts'
-				? array('green' => 'Alert Level 1 - Green', 'yellow' => 'Alert Level 2 - Yellow', 'red' => 'Alert Level 3 - Red')
+				? array('green' => 'ALERT LEVEL 1', 'yellow' => 'Alert Level 2', 'red' => 'Alert Level 3')
 				: array('received' => 'Received', 'reviewing' => 'Reviewing', 'action_taken' => 'Action taken', 'resolved' => 'Resolved');
 			$value_field = $chart === 'alerts' ? 'alert_count' : 'report_count';
 			$label_field = $chart === 'alerts' ? 'warning_level' : 'status';
@@ -2421,9 +2685,9 @@ class Admin extends CI_Controller {
 			array('Maximum water level', $has_readings ? number_format((float) $summary['max_level'], 2, '.', '') : '', 'cm'),
 			array('Minimum water level', $has_readings ? number_format((float) $summary['min_level'], 2, '.', '') : '', 'cm'),
 			array('Average water level', $has_readings ? number_format((float) $summary['avg_level'], 2, '.', '') : '', 'cm'),
-			array('Alert Level 1 (Green) readings', (int) $summary['warning_counts']['green'], 'records'),
-			array('Alert Level 2 (Yellow) readings', (int) $summary['warning_counts']['yellow'], 'records'),
-			array('Alert Level 3 (Red) readings', (int) $summary['warning_counts']['red'], 'records'),
+			array('Alert Level 1 readings', (int) $summary['warning_counts']['green'], 'records'),
+			array('Alert Level 2 readings', (int) $summary['warning_counts']['yellow'], 'records'),
+			array('Alert Level 3 readings', (int) $summary['warning_counts']['red'], 'records'),
 			array('Active alerts in recent log', count($alerts['active']), 'alerts'),
 			array('Alert events in recent log', count($alerts['all']), 'alerts'),
 		);
@@ -2692,9 +2956,9 @@ class Admin extends CI_Controller {
 	protected function report_warning_label($level)
 	{
 		$labels = array(
-			'green' => 'Alert Level 1 (Green) - Green Warning',
-			'yellow' => 'Alert Level 2 (Yellow) - Yellow Warning',
-			'red' => 'Alert Level 3 (Red) - Red Warning',
+			'green' => 'Alert Level 1',
+			'yellow' => 'Alert Level 2',
+			'red' => 'Alert Level 3',
 			'below_alert_1' => 'Below Alert Level 1',
 			'unavailable' => 'Unavailable',
 		);

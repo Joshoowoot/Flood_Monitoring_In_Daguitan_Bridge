@@ -303,10 +303,23 @@
 
 .admin-analytics-chart .analytics-water-line {
   fill: none;
-  stroke: #79172b;
+  stroke: #667085;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3.25;
+}
+
+.admin-analytics-chart .analytics-water-line.is-rising {
+  stroke: #7540a1;
+}
+
+.admin-analytics-chart .analytics-water-line.is-falling {
+  stroke: #087e8b;
+}
+
+.admin-analytics-chart .analytics-water-area {
+  fill: url(#analytics-water-fill);
+  pointer-events: none;
 }
 
 .admin-analytics-chart .analytics-trend-line {
@@ -319,7 +332,8 @@
 
 .admin-analytics-chart .analytics-trend-bar {
   rx: 5px;
-  transition: filter 140ms ease;
+  cursor: crosshair;
+  transition: filter 140ms ease, opacity 140ms ease;
 }
 
 .admin-analytics-chart .analytics-trend-bar--rising {
@@ -336,6 +350,7 @@
 
 .admin-analytics-chart .analytics-trend-bar:hover {
   filter: brightness(1.12) drop-shadow(0 2px 3px rgba(49, 18, 24, 0.2));
+  opacity: 1;
 }
 
 .admin-analytics-chart .analytics-trend-zero {
@@ -371,23 +386,104 @@
 }
 
 .admin-analytics-chart .analytics-bar {
-  fill: #98283b;
+  fill: url(#analytics-sensor-fill);
   rx: 5px;
-  transition: filter 140ms ease;
+  opacity: 0.9;
+  transition: filter 140ms ease, opacity 140ms ease;
 }
 
 .admin-analytics-chart .analytics-bar--rain {
-  fill: #287887;
+  fill: url(#analytics-rain-fill);
   rx: 5px;
 }
 
 .admin-analytics-chart .analytics-bar:hover {
   filter: brightness(1.12) drop-shadow(0 2px 3px rgba(49, 18, 24, 0.2));
+  opacity: 1;
 }
 
 .admin-analytics-chart .analytics-dot {
   stroke: #fff;
   stroke-width: 2;
+  cursor: crosshair;
+  transition: filter 140ms ease, transform 140ms ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.admin-analytics-chart .analytics-dot:hover {
+  filter: drop-shadow(0 2px 3px rgba(49, 18, 24, 0.3));
+  transform: scale(1.45);
+}
+
+.admin-analytics-chart .analytics-value-label {
+  fill: #4b3439;
+  font-size: 12px;
+  font-weight: 750;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
+.admin-analytics-chart .analytics-point-label {
+  fill: #79172b;
+  font-size: 13px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+
+.admin-analytics-chart .analytics-donut-segment {
+  stroke-linecap: butt;
+  cursor: crosshair;
+  transition: filter 140ms ease, stroke-width 140ms ease;
+}
+
+.admin-analytics-chart .analytics-donut-segment:hover,
+.admin-analytics-chart .analytics-donut-segment:focus-visible {
+  filter: drop-shadow(0 2px 3px rgba(49, 18, 24, 0.2));
+  stroke-width: 29;
+}
+
+.admin-analytics-chart .analytics-interactive-mark:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 3px rgba(145, 98, 15, 0.75));
+}
+
+.admin-analytics-chart .analytics-dot:focus-visible {
+  stroke: #e8c66d;
+  stroke-width: 4;
+}
+
+.admin-analytics-tooltip {
+  position: absolute;
+  z-index: 8;
+  width: max-content;
+  max-width: min(19rem, calc(100% - 0.75rem));
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(69, 7, 17, 0.98), rgba(121, 23, 43, 0.98));
+  box-shadow: 0 8px 22px rgba(49, 18, 24, 0.22);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+  visibility: hidden;
+}
+
+.admin-analytics-tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
 }
 
 .admin-analytics-chart .analytics-legend {
@@ -526,6 +622,22 @@
 .admin-analytics-chart-card--reports .admin-analytics-chart {
   width: min(100%, 34rem);
   align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-analytics-visual-grid .admin-analytics-chart-card,
+  .admin-analytics-chart .analytics-bar,
+  .admin-analytics-chart .analytics-dot,
+  .admin-analytics-chart .analytics-donut-segment,
+  .admin-analytics-chart .analytics-trend-bar,
+  .admin-analytics-chart .admin-analytics-tooltip {
+    transition: none;
+  }
+
+  .admin-analytics-visual-grid .admin-analytics-chart-card:hover,
+  .admin-analytics-chart .analytics-dot:hover {
+    transform: none;
+  }
 }
 
 .admin-analytics-threshold-note {
@@ -920,9 +1032,9 @@
 
 .admin-analytics-visual-grid .admin-analytics-chart-card {
   border: 1px solid rgba(78, 42, 43, 0.09);
-  border-top: 3px solid #91620f;
-  border-radius: 14px;
-  background: linear-gradient(155deg, #fff 0%, #fff 80%, #fcfaf8 100%);
+  border-top: 1px solid #91620f;
+  border-radius: 18px;
+  background: #fff;
   box-shadow: 0 5px 18px rgba(49, 18, 24, 0.045);
 }
 
@@ -941,6 +1053,149 @@
 
 .admin-analytics-chart-card--water .analytics-legend {
   justify-content: center;
+  margin-bottom: 0.45rem;
+}
+
+.admin-analytics-chart .analytics-water-plot text,
+.admin-analytics-chart .analytics-bar-plot text {
+  font-size: 12px;
+}
+
+.admin-analytics-chart .analytics-water-plot .analytics-grid-line,
+.admin-analytics-chart .analytics-bar-plot .analytics-grid-line {
+  stroke-dasharray: 3 4;
+}
+
+.analytics-water-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.analytics-water-change {
+  display: block;
+  margin-top: 0.15rem;
+  color: #62575a;
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.analytics-water-change.is-rising {
+  color: #7540a1;
+}
+
+.analytics-water-change.is-falling {
+  color: #08727e;
+}
+
+.analytics-water-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0.2rem;
+  color: #62575a;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.analytics-water-toolbar > span {
+  margin-inline: 0.4rem;
+}
+
+.analytics-water-toolbar button {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #dfd4d9;
+  border-radius: 999px;
+  background: #fff;
+  color: #54424a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.analytics-water-toolbar button[aria-pressed="true"] {
+  border-color: #611528;
+  background: #611528;
+  color: #fff;
+}
+
+.analytics-water-toolbar button:focus-visible {
+  outline: 2px solid #7540a1;
+  outline-offset: 2px;
+}
+
+.analytics-water-summary > div {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #f7efef;
+}
+
+.analytics-water-summary dt {
+  color: #62575a;
+  font-size: 0.73rem;
+  font-weight: 650;
+}
+
+.analytics-water-summary dd {
+  margin: 0.2rem 0 0;
+  color: #611528;
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-distribution {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 1.25rem;
+  height: 100%;
+  padding: 0.65rem;
+}
+
+.admin-analytics-chart .analytics-distribution svg {
+  width: min(10.5rem, 100%);
+  flex: 0 0 auto;
+}
+
+.analytics-breakdown {
+  display: grid;
+  flex: 1 1 13rem;
+  min-width: 0;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.77rem;
+  color: #49383c;
+}
+
+.analytics-breakdown li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(3.4rem, auto);
+  align-items: baseline;
+  gap: 0.32rem 0.55rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-breakdown-share {
+  color: #62575a;
+  text-align: right;
+}
+
+.analytics-breakdown-track,
+.analytics-breakdown-track > span {
+  display: block;
+  height: 0.35rem;
+  border-radius: 999px;
+}
+
+.analytics-breakdown-track {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  background: #efe8e6;
 }
 
 .admin-analytics-threshold-note {

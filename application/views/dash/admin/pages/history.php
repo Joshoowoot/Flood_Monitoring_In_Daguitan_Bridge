@@ -26,9 +26,9 @@ $q = http_build_query(array_filter(array(
 		<label>Warning
 			<select name="warning">
 				<option value="">All</option>
-				<option value="green"<?php echo (isset($filters['warning']) && $filters['warning'] === 'green') ? ' selected' : ''; ?>>Alert Level 1 · Green</option>
-				<option value="yellow"<?php echo (isset($filters['warning']) && $filters['warning'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2 · Yellow</option>
-				<option value="red"<?php echo (isset($filters['warning']) && $filters['warning'] === 'red') ? ' selected' : ''; ?>>Alert Level 3 · Red</option>
+				<option value="green"<?php echo (isset($filters['warning']) && $filters['warning'] === 'green') ? ' selected' : ''; ?>>ALERT LEVEL 1</option>
+				<option value="yellow"<?php echo (isset($filters['warning']) && $filters['warning'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2</option>
+				<option value="red"<?php echo (isset($filters['warning']) && $filters['warning'] === 'red') ? ' selected' : ''; ?>>Alert Level 3</option>
 			</select>
 		</label>
 		<div class="admin-history-actions">
@@ -72,15 +72,15 @@ $q = http_build_query(array_filter(array(
 		</div>
 	</div>
 	<ul class="admin-history-chart-legend" aria-label="Warning categories">
-		<li><span class="admin-history-chart-key admin-history-chart-key--green"></span>Alert Level 1 · Green</li>
-		<li><span class="admin-history-chart-key admin-history-chart-key--yellow"></span>Alert Level 2 · Yellow</li>
-		<li><span class="admin-history-chart-key admin-history-chart-key--red"></span>Alert Level 3 · Red</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--green"></span>ALERT LEVEL 1</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--yellow"></span>Alert Level 2</li>
+		<li><span class="admin-history-chart-key admin-history-chart-key--red"></span>Alert Level 3</li>
 	</ul>
 	<div class="admin-history-chart__plot">
 		<canvas id="adminHistoryChart" height="280" aria-label="Average water level by warning category for the past 7 days"></canvas>
 		<p class="admin-history-chart__empty admin-muted" id="adminHistoryChartEmpty" hidden>No readings are available for this period.</p>
 	</div>
-	<p class="admin-history-chart__note">Each line shows the average water level in centimeters for readings in that warning category. Starting thresholds: Green <?php echo number_format($history_chart['green'], 2); ?> cm · Yellow <?php echo number_format($history_chart['yellow'], 2); ?> cm · Red <?php echo number_format($history_chart['red'], 2); ?> cm.</p>
+	<p class="admin-history-chart__note">Each line shows the average water level in centimeters for readings in that warning category. Starting thresholds: Green <?php echo number_format($history_chart['green'], 2); ?> cm <?php echo number_format($history_chart['yellow'], 2); ?> cm <?php echo number_format($history_chart['red'], 2); ?> cm.</p>
 </section>
 
 <section class="glass-card dash-table-wrap admin-history-table">

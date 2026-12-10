@@ -69,9 +69,9 @@ $empty_message = empty($chart['available'])
 			<p id="admPrimaryAlertData"><?php echo $has_reading ? number_format($level, 2) . ' cm' . ($is_live ? '' : ' · historical, not live') : ($is_waiting ? 'Awaiting sensor data' : 'No valid sensor reading is available'); ?></p>
 		</div>
 		<div class="admin-live-alert-track" id="admAlertTrack" role="group" aria-label="Three-level flood warning indicator">
-			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--green<?php echo $has_reading && $m['warning_level'] === 'green' ? ' is-active' : ''; ?>" data-level="green">ALERT LEVEL 1 · GREEN</span>
-			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--yellow<?php echo $has_reading && $m['warning_level'] === 'yellow' ? ' is-active' : ''; ?>" data-level="yellow">ALERT LEVEL 2 · YELLOW</span>
-			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--red<?php echo $has_reading && $m['warning_level'] === 'red' ? ' is-active' : ''; ?>" data-level="red">ALERT LEVEL 3 · RED</span>
+			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--green<?php echo $has_reading && $m['warning_level'] === 'green' ? ' is-active' : ''; ?>" data-level="green">ALERT LEVEL 1</span>
+			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--yellow<?php echo $has_reading && $m['warning_level'] === 'yellow' ? ' is-active' : ''; ?>" data-level="yellow">ALERT LEVEL 2</span>
+			<span class="admin-live-alert-track__segment admin-live-alert-track__segment--red<?php echo $has_reading && $m['warning_level'] === 'red' ? ' is-active' : ''; ?>" data-level="red">ALERT LEVEL 3</span>
 		</div>
 	</section>
 
@@ -121,14 +121,14 @@ $empty_message = empty($chart['available'])
 				<i class="admin-threshold-track__marker" style="left: <?php echo number_format($yellow_percent, 2, '.', ''); ?>%" aria-hidden="true"></i>
 				<i class="admin-threshold-track__marker admin-threshold-track__marker--red" style="left: <?php echo number_format($red_percent, 2, '.', ''); ?>%" aria-hidden="true"></i>
 			</div>
-			<div class="admin-live-threshold__scale"><span><i class="admin-live-band-dot"></i>Normal · White <strong>0–<?php echo number_format($white, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--green"></i>Alert Level 1 · Green <strong>&gt;<?php echo number_format($green, 2); ?>–≤<?php echo number_format($yellow, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--yellow"></i>Alert Level 2 · Yellow <strong>&gt;<?php echo number_format($yellow, 2); ?>–≤<?php echo number_format($red, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--red"></i>Alert Level 3 · Red <strong>&gt; <?php echo number_format($red, 2); ?> cm</strong></span></div>
+			<div class="admin-live-threshold__scale"><span><i class="admin-live-band-dot"></i>Normal · White <strong>0–<?php echo number_format($white, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--green"></i>ALERT LEVEL 1 <strong>&gt;<?php echo number_format($green, 2); ?>–≤<?php echo number_format($yellow, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--yellow"></i>Alert Level 2 <strong>&gt;<?php echo number_format($yellow, 2); ?>–≤<?php echo number_format($red, 2); ?> cm</strong></span><span><i class="admin-live-band-dot admin-live-band-dot--red"></i>Alert Level 3 <strong>&gt; <?php echo number_format($red, 2); ?> cm</strong></span></div>
 		</div>
 	</section>
 
 	<div class="admin-live-grid">
 		<section class="glass-card admin-live-chart" aria-labelledby="adminLiveChartTitle">
 			<div class="admin-live-chart__head">
-				<div><p class="admin-kicker">Sensor history · water level in centimeters</p><h2 id="adminLiveChartTitle">Water level history and threshold analysis</h2><p class="admin-muted" id="admChartDescription">Stored readings shown against the configured warning thresholds. Sensor history is independent of weather data.</p></div>
+				<div><p class="admin-kicker">Sensor history · water level in centimeters</p><h2 id="adminLiveChartTitle">Water level history and threshold analysis</h2><p class="admin-muted" id="admChartDescription">Stored readings shown against the configuWARNING thresholds. Sensor history is independent of weather data.</p></div>
 				<div class="admin-live-chart__filters" role="group" aria-label="Chart time period">
 					<?php foreach ($live_periods as $key => $period): ?>
 						<button type="button" class="admin-live-period<?php echo $key === '60m' ? ' is-active' : ''; ?>" data-live-period="<?php echo html_escape($key); ?>" aria-pressed="<?php echo $key === '60m' ? 'true' : 'false'; ?>"<?php echo ($key === '24h' && ! $has_24h_history) ? ' disabled' : ''; ?>><?php echo html_escape($period['label']); ?></button>

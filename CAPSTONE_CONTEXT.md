@@ -207,7 +207,7 @@ REFERENCE_HEIGHT_CM = 200.0
 
 These are **development/testing values**, not final field threshold values.
 
-The current backend warning bands use the configured thresholds: Normal through 13.44 cm, Alert Level 1 / Green above 13.44 cm through 24.12 cm, Alert Level 2 / Yellow above 24.12 cm through 35.26 cm, and Alert Level 3 / Red above 35.26 cm. These are prototype thresholds, not final official field thresholds; confirm them with MDRRMO before operational use.
+The current backend warning bands use the configured thresholds: Normal through 13.44 cm, Alert Level 1 above 13.44 cm through 24.12 cm, Alert Level 2 above 24.12 cm through 35.26 cm, and Alert Level 3 above 35.26 cm. These are prototype thresholds, not final official field thresholds; confirm them with MDRRMO before operational use.
 
 ---
 

@@ -17,6 +17,7 @@
   const stopButton = document.createElement("button");
   const actions = document.createElement("div");
   const stopReminderDelay = 15 * 60 * 1000;
+  const dashboardStatusPanel = document.querySelector(".resident-dashboard .status-panel");
   let level = null;
   let running = false;
   let starting = false;
@@ -28,6 +29,18 @@
   let session = 0;
 
   alertAudio.preload = "auto";
+
+  const clearAcknowledgedLevel = function () {
+    if (!dashboardStatusPanel) return;
+    dashboardStatusPanel.classList.remove("is-alert-acknowledged");
+    delete dashboardStatusPanel.dataset.acknowledgedAlertLevel;
+  };
+
+  const showAcknowledgedLevel = function () {
+    if (!level || !dashboardStatusPanel) return;
+    dashboardStatusPanel.dataset.acknowledgedAlertLevel = level;
+    dashboardStatusPanel.classList.add("is-alert-acknowledged");
+  };
 
   panel.className = "monitor-audio-alert";
   panel.hidden = true;
@@ -76,6 +89,7 @@
   };
 
   const stop = function () {
+    clearAcknowledgedLevel();
     session++;
     window.clearTimeout(timer);
     timer = 0;
@@ -139,6 +153,8 @@
 
   const start = function () {
     if (!level || running || starting) return;
+    clearAcknowledgedLevel();
+    panel.hidden = false;
     window.clearTimeout(reminderTimer);
     reminderTimer = 0;
     stoppedByUser = false;
@@ -169,6 +185,8 @@
     stop();
     stoppedByUser = true;
     status.textContent = "Alarm stopped. It will sound again in 15 minutes if the warning is still at this level.";
+    panel.hidden = true;
+    showAcknowledgedLevel();
     reminderTimer = window.setTimeout(function () {
       reminderTimer = 0;
       if (!stoppedByUser || !level) return;
@@ -200,8 +218,8 @@
     alertAudio.src = new URL(level === "red" ? "RED.mp3" : "YELLOW.mp3", audioBaseUrl).href;
     alertAudio.load();
     panel.dataset.level = level;
-    severity.textContent = level === "red" ? "ALERT LEVEL 3 · RED WARNING" : "ALERT LEVEL 2 · YELLOW WARNING";
-    title.textContent = level === "red" ? "Alert Level 3 · Red Warning" : "Alert Level 2 · Yellow Warning";
+    severity.textContent = level === "red" ? "ALERT LEVEL 3" : "ALERT LEVEL 2";
+    title.textContent = level === "red" ? "Alert Level 3" : "Alert Level 2";
     message.textContent = level === "red"
       ? "Forced evacuation is under the direction of authorized local authorities. Follow official instructions and stay away from floodwater."
       : "Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers.";

@@ -6,7 +6,7 @@ $warning_level = isset($monitor['warning_level']) && in_array($monitor['warning_
 	? $monitor['warning_level']
 	: '';
 $selected_level = $warning_level !== '' ? $warning_level : 'green';
-$warning_labels = array('green' => 'Alert Level 1 · Green Warning', 'yellow' => 'Alert Level 2 · Yellow Warning', 'red' => 'Alert Level 3 · Red Warning');
+$warning_labels = array('green' => 'ALERT LEVEL 1', 'yellow' => 'Alert Level 2', 'red' => 'Alert Level 3');
 $warning_label = $warning_level !== '' ? $warning_labels[$warning_level] : 'Normal';
 $sensor_label = isset($monitor['sensor_label']) ? $monitor['sensor_label'] : 'Status unavailable';
 $last_updated = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'Not available';
@@ -96,22 +96,22 @@ $status_url = isset($status_url) ? $status_url : site_url('api/status');
 				</div>
 				<p class="help-action-guide__disclaimer">Monitor readings are for awareness and do not replace official evacuation orders. If readings are unavailable or delayed, use official announcements and contact local officials for guidance.</p>
 				<div class="help-level-tabs" role="tablist" aria-label="Select a flood warning level">
-					<button class="help-level-tab" id="helpTabGreen" type="button" role="tab" aria-controls="helpPanelGreen" aria-selected="<?php echo $selected_level === 'green' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'green' ? '0' : '-1'; ?>" data-level="green">Alert Level 1 · Green</button>
-					<button class="help-level-tab" id="helpTabYellow" type="button" role="tab" aria-controls="helpPanelYellow" aria-selected="<?php echo $selected_level === 'yellow' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'yellow' ? '0' : '-1'; ?>" data-level="yellow">Alert Level 2 · Yellow</button>
-					<button class="help-level-tab" id="helpTabRed" type="button" role="tab" aria-controls="helpPanelRed" aria-selected="<?php echo $selected_level === 'red' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'red' ? '0' : '-1'; ?>" data-level="red">Alert Level 3 · Red</button>
+					<button class="help-level-tab" id="helpTabGreen" type="button" role="tab" aria-controls="helpPanelGreen" aria-selected="<?php echo $selected_level === 'green' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'green' ? '0' : '-1'; ?>" data-level="green">ALERT LEVEL 1</button>
+					<button class="help-level-tab" id="helpTabYellow" type="button" role="tab" aria-controls="helpPanelYellow" aria-selected="<?php echo $selected_level === 'yellow' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'yellow' ? '0' : '-1'; ?>" data-level="yellow">Alert Level 2</button>
+					<button class="help-level-tab" id="helpTabRed" type="button" role="tab" aria-controls="helpPanelRed" aria-selected="<?php echo $selected_level === 'red' ? 'true' : 'false'; ?>" tabindex="<?php echo $selected_level === 'red' ? '0' : '-1'; ?>" data-level="red">Alert Level 3</button>
 				</div>
 				<div class="help-level-panel" id="helpPanelGreen" role="tabpanel" aria-labelledby="helpTabGreen" data-level-panel="green" <?php echo $selected_level === 'green' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Alert Level 1 · Green Warning</p>
+					<p class="help-level-panel__eyebrow">ALERT LEVEL 1</p>
 					<h3>Preparedness and monitoring are required</h3>
 					<ul><li>Monitor the dashboard and official announcements regularly.</li><li>Barangay announcements should be made through loudspeakers.</li><li>Keep your Go Bag, essential medicines, documents, and evacuation route ready.</li></ul>
 				</div>
 				<div class="help-level-panel" id="helpPanelYellow" role="tabpanel" aria-labelledby="helpTabYellow" data-level-panel="yellow" <?php echo $selected_level === 'yellow' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Alert Level 2 · Yellow Warning</p>
+					<p class="help-level-panel__eyebrow">Alert Level 2</p>
 					<h3>Pre-emptive evacuation is required in flood-prone areas</h3>
 					<ul><li>Households in flood-prone areas should evacuate pre-emptively.</li><li>Barangay announcements should be made through loudspeakers.</li><li>Follow evacuation routes and instructions from authorized local officials.</li></ul>
 				</div>
 				<div class="help-level-panel" id="helpPanelRed" role="tabpanel" aria-labelledby="helpTabRed" data-level-panel="red" <?php echo $selected_level === 'red' ? '' : 'hidden'; ?>>
-					<p class="help-level-panel__eyebrow">Alert Level 3 · Red Warning</p>
+					<p class="help-level-panel__eyebrow">Alert Level 3</p>
 					<h3>Follow official instructions immediately</h3>
 					<ul><li>Forced evacuation is under the direction of authorized local authorities.</li><li>Do not walk, drive, or ride through floodwater; follow the evacuation route directed by officials.</li></ul>
 				</div>

@@ -828,9 +828,9 @@
     context.fillText((period.label || 'Selected period') + ' | Average water level by warning category', 24, 61);
 
     var legend = [
-      { label: 'Alert Level 1 · Green', color: '#16834a', x: 24 },
-      { label: 'Alert Level 2 · Yellow', color: '#c48a00', x: 190 },
-      { label: 'Alert Level 3 · Red', color: '#c3323c', x: 390 }
+      { label: 'ALERT LEVEL 1', color: '#16834a', x: 24 },
+      { label: 'Alert Level 2', color: '#c48a00', x: 190 },
+      { label: 'Alert Level 3', color: '#c3323c', x: 390 }
     ];
     legend.forEach(function (item) {
       context.fillStyle = item.color;

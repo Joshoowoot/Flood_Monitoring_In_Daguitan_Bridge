@@ -152,7 +152,7 @@ $render_chart_export = function ($chart_key) use ($analytics_chart_labels, $anal
 				<div>
 					<p class="admin-kicker">Sensor database</p>
 					<h2>Water level history &amp; thresholds</h2>
-					<p class="admin-muted">Bucket averages from recorded sensor readings; horizontal guides use the configured warning thresholds.</p>
+					<p class="admin-muted">Follow rising, falling, and steady water levels between recorded intervals. Switch to All thresholds to compare readings with the warning levels.</p>
 				</div>
 				<?php if ($is_standalone_analytics): ?>
 					<div class="admin-analytics-chart-head__tools">
@@ -273,9 +273,9 @@ $render_chart_export = function ($chart_key) use ($analytics_chart_labels, $anal
 	<section class="glass-card admin-analytics-threshold-note">
 		<p class="admin-kicker">Configured water warning bands</p>
 		<div class="admin-analytics-thresholds">
-			<span class="admin-analytics-threshold admin-analytics-threshold--green">Alert Level 1 · Green · above <?php echo number_format((float) $thresholds['green'], 2); ?> through <?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Alert Level 2 · Yellow · above <?php echo number_format((float) $thresholds['yellow'], 2); ?> through <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
-			<span class="admin-analytics-threshold admin-analytics-threshold--red">Alert Level 3 · Red · above <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--green">ALERT LEVEL 1 · above <?php echo number_format((float) $thresholds['green'], 2); ?> through <?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--yellow">Alert Level 2 · above <?php echo number_format((float) $thresholds['yellow'], 2); ?> through <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
+			<span class="admin-analytics-threshold admin-analytics-threshold--red">Alert Level 3 · above <?php echo number_format((float) $thresholds['red'], 2); ?> cm</span>
 		</div>
 	</section>
 </div>

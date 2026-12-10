@@ -39,15 +39,15 @@ function flood_warning_classify_cm($level_cm, $thresholds)
 	$level_cm = (float) $level_cm;
 	if ($level_cm > $thresholds['red'])
 	{
-		return array('internal' => 'red', 'level' => 'red', 'label' => 'Alert Level 3 · Red Warning', 'number' => 3);
+		return array('internal' => 'red', 'level' => 'red', 'label' => 'Alert Level 3', 'number' => 3);
 	}
 	if ($level_cm > $thresholds['yellow'])
 	{
-		return array('internal' => 'yellow', 'level' => 'yellow', 'label' => 'Alert Level 2 · Yellow Warning', 'number' => 2);
+		return array('internal' => 'yellow', 'level' => 'yellow', 'label' => 'Alert Level 2', 'number' => 2);
 	}
 	if ($level_cm > $thresholds['green'])
 	{
-		return array('internal' => 'green', 'level' => 'green', 'label' => 'Alert Level 1 · Green Warning', 'number' => 1);
+		return array('internal' => 'green', 'level' => 'green', 'label' => 'ALERT LEVEL 1', 'number' => 1);
 	}
 	if ($level_cm >= $thresholds['white'])
 	{

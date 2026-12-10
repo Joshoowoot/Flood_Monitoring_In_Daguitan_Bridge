@@ -707,15 +707,15 @@ class Admin_portal_model extends CI_Model {
 
 		$protocols = array(
 			'green' => array(
-				'title' => 'Alert Level 1 · Green Warning',
+				'title' => 'ALERT LEVEL 1',
 				'body' => 'Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers. Follow official MDRRMO guidance.',
 			),
 			'yellow' => array(
-				'title' => 'Alert Level 2 · Yellow Warning',
+				'title' => 'Alert Level 2',
 				'body' => 'Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers. Follow authorized local guidance.',
 			),
 			'red' => array(
-				'title' => 'Alert Level 3 · Red Warning',
+				'title' => 'Alert Level 3',
 				'body' => 'Forced evacuation is under the direction of authorized local authorities. Follow official instructions and stay away from floodwater.',
 			),
 		);
@@ -730,9 +730,9 @@ class Admin_portal_model extends CI_Model {
 	protected function insert_alert_if_new($level, $water_level_cm, $title, $body, $window_seconds, $force_transition = FALSE)
 	{
 		$since = time() - (int) $window_seconds;
+		// Acknowledgement does not end the underlying warning condition.
 		$exists = $this->db
 			->where('title', $title)
-			->where('status', 'active')
 			->where('triggered_at >=', date('Y-m-d H:i:s', $since))
 			->count_all_results('flood_alerts');
 		if ($exists > 0 && ! $force_transition)

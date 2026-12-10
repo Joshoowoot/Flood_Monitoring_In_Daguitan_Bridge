@@ -301,15 +301,15 @@ END PROCEDURE
 
 ```php
 if ($level_cm > $thresholds['red']) {
-    return Alert Level 3 - Red Warning;
+    return Alert Level 3;
 }
 
 if ($level_cm > $thresholds['yellow']) {
-    return Alert Level 2 - Yellow Warning;
+    return Alert Level 2;
 }
 
 if ($level_cm > $thresholds['green']) {
-    return Alert Level 1 - Green Warning;
+    return ALERT LEVEL 1;
 }
 
 return Normal;

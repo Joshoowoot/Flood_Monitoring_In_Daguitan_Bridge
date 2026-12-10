@@ -89,9 +89,9 @@ $admin_water_level_display = $m['water_level_cm'] === NULL
 			<section class="glass-card">
 				<h2>Station configuration</h2>
 				<dl class="dash-dl">
-					<div><dt>Alert Level 1 · Green</dt><dd><?php echo number_format((float) $thresholds['green'], 2); ?> cm</dd></div>
-					<div><dt>Alert Level 2 · Yellow</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</dd></div>
-					<div><dt>Alert Level 3 · Red</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> cm</dd></div>
+					<div><dt>ALERT LEVEL 1</dt><dd><?php echo number_format((float) $thresholds['green'], 2); ?> cm</dd></div>
+					<div><dt>Alert Level 2</dt><dd><?php echo number_format((float) $thresholds['yellow'], 2); ?> cm</dd></div>
+					<div><dt>Alert Level 3</dt><dd><?php echo number_format((float) $thresholds['red'], 2); ?> cm</dd></div>
 					<div><dt>Sensor height</dt><dd><?php echo (int) $thresholds['height']; ?> cm</dd></div>
 					<div><dt>Public ingest</dt><dd class="mono"><?php echo html_escape($ingest_url); ?></dd></div>
 					<div><dt>ESP32 proxy URL</dt><dd class="mono"><?php echo html_escape($proxy_url); ?></dd></div>

@@ -46,7 +46,7 @@ foreach ($about_slide_groups as $about_slide_group) {
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-mobile-language-drawer-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261210-developer-portraits-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261130-public-backdrop-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-about-laptop-v15">
@@ -112,16 +112,6 @@ foreach ($about_slide_groups as $about_slide_group) {
 						<a class="btn btn--ghost btn--compact" href="<?php echo html_escape($login_user); ?>">Sign in</a>
 						<a class="btn btn--primary btn--compact" href="<?php echo html_escape($signup_url); ?>">Sign up</a>
 					</div>
-				<?php endif; ?>
-				<?php if ( ! empty($notify_config)): ?>
-				<?php $this->load->view('partials/notifications_bell'); ?>
-				<?php else: ?>
-				<button class="icon-btn" type="button" id="notifyBtn" aria-label="Notifications, no unread alerts">
-					<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-						<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/>
-						<path d="M10 19a2 2 0 0 0 4 0"/>
-					</svg>
-				</button>
 				<?php endif; ?>
 				<button class="icon-btn hamburger" type="button" id="menuBtn" aria-label="Open menu" aria-controls="mobileMenu" aria-expanded="false">
 					<span></span><span></span><span></span>
@@ -306,21 +296,21 @@ foreach ($about_slide_groups as $about_slide_group) {
 			</header>
 			<div class="about-developers__grid">
 				<article class="about-developer-card">
-					<span class="about-developer-card__avatar" aria-hidden="true">JA</span>
+					<img class="about-developer-card__avatar" src="<?php echo html_escape($asset_url); ?>img/Developer/john-roque-b-abina.jpg?v=20261210-headshot-crop-v1" alt="" width="720" height="720" loading="lazy" decoding="async" aria-hidden="true">
 					<div>
 						<p class="about-developer-card__label">Developer</p>
 						<h3>John Roque B. Abina</h3>
 					</div>
 				</article>
 				<article class="about-developer-card">
-					<span class="about-developer-card__avatar" aria-hidden="true">EA</span>
+					<img class="about-developer-card__avatar" src="<?php echo html_escape($asset_url); ?>img/Developer/euan-josh-amor.jpg?v=20261210-headshot-crop-v1" alt="" width="720" height="720" loading="lazy" decoding="async" aria-hidden="true">
 					<div>
 						<p class="about-developer-card__label">Developer</p>
 						<h3>Euan Josh Amor</h3>
 					</div>
 				</article>
 				<article class="about-developer-card">
-					<span class="about-developer-card__avatar" aria-hidden="true">JL</span>
+					<img class="about-developer-card__avatar" src="<?php echo html_escape($asset_url); ?>img/Developer/jennie-merrielle-g-lagunzad.jpg?v=20261210-headshot-crop-v1" alt="" width="720" height="720" loading="lazy" decoding="async" aria-hidden="true">
 					<div>
 						<p class="about-developer-card__label">Developer</p>
 						<h3>Jennie Merrielle G. Lagunzad</h3>
@@ -442,10 +432,6 @@ foreach ($about_slide_groups as $about_slide_group) {
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261210-red-guidance-v1"></script>
 	<?php endif; ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
-	<?php if ( ! empty($notify_config)): ?>
-	<script>window.DAGUITAN_NOTIFY = <?php echo json_encode($notify_config, JSON_UNESCAPED_SLASHES); ?>;</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/notifications.js?v=20261207-push-optin-v2"></script>
-	<?php endif; ?>
 	<script>
 		(function () {
 			var carousel = document.getElementById('aboutHeroCarousel');

@@ -421,9 +421,9 @@ class Notification_model extends CI_Model {
 			$body = substr($body, 0, 177) . '...';
 		}
 		$level_labels = array(
-			'green' => 'Alert Level 1 · Green Warning',
-			'yellow' => 'Alert Level 2 · Yellow Warning',
-			'red' => 'Alert Level 3 · Red Warning',
+			'green' => 'ALERT LEVEL 1',
+			'yellow' => 'Alert Level 2',
+			'red' => 'Alert Level 3',
 		);
 		$level = isset($row['level']) ? (string) $row['level'] : 'info';
 		$level_prefix = isset($level_labels[$level]) ? $level_labels[$level] . ': ' : '';
@@ -595,9 +595,9 @@ class Notification_model extends CI_Model {
 			return;
 		}
 		$labels = array(
-			'green' => 'Alert Level 1 · Green Warning',
-			'yellow' => 'Alert Level 2 · Yellow Warning',
-			'red' => 'Alert Level 3 · Red Warning',
+			'green' => 'ALERT LEVEL 1',
+			'yellow' => 'Alert Level 2',
+			'red' => 'Alert Level 3',
 		);
 		$label = $labels[$level];
 		if ($notify_admin)
@@ -623,9 +623,9 @@ class Notification_model extends CI_Model {
 	public function on_flood_alert_cleared($previous_level, $record_uid)
 	{
 		$labels = array(
-			'green' => 'Alert Level 1 · Green Warning',
-			'yellow' => 'Alert Level 2 · Yellow Warning',
-			'red' => 'Alert Level 3 · Red Warning',
+			'green' => 'ALERT LEVEL 1',
+			'yellow' => 'Alert Level 2',
+			'red' => 'Alert Level 3',
 		);
 		if ( ! isset($labels[$previous_level]) || ! is_string($record_uid) || $record_uid === '')
 		{

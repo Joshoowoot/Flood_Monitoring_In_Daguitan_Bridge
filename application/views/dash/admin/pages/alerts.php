@@ -19,7 +19,7 @@ $has_reading = ! $is_waiting_for_sensor && isset($monitor['water_level_cm']) && 
 $reading_label = $is_sensor_live ? 'Current water level' : ($has_reading ? 'Last recorded water level' : 'Water level');
 $reading_value = $has_reading ? number_format((float) $monitor['water_level_cm'], 2) . ' cm' : 'Unavailable';
 $reading_time = ! empty($monitor['last_updated']) ? $monitor['last_updated'] : 'No telemetry timestamp available';
-$warning_labels = array('green' => 'Alert Level 1 · Green Warning', 'yellow' => 'Alert Level 2 · Yellow Warning', 'red' => 'Alert Level 3 · Red Warning');
+$warning_labels = array('green' => 'ALERT LEVEL 1', 'yellow' => 'Alert Level 2', 'red' => 'Alert Level 3');
 $warning_level = isset($monitor['warning_level']) && isset($warning_labels[$monitor['warning_level']]) ? $monitor['warning_level'] : NULL;
 $warning_label = $is_waiting_for_sensor ? 'Awaiting telemetry' : ($has_reading && $warning_level !== NULL ? $warning_labels[$warning_level] : 'Unavailable');
 $classification_label = $is_sensor_live ? 'Current classification' : ($has_reading ? 'Last reading classification' : 'Classification');
@@ -66,7 +66,7 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 			<strong class="admin-alerts-snapshot__value"><?php echo html_escape($warning_label); ?></strong>
 			<span class="admin-alerts-snapshot__detail">
 				<?php if ($threshold_yellow !== NULL && $threshold_red !== NULL): ?>
-					Green above <?php echo number_format($threshold_green, 2); ?> cm · Yellow above <?php echo number_format($threshold_yellow, 2); ?> cm · Red above <?php echo number_format($threshold_red, 2); ?> cm
+					Green above <?php echo number_format($threshold_green, 2); ?> cm above <?php echo number_format($threshold_yellow, 2); ?> cm above <?php echo number_format($threshold_red, 2); ?> cm
 				<?php else: ?>
 					Threshold configuration unavailable
 				<?php endif; ?>
@@ -87,9 +87,9 @@ $threshold_red = isset($thresholds['red']) ? (float) $thresholds['red'] : NULL;
 				<p class="admin-kicker">Needs review</p>
 				<h2>Active alerts</h2>
 				<div class="admin-alerts-severity-counts" aria-label="Active alerts by severity">
-					<span class="admin-alerts-severity-counts__critical">Alert Level 3 · Red <strong><?php echo number_format($active_severity_counts['red']); ?></strong></span>
-					<span class="admin-alerts-severity-counts__advisory">Alert Level 2 · Yellow <strong><?php echo number_format($active_severity_counts['yellow']); ?></strong></span>
-					<span class="admin-alerts-severity-counts__prepared">Alert Level 1 · Green <strong><?php echo number_format($active_severity_counts['green']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__critical">Alert Level 3 <strong><?php echo number_format($active_severity_counts['red']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__advisory">Alert Level 2 <strong><?php echo number_format($active_severity_counts['yellow']); ?></strong></span>
+					<span class="admin-alerts-severity-counts__prepared">ALERT LEVEL 1 <strong><?php echo number_format($active_severity_counts['green']); ?></strong></span>
 				</div>
 			</div>
 			<div class="admin-alerts-panel-head__actions">

@@ -25,28 +25,28 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 				<h2>Flood warning thresholds</h2>
 			</div>
 		</header>
-		<p class="admin-settings-card__intro">Configured warning levels are based on validated water level in centimeters. These prototype starting thresholds require confirmation against the riverbank markings before operational use.</p>
+		<p class="admin-settings-card__intro">Configured levels are based on validated water level in centimeters. These prototype starting thresholds require confirmation against the riverbank markings before operational use.</p>
 		<div class="admin-settings-threshold-ranges" aria-label="Current warning ranges">
 			<div class="admin-settings-threshold-range">
 				<strong>Normal · White</strong>
 				<span>0 to <?php echo html_escape($green_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--green">
-				<strong>Alert Level 1 · Green</strong>
+				<strong>ALERT LEVEL 1</strong>
 				<span>Above <?php echo html_escape($green_cm); ?> through <?php echo html_escape($yellow_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--yellow">
-				<strong>Alert Level 2 · Yellow</strong>
+				<strong>Alert Level 2</strong>
 				<span>Above <?php echo html_escape($yellow_cm); ?> through <?php echo html_escape($red_cm); ?> cm</span>
 			</div>
 			<div class="admin-settings-threshold-range admin-settings-threshold-range--red">
-				<strong>Alert Level 3 · Red</strong>
+				<strong>Alert Level 3</strong>
 				<span>Above <?php echo html_escape($red_cm); ?> cm</span>
 			</div>
 		</div>
 		<div class="admin-settings-fields">
 			<label class="admin-settings-field" for="settingsGreenThreshold">
-				<span>Alert Level 1 · Green starting threshold</span>
+				<span>ALERT LEVEL 1 starting threshold</span>
 				<span class="admin-settings-input-wrap">
 					<input id="settingsGreenThreshold" type="number" step="0.01" min="13.44" name="monitor_threshold_green_cm" value="<?php echo html_escape($green_cm); ?>" aria-describedby="settingsGreenHelp" required>
 					<span>cm</span>
@@ -54,7 +54,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 				<small id="settingsGreenHelp">Readings above this value enter official Alert Level 1.</small>
 			</label>
 			<label class="admin-settings-field" for="settingsYellowThreshold">
-				<span>Alert Level 2 · Yellow starting threshold</span>
+				<span>Alert Level 2 starting threshold</span>
 				<span class="admin-settings-input-wrap">
 					<input id="settingsYellowThreshold" type="number" step="0.01" min="0.01" name="monitor_threshold_yellow_cm" value="<?php echo html_escape($yellow_cm); ?>" aria-describedby="settingsYellowHelp" required>
 					<span>cm</span>
@@ -62,7 +62,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 				<small id="settingsYellowHelp">Readings above this value enter official Alert Level 2.</small>
 			</label>
 			<label class="admin-settings-field" for="settingsRedThreshold">
-				<span>Alert Level 3 · Red starting threshold</span>
+				<span>Alert Level 3 starting threshold</span>
 				<span class="admin-settings-input-wrap">
 					<input id="settingsRedThreshold" type="number" step="0.01" min="0.01" name="monitor_threshold_red_cm" value="<?php echo html_escape($red_cm); ?>" aria-describedby="settingsRedHelp" required>
 					<span>cm</span>
@@ -244,7 +244,10 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			<span>User accounts and removals <strong><?php echo number_format($pending_users); ?> pending</strong></span>
 		</div>
 		<div class="admin-settings-sync-actions">
-			<p>Sync sends pending or failed rows. Cloud import adds missing readings without replacing existing local readings.</p>
+			<div class="admin-settings-sync-actions__intro">
+				<strong>Manual data actions</strong>
+				<p>Sync sends pending or failed rows. Cloud import adds missing readings without replacing existing local readings.</p>
+			</div>
 			<div class="admin-settings-sync-action-buttons" role="group" aria-label="Cloud data actions">
 				<button class="btn btn--primary" type="submit">
 					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18H5.5a3.5 3.5 0 0 1-.2-7A6.5 6.5 0 0 1 18 9.5a4.25 4.25 0 0 1 .5 8.5H17" /><path d="M12 21v-9m-3 3 3-3 3 3" /></svg>

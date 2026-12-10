@@ -47,9 +47,9 @@ const int ECHO_PIN = 18;  // ESP32 D18 / GPIO 18
 // final converted values. These are waterLevelCm values, not sensor
 // distance measurements.
 //   0-13.44 cm: White
-//   Above 13.44 to 24.12 cm: Alert Level 1 / Green
-//   Above 24.12 to 35.26 cm: Alert Level 2 / Yellow
-//   Above 35.26 cm: Alert Level 3 / Red
+//   Above 13.44 to 24.12 cm: Alert Level 1
+//   Above 24.12 to 35.26 cm: Alert Level 2
+//   Above 35.26 cm: Alert Level 3
 const float GREEN_ALERT1_THRESHOLD_CM = 13.44f;
 const float YELLOW_ALERT2_THRESHOLD_CM = 24.12f;
 const float RED_ALERT3_THRESHOLD_CM = 35.26f;
@@ -68,15 +68,15 @@ void updateLocalSiren(float validatedWaterLevelCm) {
   if (shouldSound != sirenCommandedOn) {
     digitalWrite(RELAY_PIN, shouldSound ? RELAY_ON_LEVEL : RELAY_OFF_LEVEL);
     sirenCommandedOn = shouldSound;
-    Serial.println(shouldSound ? "  RELAY EVENT       : ON (ALERT LEVEL 3 / RED confirmed)" :
-                                    "  RELAY EVENT       : OFF (below ALERT LEVEL 3 / RED confirmed)");
+    Serial.println(shouldSound ? "  RELAY EVENT       : ON (ALERT LEVEL 3 confirmed)" :
+                                    "  RELAY EVENT       : OFF (below ALERT LEVEL 3 confirmed)");
   }
 }
 
 const char* warningName(float level) {
-  if (level > RED_ALERT3_THRESHOLD_CM) return "ALERT LEVEL 3 / RED";
-  if (level > YELLOW_ALERT2_THRESHOLD_CM) return "ALERT LEVEL 2 / YELLOW";
-  if (level > GREEN_ALERT1_THRESHOLD_CM) return "ALERT LEVEL 1 / GREEN";
+  if (level > RED_ALERT3_THRESHOLD_CM) return "ALERT LEVEL 3";
+  if (level > YELLOW_ALERT2_THRESHOLD_CM) return "ALERT LEVEL 2";
+  if (level > GREEN_ALERT1_THRESHOLD_CM) return "ALERT LEVEL 1";
   return "NORMAL / WHITE";
 }
 
@@ -105,21 +105,19 @@ const char* warningName(float level) {
 // WI-FI CONFIGURATION
 // ======================================================
 
-// Replace these with your actual Wi-Fi information.
+// Set your Wi-Fi information in secrets.h.
 // DO NOT share your Wi-Fi password with anyone.
 
-const char* WIFI_SSID     = "LHEMERS";
-const char* WIFI_PASSWORD = "MAYETIMAK";
 
 // ======================================================
 // SERVER CONFIGURATION
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "192.168.100.203";
+const char* PC_IP = "192.168.100.207";
 
-// Must match application/config/monitor.php
-const char* API_KEY = "daguitan-esp32-key";
+// API_KEY in secrets.h must match monitor_api_key in application/config/secrets.php.
+#include "secrets.h"
 
 
 // ======================================================
@@ -130,7 +128,7 @@ String ingestUrl() {
 
   String url = "http://";
   url += PC_IP;
-  url += "/ONE_DULAG_MDRRMO/index.php/api/ingest";
+  url += "/Flood_Monitoring_In_Daguitan_Bridge/index.php/api/ingest";
 
   return url;
 }
@@ -146,8 +144,8 @@ String ingestUrl() {
 //
 // It will be replaced after measuring/calibrating
 // the prototype.
-// const float REFERENCE_HEIGHT_CM = 70.37;
-const float REFERENCE_HEIGHT_CM = 54.37;
+const float REFERENCE_HEIGHT_CM = 70.37;
+// const float REFERENCE_HEIGHT_CM = 54.37;
 
 // ======================================================
 // READING VALIDATION
@@ -307,6 +305,8 @@ void setup() {
   pinMode(RELAY_PIN, OUTPUT);
 
   Serial.begin(115200);
+  Serial.print("Ingest URL: ");
+  Serial.println(ingestUrl());
 
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
@@ -807,7 +807,7 @@ void flushQueue() {
   // Send at most one record each transmission cycle.
   // This avoids an unbounded loop through backlogged records.
   if (!postReading(queue[0].distance, queue[0].waterLevel, queue[0].uid)) {
-    Serial.println("Server unreachable - queued packet retained.");
+    Serial.println("Reading upload failed - queued packet retained.");
     return;
   }
 

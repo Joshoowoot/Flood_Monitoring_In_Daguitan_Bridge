@@ -36,17 +36,17 @@ class Sms_service {
 
 		if ($monitor['warning_level'] === 'red')
 		{
-			$alert = 'ALERT LEVEL 3 - RED WARNING';
+			$alert = 'ALERT LEVEL 3';
 			$guidance = 'Forced evacuation is under authorized local authorities; the 2-minute warning siren requires MDRRMO approval before automatic activation.';
 		}
 		elseif ($monitor['warning_level'] === 'yellow')
 		{
-			$alert = 'ALERT LEVEL 2 - YELLOW WARNING';
+			$alert = 'ALERT LEVEL 2';
 			$guidance = 'Pre-emptive evacuation for flood-prone households. Barangay loudspeaker announcements should be made.';
 		}
 		else
 		{
-			$alert = 'ALERT LEVEL 1 - GREEN WARNING';
+			$alert = 'ALERT LEVEL 1';
 			$guidance = 'Preparedness and monitoring required. Barangay loudspeaker announcements should be made.';
 		}
 

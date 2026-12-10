@@ -9,9 +9,9 @@ foreach ($announcements as $announcement)
 $draft_count = count($announcements) - $published_count;
 $level_labels = array(
 	'info' => 'Information',
-	'green' => 'Alert Level 1 · Green Warning',
-	'yellow' => 'Alert Level 2 · Yellow Warning',
-	'red' => 'Alert Level 3 · Red Warning',
+	'green' => 'ALERT LEVEL 1',
+	'yellow' => 'Alert Level 2',
+	'red' => 'Alert Level 3',
 );
 ?>
 <div class="admin-announcements-page">
@@ -57,9 +57,9 @@ $level_labels = array(
 					<label for="announcementLevel">Advisory level</label>
 					<select id="announcementLevel" name="level">
 						<option value="info"<?php echo ($edit && $edit['level'] === 'info') ? ' selected' : ''; ?>>Information</option>
-						<option value="green"<?php echo ($edit && $edit['level'] === 'green') ? ' selected' : ''; ?>>Alert Level 1 · Green Warning</option>
-						<option value="yellow"<?php echo ($edit && $edit['level'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2 · Yellow Warning</option>
-						<option value="red"<?php echo ($edit && $edit['level'] === 'red') ? ' selected' : ''; ?>>Alert Level 3 · Red Warning</option>
+						<option value="green"<?php echo ($edit && $edit['level'] === 'green') ? ' selected' : ''; ?>>ALERT LEVEL 1</option>
+						<option value="yellow"<?php echo ($edit && $edit['level'] === 'yellow') ? ' selected' : ''; ?>>Alert Level 2</option>
+						<option value="red"<?php echo ($edit && $edit['level'] === 'red') ? ' selected' : ''; ?>>Alert Level 3</option>
 					</select>
 					<p class="admin-announcement-help">Use the MDRRMO protocol for the selected official warning level.</p>
 				</div>

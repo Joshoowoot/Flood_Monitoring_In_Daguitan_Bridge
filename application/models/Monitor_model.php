@@ -94,10 +94,13 @@ class Monitor_model extends CI_Model {
 			'trend'            => $trend['trend'],
 			'trend_label'      => $trend['trend_label'],
 			'rate_cm_min'      => $trend['rate_cm_min'],
+			'rate_summary'     => $this->qualitative_rate_summary($trend['rate_cm_min'], $has_reading),
 			'sensor_status'    => $sensor_status,
 			'sensor_label'     => $sensor_label,
 			'ett_minutes'      => $ett['minutes'],
 			'ett_label'        => $ett['label'],
+			'ett_summary'      => $this->qualitative_time_summary($ett['minutes'], $warning['level'], $online, $has_reading),
+			'distance_summary' => $this->qualitative_distance_summary($level_cm, $warning['level'], $thresholds, $online, $has_reading),
 			'warning_level'    => $warning['level'],
 			'warning_label'    => $warning['label'],
 			'alert_level_number' => $warning['number'],
@@ -1064,6 +1067,101 @@ class Monitor_model extends CI_Model {
 		return array('minutes' => $minutes, 'label' => round($minutes) . ' min');
 	}
 
+	protected function qualitative_rate_summary($rate_cm_min, $has_reading)
+	{
+		if ( ! $has_reading || ! is_numeric($rate_cm_min) || ! is_finite((float) $rate_cm_min))
+		{
+			return 'Unavailable';
+		}
+
+		$rate = (float) $rate_cm_min;
+		if (abs($rate) <= 0.01)
+		{
+			return 'Stable';
+		}
+
+		$pace = abs($rate) >= 0.1 ? 'quickly' : 'gradually';
+		return ($rate > 0 ? 'Rising ' : 'Falling ') . $pace;
+	}
+
+	protected function qualitative_time_summary($minutes, $warning_level, $online, $has_reading)
+	{
+		if ( ! $online || ! $has_reading)
+		{
+			return 'Unavailable';
+		}
+		if ($warning_level === 'red')
+		{
+			return 'No higher alert';
+		}
+		if ( ! is_numeric($minutes) || ! is_finite((float) $minutes))
+		{
+			return 'No rising trend';
+		}
+		if ((float) $minutes <= 0)
+		{
+			return 'Threshold reached';
+		}
+		if ((float) $minutes <= 60)
+		{
+			return 'Soon';
+		}
+		if ((float) $minutes <= 360)
+		{
+			return 'Within hours';
+		}
+		return 'Not imminent';
+	}
+
+	protected function qualitative_distance_summary($level_cm, $warning_level, $thresholds, $online, $has_reading)
+	{
+		if ( ! $online || ! $has_reading || ! is_numeric($level_cm) || ! is_finite((float) $level_cm))
+		{
+			return 'Unavailable';
+		}
+		if ($warning_level === 'red')
+		{
+			return 'Highest level reached';
+		}
+
+		if ($warning_level === 'normal')
+		{
+			$base = 0;
+			$target = (float) $thresholds['green'];
+		}
+		elseif ($warning_level === 'green')
+		{
+			$base = (float) $thresholds['green'];
+			$target = (float) $thresholds['yellow'];
+		}
+		elseif ($warning_level === 'yellow')
+		{
+			$base = (float) $thresholds['yellow'];
+			$target = (float) $thresholds['red'];
+		}
+		else
+		{
+			return 'Unavailable';
+		}
+
+		$span = $target - $base;
+		if ($span <= 0)
+		{
+			return 'Unavailable';
+		}
+
+		$progress = ((float) $level_cm - $base) / $span;
+		if ($progress >= 0.75)
+		{
+			return 'Close to next level';
+		}
+		if ($progress >= 0.35)
+		{
+			return 'Moving toward next level';
+		}
+		return 'Further from next level';
+	}
+
 	public function warning_thresholds_cm()
 	{
 		$values = array(
@@ -1184,7 +1282,7 @@ class Monitor_model extends CI_Model {
 			return array(
 				'active' => TRUE,
 				'level'  => 'red',
-				'title'  => 'Alert Level 3 · Red Warning',
+				'title'  => 'Alert Level 3',
 				'body'   => 'Forced evacuation is under the direction of authorized local authorities. Follow official instructions and stay away from floodwater.',
 				'issuer' => 'MDRRMO Dulag',
 			);
@@ -1195,7 +1293,7 @@ class Monitor_model extends CI_Model {
 			return array(
 				'active' => TRUE,
 				'level'  => 'yellow',
-				'title'  => 'Alert Level 2 · Yellow Warning',
+				'title'  => 'Alert Level 2',
 				'body'   => 'Pre-emptive evacuation is required for households in flood-prone areas. Barangay announcements should be made through loudspeakers. Follow authorized local guidance.',
 				'issuer' => 'MDRRMO Dulag',
 			);
@@ -1206,7 +1304,7 @@ class Monitor_model extends CI_Model {
 			return array(
 				'active' => TRUE,
 				'level'  => 'green',
-				'title'  => 'Alert Level 1 · Green Warning',
+				'title'  => 'ALERT LEVEL 1',
 				'body'   => 'Preparedness and monitoring are required. Barangay announcements should be made through loudspeakers. Follow official MDRRMO guidance.',
 				'issuer' => 'MDRRMO Dulag',
 			);

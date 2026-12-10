@@ -51,7 +51,7 @@ Please answer based on the resident PWA/portal and the features demonstrated to 
 |---:|---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **A. Information and warning functionality** ||||||||
 | 1 | The displayed water-level value and its unit are easy for me to identify. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 2 | The Green, Yellow, and Red warning status is easy for me to distinguish. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 2 | The Green, Yellow, and WARNING status is easy for me to distinguish. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | 3 | The water-level trend (rising, steady, or falling), when shown, is understandable to me. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | 4 | The warning message gives me a clear idea of the precaution or next step described by the system. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 | 5 | The date or time of the latest reading helps me judge how current the information is. | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |

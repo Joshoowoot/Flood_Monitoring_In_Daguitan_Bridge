@@ -24,7 +24,7 @@ When permission is granted, the app stores the browser's push subscription again
 ## Events and administrator test
 
 - New water-level warning transitions generate push alerts; a return to normal generates a clearance notification. Repeated readings at the same level are de-duplicated.
-- Publishing a green, yellow, or red warning sends a push automatically. For other important announcements, an administrator can select the **send push notification** option when publishing.
+- Publishing a green, yellow, or WARNING sends a push automatically. For other important announcements, an administrator can select the **send push notification** option when publishing.
 - Administrators can use **Send test notification** in the notification controls. It sends a test to that administrator's registered devices, reports delivery status, and is limited to one send attempt per minute after a delivery attempt. Register the administrator's device first.
 
 The test confirms server-to-provider delivery, not that every device displayed a banner. To verify actual receipt, use the test with the target device online and its browser and operating-system notification permissions enabled. Delivery failures are reported by the endpoint and are available in the application logs; subscription endpoint values must not be copied into support messages.

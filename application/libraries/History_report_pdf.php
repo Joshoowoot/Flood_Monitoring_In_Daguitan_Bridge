@@ -81,9 +81,9 @@ class History_report_pdf extends Report_pdf_base
 		}
 		$content .= $this->text(32, 258, 'Summary is calculated only from the readings included in this report.', 'F1', 12, '6B7280');
 		$content .= $this->text(32, 276, 'Average water level by warning category | ' . $this->option($options, 'chart_label', 'Past 7 days'), 'F2', 14, '343A40');
-		$content .= $this->legend_item(32, 293, 'Alert Level 1 · Green', '16834a');
-		$content .= $this->legend_item(250, 293, 'Alert Level 2 · Yellow', 'c48a00');
-		$content .= $this->legend_item(468, 293, 'Alert Level 3 · Red', 'c3323c');
+		$content .= $this->legend_item(32, 293, 'ALERT LEVEL 1', '16834a');
+		$content .= $this->legend_item(250, 293, 'Alert Level 2', 'c48a00');
+		$content .= $this->legend_item(468, 293, 'Alert Level 3', 'c3323c');
 		$content .= $this->chart_graphics($options);
 		$content .= $this->render_signature_block(488);
 		$content .= $this->render_report_footer(1, $page_count, $options);
@@ -372,9 +372,9 @@ class History_report_pdf extends Report_pdf_base
 	{
 		$labels = array(
 			''       => 'All levels',
-			'green'  => 'Alert Level 1 (Green) - Green Warning',
-			'yellow' => 'Alert Level 2 (Yellow) - Yellow Warning',
-			'red'    => 'Alert Level 3 (Red) - Red Warning',
+			'green'  => 'Alert Level 1',
+			'yellow' => 'Alert Level 2',
+			'red'    => 'Alert Level 3',
 			'below_alert_1' => 'Below Alert Level 1',
 			'unavailable' => 'Unavailable',
 		);

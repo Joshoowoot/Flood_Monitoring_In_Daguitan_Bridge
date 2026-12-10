@@ -3177,3 +3177,37 @@ body.portal-page.resident-dashboard .resident-barangay-alert__open {
     padding: 0.85rem;
   }
 }
+
+body.portal-page.resident-dashboard .status-panel.is-alert-acknowledged[data-acknowledged-alert-level="yellow"] {
+  border-color: #d6aa20;
+  border-top-color: #946a00;
+  background-color: #fff9e6;
+  box-shadow: 0 0 0 3px rgba(214, 170, 32, 0.16), 0 3px 14px rgba(31, 26, 26, 0.05);
+  animation: resident-alert-acknowledged-yellow 1.6s ease-in-out infinite;
+}
+
+body.portal-page.resident-dashboard .status-panel.is-alert-acknowledged[data-acknowledged-alert-level="red"] {
+  border-color: #d85b68;
+  border-top-color: #9b1224;
+  background-color: #fff1f2;
+  box-shadow: 0 0 0 3px rgba(216, 91, 104, 0.16), 0 3px 14px rgba(31, 26, 26, 0.05);
+  animation: resident-alert-acknowledged-red 1.6s ease-in-out infinite;
+}
+
+@keyframes resident-alert-acknowledged-yellow {
+  50% {
+    border-color: #b38700;
+    border-top-color: #805c00;
+    background-color: #fff1bd;
+    box-shadow: 0 0 0 7px rgba(214, 170, 32, 0.28), 0 3px 14px rgba(31, 26, 26, 0.05);
+  }
+}
+
+@keyframes resident-alert-acknowledged-red {
+  50% {
+    border-color: #b52638;
+    border-top-color: #820d1d;
+    background-color: #ffdfe2;
+    box-shadow: 0 0 0 7px rgba(216, 91, 104, 0.28), 0 3px 14px rgba(31, 26, 26, 0.05);
+  }
+}

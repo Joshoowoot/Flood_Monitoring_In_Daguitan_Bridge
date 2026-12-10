@@ -99,8 +99,8 @@
 	align-items: stretch;
 	gap: 0;
 	width: min(998px, 100%);
-	height: min(585px, calc(100dvh - 150px));
-	min-height: 0;
+	height: auto;
+	min-height: min(585px, calc(100dvh - 150px));
 	overflow: hidden;
 	border: 1px solid rgba(255, 255, 255, 0.42);
 	border-radius: 17px;
@@ -122,7 +122,7 @@
 }
 
 .auth-body--admin .auth-card {
-	overflow: hidden;
+	overflow: visible;
 	order: 1;
 	display: flex;
 	justify-content: flex-start;
@@ -1048,5 +1048,384 @@
 
 	.auth-body--admin-code .auth-lead {
 		margin-top: 0.25rem;
+	}
+}
+
+.auth-body--admin-recovery .auth-shell {
+	align-items: center;
+	padding: 1.5rem 1rem 3rem;
+}
+
+.auth-body--admin-recovery .auth-recovery-panel {
+	display: block;
+	width: min(540px, 100%);
+	height: auto;
+	min-height: 0;
+	overflow: visible;
+	border: 0;
+	border-radius: 24px;
+	background: transparent;
+	box-shadow: none;
+}
+
+.auth-body--admin-recovery .auth-card {
+	display: block;
+	overflow: visible;
+	padding: 0;
+	background: transparent;
+}
+
+.auth-body--admin-recovery .auth-card::before,
+.auth-body--admin-recovery .auth-card::after {
+	display: none;
+}
+
+.auth-body--admin-recovery .auth-card__inner {
+	width: 100%;
+	max-width: none;
+	padding: clamp(1.5rem, 5vw, 2.5rem);
+	border: 1px solid rgba(255, 255, 255, 0.72);
+	border-radius: 22px;
+	background: linear-gradient(160deg, #fff 0%, #fffafa 100%);
+	box-shadow: 0 28px 80px rgba(48, 5, 18, 0.32), 0 4px 14px rgba(48, 5, 18, 0.12);
+	gap: 1.1rem;
+}
+
+.auth-body--admin-recovery .auth-welcome {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.auth-body--admin-recovery .auth-welcome::after {
+	display: none;
+}
+
+.auth-body--admin-recovery .auth-recovery-mark {
+	display: grid;
+	width: 64px;
+	height: 64px;
+	place-items: center;
+	margin: 0 0 1rem;
+	border: 1px solid #f2c9cd;
+	border-radius: 20px;
+	color: #941b30;
+	background: #fff0f1;
+	box-shadow: 0 8px 20px rgba(131, 19, 41, 0.09);
+}
+
+.auth-body--admin-recovery .auth-recovery-mark svg {
+	width: 31px;
+	height: 31px;
+}
+
+.auth-body--admin-recovery .auth-recovery-mark--confirm {
+	border-color: #f0dfb0;
+	color: #8a5a08;
+	background: #fff8e6;
+}
+
+.auth-body--admin-recovery .auth-recovery-mark--restarted {
+	border-color: #b9e2cd;
+	color: #147247;
+	background: #e9f8ef;
+}
+
+.auth-body--admin-recovery .auth-admin-badge {
+	margin-bottom: 0.75rem;
+}
+
+.auth-body--admin-recovery .auth-welcome h1 {
+	font-size: clamp(1.65rem, 5vw, 2rem);
+}
+
+.auth-body--admin-recovery .auth-lead {
+	max-width: 29rem;
+	margin-top: 0.65rem;
+	font-size: 0.96rem;
+	line-height: 1.6;
+}
+
+.auth-recovery-callout {
+	display: grid;
+	gap: 0.32rem;
+	padding: 1rem 1.05rem;
+	border: 1px solid;
+	border-radius: 14px;
+	font-size: 0.88rem;
+	line-height: 1.55;
+}
+
+.auth-recovery-callout strong {
+	font-size: 0.92rem;
+	font-weight: 750;
+}
+
+.auth-recovery-callout--warning {
+	border-color: #f0dfb0;
+	color: #674915;
+	background: #fff9e9;
+}
+
+.auth-recovery-callout--success {
+	border-color: #b9e2cd;
+	color: #145c3d;
+	background: #effaf3;
+}
+
+.auth-recovery-callout--error {
+	border-color: #f1c4c9;
+	color: #792333;
+	background: #fff1f2;
+}
+
+.auth-recovery-help {
+	margin: -0.25rem 0 0;
+	color: #62575a;
+	font-size: 0.86rem;
+	line-height: 1.55;
+}
+
+.auth-body--admin-recovery .auth-form {
+	width: 100%;
+	margin: 0;
+	gap: 0;
+}
+
+.auth-body--admin-recovery .auth-recovery-primary {
+	display: flex;
+	min-height: 52px;
+	align-items: center;
+	justify-content: center;
+	gap: 0.55rem;
+	margin: 0;
+	border-radius: 12px;
+	font-size: 0.92rem;
+	text-align: center;
+	text-decoration: none;
+}
+
+.auth-recovery-secondary {
+	display: block;
+	width: fit-content;
+	margin: 0 auto;
+	padding: 0.25rem 0.35rem;
+	color: #741125;
+	font-size: 0.85rem;
+	font-weight: 650;
+	text-align: center;
+	text-decoration: none;
+	text-underline-offset: 3px;
+}
+
+.auth-recovery-secondary:hover {
+	color: #a6172e;
+	text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+	.auth-body--admin-recovery .auth-shell {
+		align-items: center;
+		padding: 1rem 0.85rem 1.5rem;
+	}
+
+	.auth-body--admin-recovery .auth-recovery-panel {
+		width: min(540px, 100%);
+	}
+
+	.auth-body--admin-recovery .auth-card {
+		padding: 0;
+	}
+
+	.auth-body--admin-recovery .auth-card__inner {
+		gap: 1rem;
+		padding: 1.5rem 1.2rem;
+		border-radius: 19px;
+	}
+
+	.auth-body--admin-recovery .auth-recovery-mark {
+		width: 56px;
+		height: 56px;
+		margin-bottom: 0.75rem;
+		border-radius: 17px;
+	}
+
+	.auth-body--admin-recovery .auth-recovery-mark svg {
+		width: 27px;
+		height: 27px;
+	}
+}
+
+.auth-password-reset-page .auth-reset-steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
+	align-items: center;
+	width: min(100%, 340px);
+	margin: 0.15rem 0 0.45rem;
+	padding: 0;
+	color: #918186;
+	font-size: 0.72rem;
+	font-weight: 700;
+	list-style: none;
+}
+
+.auth-password-reset-page .auth-reset-steps li:not(.auth-reset-steps__connector) {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.42rem;
+	white-space: nowrap;
+}
+
+.auth-password-reset-page .auth-reset-steps__number {
+	display: grid;
+	width: 25px;
+	height: 25px;
+	flex: 0 0 auto;
+	place-items: center;
+	border: 1px solid #e8dfe0;
+	border-radius: 50%;
+	color: #887b7e;
+	background: #fff;
+	font-size: 0.7rem;
+}
+
+.auth-password-reset-page .auth-reset-steps li.is-current {
+	color: #741125;
+}
+
+.auth-password-reset-page .auth-reset-steps li.is-current .auth-reset-steps__number {
+	border-color: #9b1224;
+	color: #fff;
+	background: #9b1224;
+	box-shadow: 0 3px 8px rgba(116, 17, 37, 0.18);
+}
+
+.auth-password-reset-page .auth-reset-steps li.is-complete {
+	color: #26734f;
+}
+
+.auth-password-reset-page .auth-reset-steps li.is-complete .auth-reset-steps__number {
+	border-color: #b9e2cd;
+	color: #176844;
+	background: #effaf3;
+}
+
+.auth-password-reset-page .auth-reset-steps__connector {
+	height: 1px;
+	background: #e8dfe0;
+}
+
+.auth-password-reset-page .auth-form {
+	gap: 0.82rem;
+}
+
+.auth-password-reset-page .auth-recovery-primary {
+	width: 100%;
+	min-height: 54px;
+	padding: 0.8rem 1rem;
+	border-radius: 12px;
+	box-shadow: 0 8px 18px rgba(116, 17, 37, 0.16);
+	transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.auth-password-reset-page button.auth-recovery-primary {
+	cursor: pointer;
+}
+
+.auth-password-reset-page .auth-recovery-primary:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 11px 22px rgba(116, 17, 37, 0.21);
+	filter: brightness(1.04);
+}
+
+.auth-password-reset-page .auth-recovery-primary:active {
+	transform: translateY(0);
+	box-shadow: 0 4px 10px rgba(116, 17, 37, 0.16);
+}
+
+.auth-password-reset-page .auth-recovery-primary:focus-visible,
+.auth-password-reset-page .auth-recovery-footer a:focus-visible {
+	outline: 3px solid rgba(231, 182, 72, 0.78);
+	outline-offset: 3px;
+}
+
+.auth-password-reset-page .auth-recovery-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem 0.55rem;
+	margin-top: 0.2rem;
+	padding-top: 0.8rem;
+	border-top: 1px solid #eee6e4;
+}
+
+.auth-password-reset-page .auth-recovery-footer a {
+	display: inline-flex;
+	min-height: 38px;
+	align-items: center;
+	justify-content: center;
+	padding: 0.45rem 0.65rem;
+	border-radius: 9px;
+	color: #741125;
+	font-size: 0.78rem;
+	font-weight: 650;
+	text-align: center;
+	text-decoration: none;
+	transition: background-color 140ms ease, color 140ms ease;
+}
+
+.auth-password-reset-page .auth-recovery-footer a:hover {
+	color: #9b1224;
+	background: #fff0f1;
+}
+
+@media (max-width: 420px) {
+	.auth-password-reset-page .auth-top {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.5rem;
+		padding-right: 0.75rem;
+		padding-left: 0.75rem;
+	}
+
+	.auth-password-reset-page .auth-top__motto {
+		max-width: 9rem;
+		padding: 0.42rem 0.55rem;
+		font-size: 0.62rem;
+		white-space: normal;
+		text-align: center;
+	}
+
+	.auth-password-reset-page .auth-reset-steps {
+		font-size: 0.66rem;
+	}
+
+	.auth-password-reset-page .auth-reset-steps li:not(.auth-reset-steps__connector) {
+		gap: 0.3rem;
+	}
+
+	.auth-password-reset-page .auth-reset-steps__number {
+		width: 22px;
+		height: 22px;
+		font-size: 0.64rem;
+	}
+
+	.auth-password-reset-page .auth-recovery-footer {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.15rem;
+	}
+
+	.auth-password-reset-page .auth-recovery-footer a {
+		width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.auth-password-reset-page .auth-recovery-primary,
+	.auth-password-reset-page .auth-recovery-footer a {
+		transition: none;
 	}
 }

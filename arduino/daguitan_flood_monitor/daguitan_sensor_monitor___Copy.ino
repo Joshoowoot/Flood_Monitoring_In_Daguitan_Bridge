@@ -124,9 +124,9 @@ const float ALERT_LEVEL_3_RED_CM = 35.26;
 
 const char* warningLabel(float levelCm) {
   if (!isfinite(levelCm) || levelCm < 0) return "Alert level unavailable";
-  if (levelCm > ALERT_LEVEL_3_RED_CM) return "Alert Level 3 - Red Warning";
-  if (levelCm > ALERT_LEVEL_2_YELLOW_CM) return "Alert Level 2 - Yellow Warning";
-  if (levelCm > ALERT_LEVEL_1_GREEN_CM) return "Alert Level 1 - Green Warning";
+  if (levelCm > ALERT_LEVEL_3_RED_CM) return "Alert Level 3";
+  if (levelCm > ALERT_LEVEL_2_YELLOW_CM) return "Alert Level 2";
+  if (levelCm > ALERT_LEVEL_1_GREEN_CM) return "Alert Level 1";
   return "Below Alert Level 1";
 }
 

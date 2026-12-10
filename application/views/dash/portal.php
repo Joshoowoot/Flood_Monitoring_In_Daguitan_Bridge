@@ -4,23 +4,43 @@ $a = $announcement;
 $w = $weather;
 $resident_announcements = (isset($announcements) && is_array($announcements)) ? $announcements : array();
 $resident_barangay = isset($resident_barangay) ? trim((string) $resident_barangay) : '';
-$trend_arrow = ($m['trend'] === 'falling') ? '↓' : (($m['trend'] === 'steady') ? '→' : '↑');
 $warning_key = $m['warning_level'];
-$warning_level_labels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1 — GREEN', 'yellow' => 'ALERT LEVEL 2 — YELLOW', 'red' => 'ALERT LEVEL 3 — RED');
+$warning_level_labels = array('normal' => 'Normal', 'green' => 'ALERT LEVEL 1', 'yellow' => 'ALERT LEVEL 2', 'red' => 'ALERT LEVEL 3');
 $warning_level_columns = array('green' => '1', 'yellow' => '2', 'red' => '3');
 $warning_level_label = isset($warning_level_labels[$warning_key]) ? $warning_level_labels[$warning_key] : 'Alert level unavailable';
-$ett_label = isset($m['ett_label']) ? $m['ett_label'] : '—';
-$rate_prefix = ($m['rate_cm_min'] > 0) ? '+' : '';
 $has_reading = isset($m['source']) && $m['source'] !== 'none';
 $logout_url = isset($logout_url) ? $logout_url : site_url('auth/logout');
 $reading_is_current = isset($m['sensor_status']) && $m['sensor_status'] === 'online';
-$water_level_display = ($has_reading && $reading_is_current && $warning_key === 'normal')
-	? 'Normal'
-	: ($has_reading
-		? number_format((float) $m['water_level_cm'], 2) . ' cm' . ($reading_is_current ? '' : ' · last recorded')
-		: '');
-$client_monitor = $m;
-unset($client_monitor['water_level_m'], $client_monitor['threshold_yellow_m'], $client_monitor['threshold_red_m'], $client_monitor['sensor_height_cm'], $client_monitor['gauge_pct']);
+$client_monitor = array_intersect_key($m, array_flip(array(
+	'station', 'location', 'latitude', 'longitude', 'source', 'sensor_status',
+	'sensor_label', 'warning_level', 'warning_label', 'alert_level_number',
+	'trend', 'trend_label', 'rate_summary', 'ett_summary', 'distance_summary',
+	'last_updated', 'last_updated_iso', 'age_seconds',
+)));
+$rate_card_label = isset($m['trend']) && $m['trend'] === 'rising'
+	? 'Rate of Rise'
+	: (isset($m['trend']) && $m['trend'] === 'falling' ? 'Rate of Fall' : 'Rate of Change');
+$distance_stage_map = array(
+	'Further from next level' => 'far',
+	'Moving toward next level' => 'approaching',
+	'Close to next level' => 'close',
+	'Highest level reached' => 'highest',
+);
+$distance_stage = $reading_is_current && isset($distance_stage_map[$m['distance_summary']])
+	? $distance_stage_map[$m['distance_summary']]
+	: 'unavailable';
+$ett_state_map = array('Soon' => 'soon', 'Within hours' => 'approaching', 'Not imminent' => 'far', 'No rising trend' => 'steady', 'No higher alert' => 'highest');
+$ett_state = $reading_is_current && isset($ett_state_map[$m['ett_summary']])
+	? $ett_state_map[$m['ett_summary']]
+	: 'unavailable';
+$time_note = ! $reading_is_current
+	? 'Not available without live sensor data.'
+	: ($warning_key === 'red'
+		? 'Level 3 is the highest alert. Follow official guidance.'
+		: ($m['ett_summary'] === 'No rising trend' ? 'No upward movement is currently detected.' : 'Estimate based on recent sensor trends.'));
+$distance_note = ! $reading_is_current
+	? ($has_reading ? 'Based on the last saved data; not live.' : 'Waiting for valid sensor data.')
+	: ($warning_key === 'red' ? 'No higher warning level is configured.' : 'Qualitative proximity to the next alert level.');
 $initial_action = $reading_is_current && isset($actions[0]) && is_string($actions[0])
 	? $actions[0]
 	: 'A live flood warning cannot be confirmed right now. The displayed alert level is based on the last saved station update and may not reflect current river conditions. Follow current MDRRMO and barangay guidance.';
@@ -63,7 +83,7 @@ $portal_hazard_icon_paths = array(
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261211-alert-metrics-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing-weather.css?v=20261121-weather-location-ui-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261210-hazard-overlay-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/resident-portal.css?v=20261205-station-popup-v1">
@@ -139,7 +159,7 @@ $portal_hazard_icon_paths = array(
 				<p class="lede">Your local flood and safety updates, all in one place. Review the latest station report and official advisories before making decisions.</p>
 			</div>
 
-			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" aria-labelledby="statusTitle">
+			<article class="status-panel reveal<?php echo $reading_is_current ? '' : ' is-offline'; ?>" id="monitor" aria-labelledby="statusTitle">
 				<div class="status-panel__wave" aria-hidden="true"></div>
 				<p class="status-panel__kicker" id="statusTitle">Alert level · Daguitan Bridge</p>
 				<button class="status-badge status-badge--<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>" id="heroStatusBadge" type="button" data-warning-details="<?php echo html_escape($warning_key); ?>" aria-expanded="false" aria-controls="warningDetails" title="<?php echo $reading_is_current ? 'View impacts and safety guidance for this level' : 'Live sensor data is unavailable'; ?>"<?php echo $reading_is_current && in_array($warning_key, array('green', 'yellow', 'red'), TRUE) ? '' : ' disabled'; ?>>
@@ -148,11 +168,10 @@ $portal_hazard_icon_paths = array(
 					<span class="sr-only" id="heroStatusSr"><?php echo $reading_is_current ? 'Current alert level: ' . html_escape($warning_level_label) : ($has_reading ? 'Last recorded alert level: ' . html_escape($warning_level_label) . '. This is historical data, not a live status.' : 'Live warning status cannot be confirmed because current sensor data is unavailable.'); ?></span>
 					<span class="portal-status-badge__hint" aria-hidden="true"<?php echo $reading_is_current ? '' : ' hidden'; ?>>Details</span>
 				</button>
-				<p class="portal-water-level" id="heroWaterLevel"><?php echo $has_reading ? html_escape($water_level_display) : 'Water level unavailable'; ?></p>
 				<div class="alert-level-track" id="heroAlertTrack" data-status="<?php echo $reading_is_current ? 'current' : ($has_reading ? 'historical' : 'unavailable'); ?>" role="group" aria-label="Three-level flood alert scale">
-					<div class="alert-level-track__segment alert-level-track__segment--green<?php echo $warning_key === 'green' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="green" aria-hidden="true"><strong>ALERT LEVEL 1</strong><span>GREEN</span></div>
-					<div class="alert-level-track__segment alert-level-track__segment--yellow<?php echo $warning_key === 'yellow' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="yellow" aria-hidden="true"><strong>ALERT LEVEL 2</strong><span>YELLOW</span></div>
-					<div class="alert-level-track__segment alert-level-track__segment--red<?php echo $warning_key === 'red' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="red" aria-hidden="true"><strong>ALERT LEVEL 3</strong><span>RED</span></div>
+					<div class="alert-level-track__segment alert-level-track__segment--green<?php echo $warning_key === 'green' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="green" aria-hidden="true"><strong>ALERT LEVEL 1</strong></div>
+					<div class="alert-level-track__segment alert-level-track__segment--yellow<?php echo $warning_key === 'yellow' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="yellow" aria-hidden="true"><strong>ALERT LEVEL 2</strong></div>
+					<div class="alert-level-track__segment alert-level-track__segment--red<?php echo $warning_key === 'red' && $has_reading ? ' is-active' : ''; ?>" data-alert-level="red" aria-hidden="true"><strong>ALERT LEVEL 3</strong></div>
 					<span class="alert-level-track__marker" id="heroLevelMarker" style="grid-column: <?php echo html_escape(isset($warning_level_columns[$warning_key]) ? $warning_level_columns[$warning_key] : ''); ?>;"<?php echo isset($warning_level_columns[$warning_key]) && $has_reading ? '' : ' hidden'; ?>><?php echo $reading_is_current ? 'LIVE' : 'LAST SAVED'; ?></span>
 				</div>
 				<p class="portal-status-guidance">
@@ -161,24 +180,53 @@ $portal_hazard_icon_paths = array(
 				</p>
 				<p class="portal-connection" id="portalConnection" role="status" aria-live="polite">
 					<span class="portal-connection__dot" aria-hidden="true"></span>
-					<span id="portalConnectionText"><?php echo html_escape($m['sensor_status'] === 'online' ? 'Live station data · refreshes every few seconds' : ($m['sensor_status'] === 'waiting' ? 'Waiting for the station\'s first reading' : ($m['sensor_status'] === 'invalid' ? 'Invalid sensor measurement · alert level unavailable' : 'Station offline · last saved reading shown'))); ?></span>
+					<span id="portalConnectionText"><?php echo html_escape($m['sensor_status'] === 'online' ? 'Live alert status · refreshes every few seconds' : ($m['sensor_status'] === 'waiting' ? 'Waiting for the station\'s first alert status' : ($m['sensor_status'] === 'invalid' ? 'Sensor status unavailable' : 'Station offline · last saved alert shown'))); ?></span>
 				</p>
-				<p class="portal-threshold-note" id="portalThresholdNote">Alert colors are based on configured station thresholds. Follow official evacuation guidance.</p>
-				<div class="status-panel__grid">
-					<div>
-						<span class="meta">Alert level</span>
-						<strong class="metric" id="heroAlertLevel"><?php echo $has_reading ? html_escape($warning_level_label) : 'No live alert'; ?></strong>
-					</div>
-					<div>
-						<span class="meta" id="heroTrendLabel"><?php echo $has_reading && ! $reading_is_current ? 'Last trend' : 'Water trend'; ?></span>
-						<strong id="heroTrend"><?php echo $has_reading ? $trend_arrow . ' ' . html_escape($m['trend_label']) : '—'; ?></strong>
-					</div>
-					<div>
-						<span class="meta" id="heroUpdatedLabel"><?php echo $reading_is_current ? 'Updated at' : ($has_reading ? 'Last recorded' : 'Last update'); ?></span>
-						<time id="heroUpdated" datetime="<?php echo html_escape($m['last_updated_iso']); ?>"><?php echo html_escape($m['last_updated']); ?></time>
-					</div>
-				</div>
+				<p class="portal-threshold-note" id="portalThresholdNote">Alert levels are color-coded. Follow official evacuation guidance.</p>
 			</article>
+			<div class="alert-metrics-grid" role="list" aria-label="Flood trend and alert outlook">
+				<article class="alert-metric-card alert-metric-card--trend reveal" role="listitem" aria-labelledby="cardTrendLabel" data-state="<?php echo $has_reading ? html_escape($m['trend']) : 'unavailable'; ?>">
+					<span class="alert-metric-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c3-4 5 4 8 0s5 4 10-4"/><path d="M3 20h18"/></svg>
+					</span>
+					<div class="alert-metric-card__content">
+						<h3 id="cardTrendLabel">Water Trend</h3>
+						<strong class="alert-metric-card__value" id="cardTrend"><?php echo $has_reading ? html_escape($m['trend_label']) : 'Unavailable'; ?></strong>
+						<p class="alert-metric-card__note" id="cardTrendNote"><?php echo $reading_is_current ? 'Current station trend' : ($has_reading ? 'Last observed trend' : 'Waiting for station data'); ?></p>
+					</div>
+				</article>
+				<article class="alert-metric-card alert-metric-card--rate reveal" role="listitem" aria-labelledby="cardRateLabel" data-state="<?php echo $has_reading ? html_escape($m['trend']) : 'unavailable'; ?>">
+					<span class="alert-metric-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 18a8 8 0 1 1 12.8 0"/><path d="m12 14 3.5-3.5"/><path d="M8 18h8"/></svg>
+					</span>
+					<div class="alert-metric-card__content">
+						<h3 id="cardRateLabel"><?php echo html_escape($rate_card_label); ?></h3>
+						<strong class="alert-metric-card__value" id="cardRate"><?php echo $has_reading ? html_escape($m['rate_summary']) : 'Unavailable'; ?></strong>
+						<p class="alert-metric-card__note" id="cardRateNote"><?php echo $reading_is_current ? 'Change across recent readings' : ($has_reading ? 'Last recorded pace · not live' : 'Waiting for station data'); ?></p>
+					</div>
+				</article>
+				<article class="alert-metric-card alert-metric-card--time reveal" role="listitem" aria-labelledby="cardEttLabel" data-state="<?php echo html_escape($ett_state); ?>">
+					<span class="alert-metric-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+					</span>
+					<div class="alert-metric-card__content">
+						<h3 id="cardEttLabel">Estimated Time to Next Alert</h3>
+						<strong class="alert-metric-card__value" id="cardEtt"><?php echo html_escape($m['ett_summary']); ?></strong>
+						<p class="alert-metric-card__note" id="cardEttNote"><?php echo html_escape($time_note); ?></p>
+					</div>
+				</article>
+				<article class="alert-metric-card alert-metric-card--distance reveal" role="listitem" aria-labelledby="cardDistanceLabel" data-state="<?php echo html_escape($distance_stage); ?>">
+					<span class="alert-metric-card__icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3m10 7h-3M12 22v-3M2 12h3"/></svg>
+					</span>
+					<div class="alert-metric-card__content">
+						<h3 id="cardDistanceLabel">Distance to Next Alert</h3>
+						<strong class="alert-metric-card__value" id="cardDistance"><?php echo html_escape($m['distance_summary']); ?></strong>
+						<p class="alert-metric-card__note" id="cardDistanceNote"><?php echo html_escape($distance_note); ?></p>
+						<div class="alert-proximity" id="cardDistanceIndicator" data-stage="<?php echo html_escape($distance_stage); ?>" aria-hidden="true"><span></span><span></span><span></span></div>
+					</div>
+				</article>
+			</div>
 		</section>
 
 		<nav class="resident-quick-actions" aria-label="Emergency and preparedness actions">
@@ -270,54 +318,6 @@ $portal_hazard_icon_paths = array(
 				</div>
 			</div>
 		</dialog>
-
-		<section class="section" id="monitor">
-			<header class="section__head reveal resident-readings__head">
-				<div>
-					<p class="resident-readings__eyebrow">
-						<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-							<path d="M3 7c2.2 0 2.2-1.6 4.4-1.6S9.6 7 11.8 7s2.2-1.6 4.4-1.6S18.4 7 21 7"/>
-							<path d="M3 12c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/>
-							<path d="M3 17c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/>
-						</svg>
-						Station overview
-					</p>
-					<h2>Alert Status &amp; Trends</h2>
-				</div>
-				<p>Color-coded alert status and trend indicators. Status refreshes automatically while the station is online.</p>
-			</header>
-			<div class="metric-grid">
-				<article class="glass-card resident-reading-card resident-reading-card--water reveal" data-alert-level="<?php echo $has_reading ? html_escape($warning_key) : 'unavailable'; ?>" aria-labelledby="cardWaterLabel">
-					<div class="glass-card__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7c2.2 0 2.2-1.6 4.4-1.6S9.6 7 11.8 7s2.2-1.6 4.4-1.6S18.4 7 21 7"/><path d="M3 12c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/><path d="M3 17c2.2 0 2.2-1.6 4.4-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.4-1.6 2.2 1.6 4.8 1.6"/></svg>
-					</div>
-					<h3 id="cardWaterLabel">Alert Level</h3>
-					<p class="metric" id="cardWater"><?php echo $has_reading ? html_escape($warning_level_label) : 'No live alert'; ?></p>
-					<span class="metric-note" id="cardWaterReading"><?php echo $has_reading ? html_escape($water_level_display) : 'No live alert status'; ?></span>
-				</article>
-				<article class="glass-card resident-reading-card resident-reading-card--trend reveal" aria-labelledby="cardTrendLabel">
-					<div class="glass-card__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6M4 18h16"/><path d="M7 13h3l2-2 2 2h3"/></svg>
-					</div>
-					<h3 id="cardTrendLabel"><?php echo $has_reading && ! $reading_is_current ? 'Recorded Trend' : 'Water Trend'; ?></h3>
-					<p class="metric" id="cardTrend"><?php echo $has_reading ? $trend_arrow . ' ' . html_escape($m['trend_label']) : '—'; ?></p>
-				</article>
-				<article class="glass-card resident-reading-card resident-reading-card--rate reveal" aria-labelledby="cardRateLabel">
-					<div class="glass-card__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11l4 4 6-8"/><path d="M15 7h5v5"/></svg>
-					</div>
-					<h3 id="cardRateLabel"><?php echo $has_reading && ! $reading_is_current ? 'Recorded Rise Rate' : 'Rise Rate'; ?></h3>
-					<p class="metric" id="cardRate"><?php echo $has_reading ? $rate_prefix . number_format($m['rate_cm_min'], 2) . ' cm/min' : '—'; ?></p>
-				</article>
-				<article class="glass-card resident-reading-card resident-reading-card--threshold reveal" aria-labelledby="cardEttLabel">
-					<div class="glass-card__icon" aria-hidden="true">
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/></svg>
-					</div>
-					<h3 id="cardEttLabel">Estimated Time to Next Alert Level</h3>
-					<p class="metric" id="cardEtt"><?php echo html_escape($ett_label); ?></p>
-				</article>
-			</div>
-		</section>
 
 		<section class="section section--tight" aria-labelledby="portalEvacuationMapTitle">
 			<div class="glass-card evacuation-map">
@@ -521,7 +521,7 @@ $portal_hazard_icon_paths = array(
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/monitor-alert-sound.js?v=20261210-red-guidance-v1"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/landing-weather.js?v=20261128-weather-icons-v1"></script>
-	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261210-threshold-ranges-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/landing.js?v=20261211-alert-metrics-v2"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-sidebar.js?v=20261121-remove-sidebar-close-v123"></script>
 	<script src="<?php echo html_escape($asset_url); ?>js/resident-mobile.js?v=20261007-mobile-plus2"></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

@@ -99,9 +99,9 @@ class Analytics_report_pdf extends Report_pdf_base
 
 		$counts = isset($summary['warning_counts']) && is_array($summary['warning_counts']) ? $summary['warning_counts'] : array();
 		$content .= $this->text(32, 388, 'READINGS BY WARNING LEVEL', 'F2', 14, '651B2A');
-		$content .= $this->legend_item(32, 407, 'Alert Level 1 (Green): ' . (int) (isset($counts['green']) ? $counts['green'] : 0), '16834a');
-		$content .= $this->legend_item(290, 407, 'Alert Level 2 (Yellow): ' . (int) (isset($counts['yellow']) ? $counts['yellow'] : 0), 'c48a00');
-		$content .= $this->legend_item(548, 407, 'Alert Level 3 (Red): ' . (int) (isset($counts['red']) ? $counts['red'] : 0), 'c3323c');
+		$content .= $this->legend_item(32, 407, 'Alert Level 1: ' . (int) (isset($counts['green']) ? $counts['green'] : 0), '16834a');
+		$content .= $this->legend_item(290, 407, 'Alert Level 2: ' . (int) (isset($counts['yellow']) ? $counts['yellow'] : 0), 'c48a00');
+		$content .= $this->legend_item(548, 407, 'Alert Level 3: ' . (int) (isset($counts['red']) ? $counts['red'] : 0), 'c3323c');
 		$content .= $this->text(32, 431, $this->fit_text($this->option($options, 'threshold_note', 'Configured starting thresholds are provisional and require field validation.'), $this->page_width - 64, 12), 'F1', 12, '6B7280');
 		$content .= $this->text(32, 448, 'Alert rows cover the 20 most recent stored events and may include dates outside the reading period.', 'F1', 12, '6B7280');
 		$content .= $this->render_signature_block(484);
@@ -293,9 +293,9 @@ class Analytics_report_pdf extends Report_pdf_base
 	protected function warning_label($level)
 	{
 		$labels = array(
-			'green' => 'Alert Level 1 (Green)',
-			'yellow' => 'Alert Level 2 (Yellow)',
-			'red' => 'Alert Level 3 (Red)',
+			'green' => 'Alert Level 1',
+			'yellow' => 'Alert Level 2',
+			'red' => 'Alert Level 3',
 			'below_alert_1' => 'Below Alert Level 1',
 			'unavailable' => 'Unavailable',
 		);

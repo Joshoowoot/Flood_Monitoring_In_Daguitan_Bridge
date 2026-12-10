@@ -10308,50 +10308,99 @@ body.admin-nav-open {
 
 .admin-settings-sync-actions {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.8rem;
 }
 
-.admin-settings-sync-actions p {
+.admin-settings-sync-actions__intro {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.admin-settings-sync-actions__intro strong {
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.admin-settings-sync-actions__intro p {
   margin: 0;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   line-height: 1.45;
 }
 
 .admin-settings-sync-actions .btn {
   display: inline-flex;
-  min-height: 42px;
-  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  white-space: nowrap;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.admin-settings-sync-actions .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(31, 26, 26, 0.12);
+}
+
+.admin-settings-sync-actions .btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 3px rgba(31, 26, 26, 0.14);
+}
+
+.admin-settings-sync-actions .btn:focus-visible {
+  outline: 3px solid rgba(121, 23, 43, 0.24);
+  outline-offset: 2px;
 }
 
 .admin-settings-sync-action-buttons {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  justify-content: flex-end;
   gap: 0.65rem;
 }
 
 .admin-settings-sync-actions .btn svg {
   width: 1rem;
   height: 1rem;
+  flex: 0 0 auto;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.7;
 }
 
-.admin-settings-sync-actions .admin-settings-sync-delete {
+.admin-portal .admin-settings-sync-actions button.btn--ghost,
+.admin-portal .admin-settings-sync-actions button.btn--primary {
+  border: 1px solid rgba(31, 26, 26, 0.12);
+  background: #fff;
+  background-image: none;
+  box-shadow: 0 1px 2px rgba(31, 26, 26, 0.05);
+}
+
+.admin-portal .admin-settings-sync-actions .btn--primary,
+.admin-portal .admin-settings-sync-actions .admin-settings-sync-delete,
+.admin-portal .admin-settings-sync-actions .admin-settings-sync-pull {
   border-color: rgba(155, 41, 53, 0.28);
   color: #98283b;
 }
 
-.admin-settings-sync-actions .admin-settings-sync-delete:hover:not(:disabled) {
-  background: rgba(155, 41, 53, 0.08);
+.admin-portal .admin-settings-sync-actions .btn--primary:hover:not(:disabled),
+.admin-portal .admin-settings-sync-actions .admin-settings-sync-delete:hover:not(:disabled),
+.admin-portal .admin-settings-sync-actions .admin-settings-sync-pull:hover:not(:disabled) {
+  border-color: #98283b;
+  background: #fff3f4;
+  color: #7e1d2e;
+  opacity: 1;
 }
 
 .admin-settings-sync-actions .admin-settings-sync-delete:disabled {
@@ -10359,18 +10408,27 @@ body.admin-nav-open {
   opacity: 0.55;
 }
 
-.admin-settings-sync-actions .admin-settings-sync-pull {
-  border-color: rgba(38, 91, 130, 0.24);
-  color: #285b82;
-}
+@media (prefers-reduced-motion: reduce) {
+  .admin-settings-sync-actions .btn {
+    transition: none;
+  }
 
-.admin-settings-sync-actions .admin-settings-sync-pull:hover {
-  background: rgba(38, 91, 130, 0.08);
+  .admin-settings-sync-actions .btn:hover:not(:disabled) {
+    transform: none;
+  }
 }
 
 @media (max-width: 760px) {
   .admin-settings-page .admin-settings-threshold-ranges {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-settings-sync-action-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-settings-sync-action-buttons .btn:first-child {
+    grid-column: 1 / -1;
   }
 
   .admin-settings-page .admin-settings-fields {
@@ -10415,8 +10473,7 @@ body.admin-nav-open {
   }
 
   .admin-settings-sync-action-buttons {
-    align-items: stretch;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-settings-sync-action-buttons .btn {

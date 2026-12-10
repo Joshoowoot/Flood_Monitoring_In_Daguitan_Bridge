@@ -46,14 +46,14 @@ function admin_nav_icon($key) {
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&amp;family=Manrope:wght@400..800&amp;display=optional">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/landing.css?v=20261205-system-language-v10">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261210-branch-merge-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-portal.css?v=20261210-sync-button-layout-v5">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261205-language-fit-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-shell.css?v=20261126-shell-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-dashboard-cards.css?v=20261126-dashboard-cards-v2">
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261210-kpi-layout-v3">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-analytics.css?v=20261210-water-trend">
 	<?php endif; ?>
 	<?php if ($section === 'live'): ?>
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-live.css?v=20261203-live-layout-v1">
@@ -208,7 +208,7 @@ function admin_nav_icon($key) {
 	</script>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261210-sync-notice-v1"></script>
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261210-threshold-ranges-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261210-water-trend"></script>
 	<?php endif; ?>
 	<?php if ($section === 'community_reports'): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-community-reports.js?v=20261201-report-trend-v1"></script>

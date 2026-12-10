@@ -182,18 +182,18 @@ $sms_status_notes = array(
 		<input type="hidden" name="action" value="broadcast">
 		<label class="admin-sms-form__label" for="smsMessage"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>Message to broadcast</label>
 		<div class="admin-sms-template-actions">
-			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 1 - GREEN WARNING
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 1
 Prepare and monitor conditions. Barangay loudspeaker announcements should be made.
 Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M12 4v2"/></svg><span>Level 1 · Green</span></button>
-			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 2 - YELLOW WARNING
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 2
 Pre-emptive evacuation is required for flood-prone households. Barangay loudspeaker announcements should be made.
-Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 2 · Yellow</span></button>
-			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 3 - RED WARNING
+Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 2</span></button>
+			<button type="button" class="btn btn--ghost btn--compact sms-template" data-template="MDRRMO DULAG: ALERT LEVEL 3
 Forced evacuation is directed by authorized local authorities. Follow official instructions and stay away from floodwater.
-Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 3 · Red</span></button>
+Daguitan Bridge | [TIME]"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg><span>Level 3</span></button>
 		</div>
 		<p class="admin-sms-form__hint" id="smsFormHint">Broadcasts go to all <?php echo $recipient_count; ?> listed mobile numbers, regardless of the directory search below.</p>
-		<textarea id="smsMessage" name="message" rows="6" maxlength="320" required aria-describedby="smsCharacterCount smsSegmentEstimate smsFormHint" placeholder="		Example: MDRRMO DULAG: ALERT LEVEL 2 - YELLOW WARNING
+		<textarea id="smsMessage" name="message" rows="6" maxlength="320" required aria-describedby="smsCharacterCount smsSegmentEstimate smsFormHint" placeholder="		Example: MDRRMO DULAG: ALERT LEVEL 2
 		Pre-emptive evacuation is required for flood-prone households.
 		Daguitan Bridge | 2:11 PM"></textarea>
 		<div class="admin-sms-form__metrics" role="status" aria-live="polite">

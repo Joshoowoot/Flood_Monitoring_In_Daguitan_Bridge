@@ -18,7 +18,7 @@
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261121-unified-system-v131">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261120-responsive-v3">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-login.css?v=20261201-code-layout-v1">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/admin-login.css?v=20261211-responsive-v1">
 </head>
 <body class="auth-body auth-body--admin<?php echo $email_challenge_active ? ' auth-body--admin-code' : ''; ?>">
 	<div class="auth-bg" aria-hidden="true"></div>
@@ -59,10 +59,16 @@
 					<?php if ($error): ?>
 						<p class="auth-error" role="alert"><?php echo html_escape($error); ?></p>
 					<?php endif; ?>
+					<?php if ($notice): ?>
+						<p class="auth-success" role="status"><?php echo html_escape($notice); ?></p>
+					<?php endif; ?>
 
 					<form method="post" action="<?php echo site_url('admin'); ?>" class="auth-form" id="adminLoginForm" autocomplete="on">
 						<?php echo csrf_field(); ?>
 						<?php if ($email_challenge_active): ?>
+							<?php if ($login_locked): ?>
+								<input type="hidden" name="username" value="<?php echo html_escape($email_challenge_username); ?>">
+							<?php endif; ?>
 							<p class="auth-field__hint">Password accepted. Three recent failed attempts require the emailed 6-digit code. It expires in 5 minutes.</p>
 							<label class="auth-field">
 								<span class="auth-field__label">Email verification code</span>
@@ -109,10 +115,15 @@
 							<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
 							<span class="auth-submit__label"><?php echo $email_challenge_active ? 'Verify and sign in' : 'Sign in'; ?></span>
 						</button>
+						<?php if ($login_locked): ?>
+							<button class="btn btn--block auth-lockout-recovery" type="submit" name="request_admin_lockout_restart" value="1" formnovalidate>Email me a wait-reset link</button>
+							<small class="auth-field__hint">The link goes to the configured administrator security email. Confirming it restarts the full 15-minute wait.</small>
+						<?php endif; ?>
 						<?php if ($email_challenge_active): ?>
 							<button class="btn btn--block" type="submit" name="cancel_email_challenge" value="1" formnovalidate>Start over</button>
 						<?php endif; ?>
 					</form>
+						<p class="auth-access-help"><a href="<?php echo site_url('admin/forgot-password'); ?>">Forgot your administrator password?</a></p>
 				</div>
 			</section>
 
@@ -214,10 +225,21 @@
 					if (digits !== codeInput.value) codeInput.value = digits;
 				});
 			}
-			form.addEventListener('submit', function () {
-				var submit = form.querySelector('button[type="submit"]');
+			form.addEventListener('submit', function (event) {
+				var submit = event.submitter || form.querySelector('button[type="submit"]:focus') || form.querySelector('button[type="submit"]');
 				if (!submit || submit.disabled) return;
+				if (submit.name) {
+					var intent = document.createElement('input');
+					intent.type = 'hidden';
+					intent.name = submit.name;
+					intent.value = submit.value;
+					form.appendChild(intent);
+				}
 				submit.disabled = true;
+				if (submit.name === 'request_admin_lockout_restart') {
+					submit.textContent = 'Sending recovery link...';
+					return;
+				}
 				var label = submit.querySelector('.auth-submit__label');
 				if (label) label.textContent = 'Signing in...';
 				else submit.textContent = 'Signing in...';

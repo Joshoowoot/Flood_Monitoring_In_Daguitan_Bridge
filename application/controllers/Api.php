@@ -35,10 +35,14 @@ class Api extends CI_Controller {
 		$payload = $this->Monitor_model->get_status($barangay);
 		$this->load->model('Admin_portal_model');
 		$payload['monitor'] = $this->Admin_portal_model->enrich_monitor($payload['monitor']);
-		unset($payload['monitor']['water_level_m']);
 		if ($role !== 'admin')
 		{
-			unset($payload['monitor']['sensor_height_cm'], $payload['monitor']['gauge_pct']);
+			$payload['monitor'] = array_intersect_key($payload['monitor'], array_flip(array(
+				'station', 'location', 'latitude', 'longitude', 'source', 'sensor_status',
+				'sensor_label', 'warning_level', 'warning_label', 'alert_level_number',
+				'trend', 'trend_label', 'rate_summary', 'ett_summary', 'distance_summary',
+				'last_updated', 'last_updated_iso', 'age_seconds',
+			)));
 		}
 		else
 		{

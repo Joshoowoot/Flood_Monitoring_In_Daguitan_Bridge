@@ -251,6 +251,259 @@ class Auth_model extends CI_Model {
 		return max(0, $blocked_until - $now);
 	}
 
+	public function issue_admin_lockout_restart_token($username, $ip_address)
+	{
+		if ($this->admin_login_block_seconds($username, $ip_address) <= 0)
+		{
+			return array('ok' => FALSE, 'issued' => FALSE, 'reason' => 'not_locked');
+		}
+
+		$secret = (string) $this->config->item('encryption_key');
+		$throttle_keys = $this->admin_login_throttle_keys($username, $ip_address);
+		$binding_key = hash_hmac('sha256', 'admin-lockout-restart|' . $throttle_keys[0], $secret);
+		$ip_address = trim((string) $ip_address);
+		if (filter_var($ip_address, FILTER_VALIDATE_IP) === FALSE)
+		{
+			$ip_address = 'unknown';
+		}
+		$ip_request_key = hash_hmac('sha256', 'admin-lockout-email-ip|' . $ip_address, $secret);
+		$rate_limits = array(
+			array('key' => $binding_key, 'limit' => 5, 'cooldown' => 60),
+			array('key' => $ip_request_key, 'limit' => 10, 'cooldown' => 10),
+		);
+		usort($rate_limits, function ($left, $right) {
+			return strcmp($left['key'], $right['key']);
+		});
+		$now = time();
+
+		if ( ! $this->db->trans_begin())
+		{
+			$this->security_storage_error('Could not start administrator lockout-restart issuance.');
+		}
+
+		$rate_state = array();
+		foreach ($rate_limits as $limit)
+		{
+			$inserted = $this->db->query(
+				'INSERT IGNORE INTO `auth_admin_lockout_throttles` (`throttle_key`, `attempt_count`, `window_started_at`, `last_sent_at`) VALUES (?, 0, ?, 0)',
+				array($limit['key'], $now)
+			);
+			if ( ! $inserted)
+			{
+				$this->admin_lockout_restart_storage_error('Could not initialize an administrator lockout-restart throttle.');
+			}
+
+			$query = $this->db->query(
+				'SELECT `attempt_count`, `window_started_at`, `last_sent_at` FROM `auth_admin_lockout_throttles` WHERE `throttle_key` = ? FOR UPDATE',
+				array($limit['key'])
+			);
+			if ( ! $query)
+			{
+				$this->admin_lockout_restart_storage_error('Could not read an administrator lockout-restart throttle.');
+			}
+			$row = $query->row_array();
+			if ( ! $row)
+			{
+				$this->admin_lockout_restart_storage_error('An administrator lockout-restart throttle record was unavailable.');
+			}
+
+			$within_window = ($now - (int) $row['window_started_at']) < 3600;
+			$count = $within_window ? (int) $row['attempt_count'] : 0;
+			$last_sent_at = $within_window ? (int) $row['last_sent_at'] : 0;
+			if ($count >= $limit['limit']
+				|| ($last_sent_at > 0 && $now - $last_sent_at < $limit['cooldown']))
+			{
+				$this->db->trans_rollback();
+				return array('ok' => TRUE, 'issued' => FALSE, 'throttled' => TRUE);
+			}
+			$rate_state[$limit['key']] = array(
+				'attempt_count' => $count,
+				'window_started_at' => $within_window ? (int) $row['window_started_at'] : $now,
+			);
+		}
+
+		$token_inserted = $this->db->query(
+			'INSERT IGNORE INTO `auth_admin_lockout_restarts` (`binding_key`, `token_hash`, `account_throttle_key`, `ip_throttle_key`, `expires_at`) VALUES (?, NULL, ?, ?, 0)',
+			array($binding_key, $throttle_keys[0], $throttle_keys[1])
+		);
+		if ( ! $token_inserted)
+		{
+			$this->admin_lockout_restart_storage_error('Could not initialize an administrator lockout-restart token.');
+		}
+		$token_query = $this->db->query(
+			'SELECT `account_throttle_key`, `ip_throttle_key` FROM `auth_admin_lockout_restarts` WHERE `binding_key` = ? FOR UPDATE',
+			array($binding_key)
+		);
+		if ( ! $token_query)
+		{
+			$this->admin_lockout_restart_storage_error('Could not read an administrator lockout-restart token.');
+		}
+		if ( ! $token_query->row_array())
+		{
+			$this->admin_lockout_restart_storage_error('An administrator lockout-restart token record was unavailable.');
+		}
+
+		foreach ($rate_limits as $limit)
+		{
+			$state = $rate_state[$limit['key']];
+			$updated = $this->db->where('throttle_key', $limit['key'])->update(
+				'auth_admin_lockout_throttles',
+				array(
+					'attempt_count' => $state['attempt_count'] + 1,
+					'window_started_at' => $state['window_started_at'],
+					'last_sent_at' => $now,
+				)
+			);
+			if ( ! $updated)
+			{
+				$this->admin_lockout_restart_storage_error('Could not update an administrator lockout-restart throttle.');
+			}
+		}
+
+		$token = bin2hex(random_bytes(32));
+		$token_hash = hash_hmac('sha256', 'admin-lockout-restart-token|' . $token, $secret);
+		$updated = $this->db->where('binding_key', $binding_key)->update('auth_admin_lockout_restarts', array(
+			'token_hash' => $token_hash,
+			'account_throttle_key' => $throttle_keys[0],
+			'ip_throttle_key' => $throttle_keys[1],
+			'expires_at' => $now + 600,
+		));
+		if ( ! $updated)
+		{
+			$this->admin_lockout_restart_storage_error('Could not save an administrator lockout-restart token.');
+		}
+
+		if (($now % 300) < 2)
+		{
+			$cleaned_tokens = $this->db->query(
+				'DELETE FROM `auth_admin_lockout_restarts` WHERE `expires_at` < ?',
+				array($now - 86400)
+			);
+			$cleaned_throttles = $this->db->query(
+				'DELETE FROM `auth_admin_lockout_throttles` WHERE `window_started_at` < ?',
+				array($now - 86400)
+			);
+			if ( ! $cleaned_tokens || ! $cleaned_throttles)
+			{
+				$this->admin_lockout_restart_storage_error('Could not clean expired administrator lockout-restart records.');
+			}
+		}
+
+		if ( ! $this->db->trans_commit())
+		{
+			$this->admin_lockout_restart_storage_error('Could not commit administrator lockout-restart issuance.');
+		}
+
+		return array('ok' => TRUE, 'issued' => TRUE, 'token' => $token);
+	}
+
+	public function admin_lockout_restart_token_is_valid($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/i', $token))
+		{
+			return FALSE;
+		}
+
+		$token_hash = hash_hmac(
+			'sha256',
+			'admin-lockout-restart-token|' . strtolower($token),
+			(string) $this->config->item('encryption_key')
+		);
+		$query = $this->db
+			->where('token_hash', $token_hash)
+			->where('expires_at >', time())
+			->limit(1)
+			->get('auth_admin_lockout_restarts');
+		if ( ! $query)
+		{
+			$this->security_storage_error('Could not validate an administrator lockout-restart token.');
+		}
+
+		return (bool) $query->row_array();
+	}
+
+	public function consume_admin_lockout_restart_token($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/i', $token))
+		{
+			return FALSE;
+		}
+
+		$token_hash = hash_hmac(
+			'sha256',
+			'admin-lockout-restart-token|' . strtolower($token),
+			(string) $this->config->item('encryption_key')
+		);
+		$now = time();
+		if ( ! $this->db->trans_begin())
+		{
+			$this->security_storage_error('Could not start administrator lockout-restart confirmation.');
+		}
+
+		$query = $this->db->query(
+			'SELECT `binding_key`, `account_throttle_key`, `ip_throttle_key` FROM `auth_admin_lockout_restarts` WHERE `token_hash` = ? AND `expires_at` > ? LIMIT 1 FOR UPDATE',
+			array($token_hash, $now)
+		);
+		if ( ! $query)
+		{
+			$this->admin_lockout_restart_storage_error('Could not read an administrator lockout-restart token.');
+		}
+		$restart = $query->row_array();
+		if ( ! $restart)
+		{
+			$this->db->trans_rollback();
+			return FALSE;
+		}
+
+		foreach (array_unique(array($restart['account_throttle_key'], $restart['ip_throttle_key'])) as $throttle_key)
+		{
+			$updated = $this->db->query(
+				'INSERT INTO `auth_login_throttles` (`throttle_key`, `attempt_count`, `window_started_at`, `blocked_until`) VALUES (?, 5, ?, ?) ON DUPLICATE KEY UPDATE `attempt_count` = VALUES(`attempt_count`), `window_started_at` = VALUES(`window_started_at`), `blocked_until` = VALUES(`blocked_until`)',
+				array($throttle_key, $now, $now + 900)
+			);
+			if ( ! $updated)
+			{
+				$this->admin_lockout_restart_storage_error('Could not restart the administrator sign-in cooldown.');
+			}
+		}
+
+		$consumed = $this->db
+			->where('binding_key', $restart['binding_key'])
+			->where('token_hash', $token_hash)
+			->update('auth_admin_lockout_restarts', array('token_hash' => NULL, 'expires_at' => 0));
+		if ( ! $consumed)
+		{
+			$this->admin_lockout_restart_storage_error('Could not consume an administrator lockout-restart token.');
+		}
+
+		if ( ! $this->db->trans_commit())
+		{
+			$this->admin_lockout_restart_storage_error('Could not commit administrator lockout-restart confirmation.');
+		}
+
+		return TRUE;
+	}
+
+	public function revoke_admin_lockout_restart_token($token)
+	{
+		if ( ! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/i', $token))
+		{
+			return;
+		}
+
+		$token_hash = hash_hmac(
+			'sha256',
+			'admin-lockout-restart-token|' . strtolower($token),
+			(string) $this->config->item('encryption_key')
+		);
+		$ok = $this->db->where('token_hash', $token_hash)
+			->update('auth_admin_lockout_restarts', array('token_hash' => NULL, 'expires_at' => 0));
+		if ( ! $ok)
+		{
+			$this->security_storage_error('Could not revoke an undelivered administrator lockout-restart token.');
+		}
+	}
+
 	public function record_admin_login_failure($username, $ip_address)
 	{
 		$now = time();
@@ -1450,7 +1703,7 @@ class Auth_model extends CI_Model {
 	{
 		$database_identity = (string) $this->db->hostname . ':' . (string) $this->db->database;
 		// Bump the marker version whenever authentication schema requirements change.
-		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'auth_security_schema_v2_'
+		$marker = APPPATH . 'cache' . DIRECTORY_SEPARATOR . 'auth_security_schema_v5_'
 			. substr(hash('sha256', $database_identity), 0, 12) . '.ready';
 		if (is_file($marker))
 		{
@@ -1489,6 +1742,277 @@ class Auth_model extends CI_Model {
 		}
 	}
 
+		public function issue_admin_password_reset_code($username, $ip_address)
+		{
+			$username = strtolower(trim(substr((string) $username, 0, 64)));
+			if ($username === '')
+			{
+				return array('ok' => TRUE, 'issued' => FALSE);
+			}
+
+			$throttles = $this->admin_password_reset_throttle_keys($username, $ip_address);
+			$login_throttle_keys = $this->admin_login_throttle_keys($username, $ip_address);
+			$password_throttle_key = $this->admin_password_failure_key($username, $ip_address);
+			$now = time();
+			if ( ! $this->db->trans_begin())
+			{
+				$this->security_storage_error('Could not start administrator password-reset code issuance.');
+			}
+			usort($throttles, function ($left, $right) {
+				return strcmp($left['key'], $right['key']);
+			});
+
+			foreach ($throttles as $throttle)
+			{
+				$inserted = $this->db->query(
+					'INSERT IGNORE INTO `auth_password_reset_throttles` (`throttle_key`, `attempt_count`, `window_started_at`, `last_sent_at`) VALUES (?, 0, ?, 0)',
+					array($throttle['key'], $now)
+				);
+				if ( ! $inserted)
+				{
+					$this->password_reset_storage_error('Could not initialize an administrator password-reset throttle.');
+				}
+
+				$query = $this->db->query(
+					'SELECT `attempt_count`, `window_started_at`, `last_sent_at` FROM `auth_password_reset_throttles` WHERE `throttle_key` = ? FOR UPDATE',
+					array($throttle['key'])
+				);
+				if ( ! $query)
+				{
+					$this->password_reset_storage_error('Could not read an administrator password-reset throttle.');
+				}
+				$row = $query->row_array();
+				if ( ! $row)
+				{
+					$this->password_reset_storage_error('An administrator password-reset throttle record was unavailable.');
+				}
+
+				$within_window = ($now - (int) $row['window_started_at']) < 3600;
+				$count = $within_window ? (int) $row['attempt_count'] : 0;
+				if ($count >= $throttle['limit']
+					|| ((int) $row['last_sent_at'] > 0
+						&& $now - (int) $row['last_sent_at'] < $throttle['cooldown']))
+				{
+					$this->db->trans_rollback();
+					return array('ok' => TRUE, 'issued' => FALSE, 'throttled' => TRUE);
+				}
+
+				$updated = $this->db
+					->where('throttle_key', $throttle['key'])
+					->update('auth_password_reset_throttles', array(
+						'attempt_count' => $count + 1,
+						'window_started_at' => $within_window ? (int) $row['window_started_at'] : $now,
+						'last_sent_at' => $now,
+					));
+				if ( ! $updated)
+				{
+					$this->password_reset_storage_error('Could not update an administrator password-reset throttle.');
+				}
+			}
+
+			$cleaned = $this->db->query(
+				'DELETE FROM `auth_admin_password_resets` WHERE `expires_at` < ?',
+				array($now)
+			);
+			if ( ! $cleaned)
+			{
+				$this->password_reset_storage_error('Could not clean expired administrator password-reset codes.');
+			}
+			$cleaned_throttles = $this->db->query(
+				'DELETE FROM `auth_password_reset_throttles` WHERE `window_started_at` < ?',
+				array($now - 86400)
+			);
+			if ( ! $cleaned_throttles)
+			{
+				$this->password_reset_storage_error('Could not clean expired administrator password-reset throttles.');
+			}
+
+			$user_query = $this->db->query(
+				'SELECT `id`, `username` FROM `users` WHERE LOWER(`username`) = ? AND `role` = ? LIMIT 1 FOR UPDATE',
+				array($username, 'admin')
+			);
+			if ( ! $user_query)
+			{
+				$this->password_reset_storage_error('Could not look up an administrator account for password recovery.');
+			}
+			$user = $user_query->row_array();
+			if ( ! $user)
+			{
+				if ( ! $this->db->trans_commit())
+				{
+					$this->password_reset_storage_error('Could not complete the non-matching administrator password-reset request.');
+				}
+				return array('ok' => TRUE, 'issued' => FALSE);
+			}
+
+			$code = sprintf('%06d', random_int(0, 999999));
+			$code_hash = $this->admin_password_reset_code_hash((int) $user['id'], $code);
+			$saved = $this->db->query(
+				'INSERT INTO `auth_admin_password_resets` (`user_id`, `code_hash`, `expires_at`, `attempt_count`, `account_throttle_key`, `ip_throttle_key`, `password_throttle_key`) VALUES (?, ?, ?, 0, ?, ?, ?) ON DUPLICATE KEY UPDATE `code_hash` = VALUES(`code_hash`), `expires_at` = VALUES(`expires_at`), `attempt_count` = 0, `account_throttle_key` = VALUES(`account_throttle_key`), `ip_throttle_key` = VALUES(`ip_throttle_key`), `password_throttle_key` = VALUES(`password_throttle_key`)',
+				array(
+					(int) $user['id'],
+					$code_hash,
+					$now + 600,
+					$login_throttle_keys[0],
+					$login_throttle_keys[1],
+					$password_throttle_key,
+				)
+			);
+			if ( ! $saved)
+			{
+				$this->password_reset_storage_error('Could not store an administrator password-reset code.');
+			}
+			if ( ! $this->db->trans_status())
+			{
+				$this->password_reset_storage_error('Could not complete administrator password-reset code issuance.');
+			}
+			if ( ! $this->db->trans_commit())
+			{
+				$this->password_reset_storage_error('Could not commit administrator password-reset code issuance.');
+			}
+
+			return array(
+				'ok' => TRUE,
+				'issued' => TRUE,
+				'user_id' => (int) $user['id'],
+				'code' => $code,
+			);
+		}
+
+		public function reset_admin_password_with_code($username, $code, $new_password)
+		{
+			$username = strtolower(trim((string) $username));
+			if ($username === '' || strlen($username) > 64
+				|| ! preg_match('/^\d{6}$/', (string) $code)
+				|| strlen((string) $new_password) < 15
+				|| strlen((string) $new_password) > 72)
+			{
+				return array('status' => 'invalid_input');
+			}
+
+			if ( ! $this->db->trans_begin())
+			{
+				$this->security_storage_error('Could not start administrator password recovery.');
+			}
+			$user_query = $this->db->query(
+				'SELECT `id`, `username` FROM `users` WHERE LOWER(`username`) = ? AND `role` = ? LIMIT 1 FOR UPDATE',
+				array($username, 'admin')
+			);
+			if ( ! $user_query)
+			{
+				$this->password_reset_storage_error('Could not look up an administrator account during password recovery.');
+			}
+			$user = $user_query->row_array();
+			if ( ! $user)
+			{
+				$this->db->trans_rollback();
+				return array('status' => 'invalid_code');
+			}
+
+			$user_id = (int) $user['id'];
+			$reset_query = $this->db->query(
+				'SELECT `code_hash`, `expires_at`, `attempt_count`, `account_throttle_key`, `ip_throttle_key`, `password_throttle_key` FROM `auth_admin_password_resets` WHERE `user_id` = ? FOR UPDATE',
+				array($user_id)
+			);
+			if ( ! $reset_query)
+			{
+				$this->password_reset_storage_error('Could not read an administrator password-reset code.');
+			}
+			$reset = $reset_query->row_array();
+			if ( ! $reset)
+			{
+				$this->db->trans_rollback();
+				return array('status' => 'invalid_code');
+			}
+
+			if ((int) $reset['expires_at'] < time())
+			{
+				$deleted = $this->db->where('user_id', $user_id)->delete('auth_admin_password_resets');
+				if ( ! $deleted)
+				{
+					$this->password_reset_storage_error('Could not remove an expired administrator password-reset code.');
+				}
+				if ( ! $this->db->trans_commit())
+				{
+					$this->password_reset_storage_error('Could not record an expired administrator password-reset code.');
+				}
+				return array('status' => 'expired');
+			}
+			if ((int) $reset['attempt_count'] >= 5)
+			{
+				$this->db->trans_rollback();
+				return array('status' => 'too_many_attempts');
+			}
+
+			$code_hash = $this->admin_password_reset_code_hash($user_id, (string) $code);
+			if ( ! hash_equals((string) $reset['code_hash'], $code_hash))
+			{
+				$updated = $this->db
+					->set('attempt_count', 'attempt_count + 1', FALSE)
+					->where('user_id', $user_id)
+					->where('attempt_count <', 5)
+					->update('auth_admin_password_resets');
+				if ( ! $updated)
+				{
+					$this->password_reset_storage_error('Could not record an incorrect administrator password-reset code.');
+				}
+				if ( ! $this->db->trans_commit())
+				{
+					$this->password_reset_storage_error('Could not save an incorrect administrator password-reset attempt.');
+				}
+				return array(
+					'status' => (int) $reset['attempt_count'] + 1 >= 5 ? 'too_many_attempts' : 'invalid_code',
+				);
+			}
+
+			$update = array(
+				'password_hash' => password_hash((string) $new_password, PASSWORD_DEFAULT),
+				'admin_password_changed_at' => date('Y-m-d H:i:s'),
+			);
+			$this->mark_user_pending($update);
+			$saved = $this->db
+				->where('id', $user_id)
+				->where('role', 'admin')
+				->set('admin_auth_version', 'admin_auth_version + 1', FALSE)
+				->update('users', $update);
+			if ( ! $saved || $this->db->affected_rows() !== 1)
+			{
+				$this->password_reset_storage_error('Could not update the administrator password.');
+			}
+
+			$devices_deleted = $this->db->where('user_id', $user_id)->delete('admin_trusted_devices');
+			if ( ! $devices_deleted)
+			{
+				$this->password_reset_storage_error('Could not revoke trusted administrator devices after password recovery.');
+			}
+
+			$login_keys = array_unique(array(
+				$reset['account_throttle_key'],
+				$reset['ip_throttle_key'],
+				$reset['password_throttle_key'],
+			));
+			$throttles_deleted = $this->db->where_in('throttle_key', $login_keys)->delete('auth_login_throttles');
+			if ( ! $throttles_deleted)
+			{
+				$this->password_reset_storage_error('Could not clear the administrator sign-in lockout after password recovery.');
+			}
+
+			$reset_deleted = $this->db->where('user_id', $user_id)->delete('auth_admin_password_resets');
+			if ( ! $reset_deleted)
+			{
+				$this->password_reset_storage_error('Could not consume the administrator password-reset code.');
+			}
+			if ( ! $this->db->trans_status())
+			{
+				$this->password_reset_storage_error('Could not complete administrator password recovery.');
+			}
+			if ( ! $this->db->trans_commit())
+			{
+				$this->password_reset_storage_error('Could not commit administrator password recovery.');
+			}
+
+			return array('status' => 'reset');
+		}
 	protected function apply_security_schema()
 	{
 		if ($this->db->table_exists('users'))
@@ -1525,6 +2049,39 @@ class Auth_model extends CI_Model {
 			if ( ! $ok && ! $this->db->table_exists('auth_login_throttles'))
 			{
 				log_message('error', 'Could not create the administrator login throttle table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('auth_admin_lockout_throttles'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_admin_lockout_throttles` (
+				`throttle_key` CHAR(64) NOT NULL PRIMARY KEY,
+				`attempt_count` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+				`window_started_at` INTEGER UNSIGNED NOT NULL,
+				`last_sent_at` INTEGER UNSIGNED NOT NULL DEFAULT 0
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('auth_admin_lockout_throttles'))
+			{
+				log_message('error', 'Could not create the administrator lockout-restart throttle table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
+
+		if ( ! $this->db->table_exists('auth_admin_lockout_restarts'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_admin_lockout_restarts` (
+				`binding_key` CHAR(64) NOT NULL PRIMARY KEY,
+				`token_hash` CHAR(64) NULL DEFAULT NULL,
+				`account_throttle_key` CHAR(64) NOT NULL,
+				`ip_throttle_key` CHAR(64) NOT NULL,
+				`expires_at` INTEGER UNSIGNED NOT NULL DEFAULT 0,
+				UNIQUE KEY `idx_admin_lockout_restart_token` (`token_hash`),
+				KEY `idx_admin_lockout_restart_expiry` (`expires_at`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('auth_admin_lockout_restarts'))
+			{
+				log_message('error', 'Could not create the administrator lockout-restart token table.');
 				show_error('The authentication security schema could not be updated.', 500);
 			}
 		}
@@ -1603,6 +2160,25 @@ class Auth_model extends CI_Model {
 				show_error('The authentication security schema could not be updated.', 500);
 			}
 		}
+
+		if ( ! $this->db->table_exists('auth_admin_password_resets'))
+		{
+			$ok = $this->db->query("CREATE TABLE IF NOT EXISTS `auth_admin_password_resets` (
+				`user_id` INT UNSIGNED NOT NULL PRIMARY KEY,
+				`code_hash` CHAR(64) NOT NULL,
+				`expires_at` INTEGER UNSIGNED NOT NULL,
+				`attempt_count` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				`account_throttle_key` CHAR(64) NOT NULL,
+				`ip_throttle_key` CHAR(64) NOT NULL,
+				`password_throttle_key` CHAR(64) NOT NULL,
+				KEY `idx_admin_password_reset_expiry` (`expires_at`)
+			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+			if ( ! $ok && ! $this->db->table_exists('auth_admin_password_resets'))
+			{
+				log_message('error', 'Could not create the administrator password-reset table.');
+				show_error('The authentication security schema could not be updated.', 500);
+			}
+		}
 	}
 
 	protected function admin_login_throttle_keys($username, $ip_address)
@@ -1634,9 +2210,54 @@ class Auth_model extends CI_Model {
 		return hash_hmac('sha256', 'password|' . $username . '|' . $ip_address, $key);
 	}
 
+	protected function admin_password_reset_code_hash($user_id, $code)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		if (strlen($key) < 32)
+		{
+			$this->password_reset_storage_error('The application encryption key is not configured strongly enough for administrator password-reset codes.');
+		}
+
+		return hash_hmac('sha256', 'admin-password-reset|' . (int) $user_id . '|' . $code, $key);
+	}
+
+	protected function admin_password_reset_throttle_keys($username, $ip_address)
+	{
+		$key = (string) $this->config->item('encryption_key');
+		if (strlen($key) < 32)
+		{
+			$this->security_storage_error('The application encryption key is not configured strongly enough for administrator password-reset throttling.');
+		}
+		$username = strtolower(trim(substr((string) $username, 0, 64)));
+		$ip_address = trim((string) $ip_address);
+		if (filter_var($ip_address, FILTER_VALIDATE_IP) === FALSE)
+		{
+			$ip_address = 'unknown';
+		}
+
+		return array(
+			array(
+				'key' => hash_hmac('sha256', 'admin-password-reset-account|' . $username, $key),
+				'limit' => 5,
+				'cooldown' => 60,
+			),
+			array(
+				'key' => hash_hmac('sha256', 'admin-password-reset-ip|' . $ip_address, $key),
+				'limit' => 20,
+				'cooldown' => 10,
+			),
+		);
+	}
+
 	protected function security_storage_error($detail)
 	{
 		log_message('error', $detail);
 		show_error('The authentication security service is temporarily unavailable.', 500);
+	}
+
+	protected function admin_lockout_restart_storage_error($detail)
+	{
+		$this->db->trans_rollback();
+		$this->security_storage_error($detail);
 	}
 }
