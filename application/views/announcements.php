@@ -2,7 +2,7 @@
 $m = $monitor;
 $w = $weather;
 $a = $announcement;
-$facebook_page_url = 'https://www.facebook.com/106150564177638';
+$facebook_page_url = 'https://www.facebook.com/people/Mdrrmo-Dulag/100063639583165/';
 $list = (isset($announcements) && is_array($announcements)) ? $announcements : array();
 $announcement_count = count($list);
 $warning_key = $m['warning_level'];
@@ -53,7 +53,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/app.css?v=20261207-push-optin-v2">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/public-theme.css?v=20261130-fullwidth-glass-v4">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/system-theme.css?v=20261207-mobile-drawer-upper-right-v2">
-	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261207-mobile-announcement-grid-v2">
+	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/announcements.css?v=20261211-resources-card-balance-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/typography.css?v=20261127-font-pair-v1">
 	<link rel="stylesheet" href="<?php echo html_escape($asset_url); ?>css/responsive.css?v=20261207-public-navigation-drawer-v2">
 	<?php if ( ! empty($resident_portal) ) : ?>
@@ -297,7 +297,7 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 				</article>
 			<?php else: ?>
 				<?php $announcement_index = 0; ?>
-				<ul class="announce-list" tabindex="0" aria-label="Published announcement notices">
+				<ul class="announce-list" aria-label="Published announcement notices">
 					<?php foreach ($list as $ann):
 						$announcement_index++;
 						$ann_level = isset($ann['level']) ? $ann['level'] : 'info';
@@ -451,15 +451,15 @@ if ($featured_level !== 'red' && $featured_level !== 'yellow')
 						<p class="official-resource-card__eyebrow">MDRRMO Dulag · Official Facebook</p>
 						<h2>MDRRMO Dulag</h2>
 					</div>
-					<a href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">View posts on Facebook</a>
+					<a href="<?php echo html_escape($facebook_page_url); ?>" target="_blank" rel="noopener noreferrer">Open Facebook page</a>
 				</div>
-				<p class="fb-page-shell__intro">Recent official posts from MDRRMO Dulag appear below. If Facebook does not load the timeline, use the link above to view the posts.</p>
+				<p class="fb-page-shell__intro">Only posts from the official MDRRMO Dulag Facebook page appear in this preview. If Facebook does not load its timeline, open the page directly.</p>
 				<div class="fb-page-shell__embed">
 					<iframe
-						title="Scrollable MDRRMO Dulag Facebook timeline"
-						src="https://www.facebook.com/plugins/page.php?href=<?php echo rawurlencode($facebook_page_url); ?>&amp;width=500&amp;height=260&amp;tabs=timeline&amp;small_header=false&amp;adapt_container_width=true&amp;hide_cover=false&amp;show_facepile=true"
+						title="MDRRMO Dulag official Facebook posts"
+						src="https://www.facebook.com/plugins/page.php?href=<?php echo rawurlencode('https://www.facebook.com/106150564177638'); ?>&amp;width=500&amp;height=320&amp;tabs=timeline&amp;small_header=false&amp;adapt_container_width=true&amp;hide_cover=true&amp;show_facepile=true"
 						width="500"
-						height="260"
+						height="320"
 						style="border:none"
 						scrolling="yes"
 						frameborder="0"
