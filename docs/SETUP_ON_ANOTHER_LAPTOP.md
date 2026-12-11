@@ -121,7 +121,7 @@ Set up only the integrations this laptop will use.
 
 ### TiDB Cloud sync
 
-Cloud sync sends queued local changes to TiDB and is not required to run the site. Admins can also manually download missing cloud water-level readings from Settings; existing local readings are not replaced. Resident-account changes and deletions only sync from this laptop to the cloud. Follow [`CLOUD_DATABASE_SETUP.md`](CLOUD_DATABASE_SETUP.md) to create the TiDB schema/user, configure TLS, and set the `FLOOD_CLOUD_DB_*` environment variables. Configure those variables for both Apache and any scheduled sync process. The sync worker command is:
+Cloud sync sends queued local changes to TiDB and is not required to run the site. From Settings, admins can import missing cloud water-level readings and resident accounts; existing local records are not replaced, and cloud admin accounts are not imported. Imported residents keep their cloud email-verification status. Resident-account changes and deletions continue to sync from this laptop to the cloud. Follow [`CLOUD_DATABASE_SETUP.md`](CLOUD_DATABASE_SETUP.md) to create the TiDB schema/user, configure TLS, and set the `FLOOD_CLOUD_DB_*` environment variables. Configure those variables for both Apache and any scheduled sync process. The sync worker command is:
 
 ```powershell
 php index.php sync_job run

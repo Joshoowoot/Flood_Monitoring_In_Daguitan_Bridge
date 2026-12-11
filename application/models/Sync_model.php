@@ -78,13 +78,7 @@ class Sync_model extends CI_Model {
 		if ($this->db->table_exists('users') && $this->has_column('users', 'sync_status'))
 		{
 			$this->db->where_in('sync_status', array('pending', 'failed'))
-				->group_start()
-					->where('role', 'admin')
-					->or_group_start()
-						->where('role', 'user')
-						->where('email_verified_at IS NOT NULL', NULL, FALSE)
-					->group_end()
-				->group_end();
+				->where_in('role', array('admin', 'user'));
 			$pending_users = (int) $this->db->count_all_results('users');
 		}
 		if ($this->db->table_exists('resident_deletions'))
@@ -469,6 +463,140 @@ class Sync_model extends CI_Model {
 		}
 	}
 
+	public function pull_cloud_users()
+	{
+		if ( ! $this->db->table_exists('users') || ! $this->has_column('users', 'record_uid')
+			|| ! $this->has_column('users', 'sync_status'))
+		{
+			return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'failed' => 0, 'message' => 'The local user table is unavailable.');
+		}
+
+		$imported = 0;
+		$skipped = 0;
+		$failed = 0;
+		try
+		{
+			if ( ! $this->is_online(TRUE))
+			{
+				return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'failed' => 0, 'message' => 'No internet connection. Cloud resident accounts could not be downloaded.');
+			}
+
+			$cloud = $this->cloud_db();
+			if ( ! $cloud)
+			{
+				return array(
+					'ok' => FALSE,
+					'imported' => 0,
+					'skipped' => 0,
+					'failed' => 0,
+					'message' => $this->cloud_connection_error !== '' ? $this->cloud_connection_error : 'The cloud database could not be reached.',
+				);
+			}
+
+			$query = $cloud->select('record_uid, username, name, phone, email, email_verified_at, barangay, role, password_hash')
+				->where('role', 'user')
+				->order_by('id', 'ASC')
+				->get('users');
+			if ( ! $query)
+			{
+				return array('ok' => FALSE, 'imported' => 0, 'skipped' => 0, 'failed' => 0, 'message' => 'Could not read resident accounts from the cloud database.');
+			}
+
+			foreach ($query->result_array() as $row)
+			{
+				$uid = isset($row['record_uid']) ? trim((string) $row['record_uid']) : '';
+				$username = isset($row['username']) ? trim((string) $row['username']) : '';
+				if ($uid === '' || $username === '' || empty($row['name']) || empty($row['password_hash']))
+				{
+					$skipped++;
+					continue;
+				}
+
+				$local_uid = $this->db->select('id')->where('record_uid', $uid)->limit(1)->get('users')->row_array();
+				if ($local_uid)
+				{
+					$skipped++;
+					continue;
+				}
+
+				$email = isset($row['email']) && trim((string) $row['email']) !== '' ? trim((string) $row['email']) : NULL;
+				$phone = isset($row['phone']) && trim((string) $row['phone']) !== '' ? trim((string) $row['phone']) : NULL;
+				$conflict_query = $this->db->select('id')->group_start()->where('username', $username);
+				if ($email !== NULL)
+				{
+					$conflict_query->or_where('email', $email);
+				}
+				if ($phone !== NULL)
+				{
+					$conflict_query->or_where('phone', $phone);
+				}
+				$conflict = $conflict_query->group_end()->limit(1)->get('users')->row_array();
+				if ($conflict)
+				{
+					$skipped++;
+					continue;
+				}
+
+				$local_row = array(
+					'record_uid' => $uid,
+					'username' => $username,
+					'name' => (string) $row['name'],
+					'phone' => $phone,
+					'email' => $email,
+					'email_verified_at' => isset($row['email_verified_at']) ? $row['email_verified_at'] : NULL,
+					'barangay' => isset($row['barangay']) ? $row['barangay'] : NULL,
+					'role' => 'user',
+					'password_hash' => (string) $row['password_hash'],
+					'sync_status' => 'synced',
+					'synced_at' => date('Y-m-d H:i:s'),
+					'sync_error' => NULL,
+				);
+				if ( ! $this->db->insert('users', $local_row))
+				{
+					$failed++;
+					log_message('error', 'Could not import cloud resident account UID ' . $uid . ' into the local database.');
+					continue;
+				}
+
+				$imported++;
+			}
+
+			if ($failed > 0)
+			{
+				return array(
+					'ok' => FALSE,
+					'imported' => $imported,
+					'skipped' => $skipped,
+					'failed' => $failed,
+					'message' => 'Imported ' . number_format($imported) . ' cloud resident account(s); ' . number_format($failed) . ' could not be saved locally.',
+				);
+			}
+
+			return array(
+				'ok' => TRUE,
+				'imported' => $imported,
+				'skipped' => $skipped,
+				'failed' => 0,
+				'message' => $imported > 0
+					? 'Imported ' . number_format($imported) . ' cloud resident account(s). ' . number_format($skipped) . ' existing, conflicting, or invalid account(s) were skipped.'
+					: ($skipped > 0
+						? 'No missing cloud resident accounts were imported. ' . number_format($skipped) . ' existing, conflicting, or invalid account(s) were skipped.'
+						: 'No cloud resident accounts are available to import.'),
+			);
+		}
+		catch (Throwable $e)
+		{
+			log_message('error', 'Cloud resident-account import failed: ' . $e->getMessage());
+			return array(
+				'ok' => FALSE,
+				'imported' => $imported,
+				'skipped' => $skipped,
+				'failed' => $failed,
+				'message' => 'Cloud resident-account import failed after importing ' . number_format($imported) . ' account(s). Check the cloud database connection and try again.',
+			);
+		}
+	}
+
 	protected function pending_rows($table, $limit)
 	{
 		if ( ! $this->db->table_exists($table) || ! $this->has_column($table, 'sync_status'))
@@ -483,14 +611,7 @@ class Sync_model extends CI_Model {
 			->from($table);
 		if ($table === 'users')
 		{
-			$query
-				->group_start()
-					->where('role', 'admin')
-					->or_group_start()
-						->where('role', 'user')
-						->where('email_verified_at IS NOT NULL', NULL, FALSE)
-					->group_end()
-				->group_end();
+			$query->where_in('role', array('admin', 'user'));
 		}
 
 		return $query->get()->result_array();

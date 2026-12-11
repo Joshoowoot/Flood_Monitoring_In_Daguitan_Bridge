@@ -2223,6 +2223,13 @@ class Admin extends CI_Controller {
 		$this->session->set_flashdata('sync_notice_type', $type);
 	}
 
+	protected function redirect_with_admin_notice($url, $message, $type)
+	{
+		$separator = strpos($url, '?') === FALSE ? '?' : '&';
+		redirect($url . $separator . 'cloud_notice=' . rawurlencode((string) $message)
+			. '&cloud_notice_type=' . rawurlencode((string) $type));
+	}
+
 	public function settings()
 	{
 		$this->require_admin();
@@ -2269,24 +2276,28 @@ class Admin extends CI_Controller {
 			: 'both';
 		if ( ! in_array($scope, array('water_level', 'user_accounts', 'both'), TRUE))
 		{
-			$this->set_admin_notice('Choose water level, user accounts, or both before syncing.', 'error');
-			redirect('admin/settings');
+			$message = 'Choose water level, user accounts, or both before syncing.';
+			$this->set_admin_notice($message, 'error');
+			$this->redirect_with_admin_notice(site_url('admin/settings'), $message, 'error');
 			return;
 		}
 		$this->load->model('Sync_model');
 		$result = $this->Sync_model->flush(NULL, $scope);
 		$sync_ok = ! empty($result['ok']);
+		$sync_changed = ! empty($result['pushed']);
+		$sync_partial = ! $sync_ok && $sync_changed;
+		$notice_type = $sync_partial ? 'warning' : ($sync_ok ? ($sync_changed ? 'success' : 'info') : 'error');
 		$this->set_admin_notice(
-			($sync_ok ? 'Sync successful. ' : 'Sync not successful. ') . $result['message'],
-			$sync_ok ? 'success' : 'error'
+			($sync_partial ? 'Sync partially completed. ' : ($sync_ok ? 'Sync complete. ' : 'Sync not successful. ')) . $result['message'],
+			$notice_type
 		);
 		$return = trim((string) $this->input->post('return_to'));
 		if ($return !== '' && $this->is_safe_admin_return($return))
 		{
-			redirect($return);
+			$this->redirect_with_admin_notice($return, $result['message'], $notice_type);
 			return;
 		}
-		redirect('admin/settings');
+		$this->redirect_with_admin_notice(site_url('admin/settings'), $result['message'], $notice_type);
 	}
 
 	public function delete_pending_readings()
@@ -2300,8 +2311,11 @@ class Admin extends CI_Controller {
 
 		$this->load->model('Sync_model');
 		$result = $this->Sync_model->delete_pending_readings();
-		$this->session->set_flashdata('sync_notice', $result['message']);
-		redirect('admin/settings');
+		$notice_type = empty($result['ok'])
+			? 'error'
+			: ((int) $result['deleted'] > 0 ? 'success' : 'info');
+		$this->set_admin_notice($result['message'], $notice_type);
+		$this->redirect_with_admin_notice(site_url('admin/settings'), $result['message'], $notice_type);
 	}
 
 	public function pull_cloud_readings()
@@ -2315,8 +2329,29 @@ class Admin extends CI_Controller {
 
 		$this->load->model('Sync_model');
 		$result = $this->Sync_model->pull_cloud_readings();
-		$this->session->set_flashdata('sync_notice', $result['message']);
-		redirect('admin/settings');
+		$notice_type = empty($result['ok'])
+			? (! empty($result['imported']) ? 'warning' : 'error')
+			: ((int) $result['imported'] > 0 ? 'success' : 'info');
+		$this->set_admin_notice($result['message'], $notice_type);
+		$this->redirect_with_admin_notice(site_url('admin/settings'), $result['message'], $notice_type);
+	}
+
+	public function pull_cloud_users()
+	{
+		$this->require_admin();
+		if ($this->input->method(TRUE) !== 'POST')
+		{
+			show_error('Cloud resident accounts must be imported from the Settings page.', 405);
+			return;
+		}
+
+		$this->load->model('Sync_model');
+		$result = $this->Sync_model->pull_cloud_users();
+		$notice_type = empty($result['ok'])
+			? (! empty($result['imported']) ? 'warning' : 'error')
+			: ((int) $result['imported'] > 0 ? 'success' : 'info');
+		$this->set_admin_notice($result['message'], $notice_type);
+		$this->redirect_with_admin_notice(site_url('admin/settings'), $result['message'], $notice_type);
 	}
 
 	public function auto_sync()

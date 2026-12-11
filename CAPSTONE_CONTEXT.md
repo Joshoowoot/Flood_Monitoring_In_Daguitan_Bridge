@@ -236,7 +236,7 @@ Used for:
 - synchronization
 - backup/data availability
 
-Queued local water-level readings and eligible account changes synchronize to the cloud. Admins may also import cloud water-level readings that are missing locally; this import does not overwrite matching local records. Resident account changes and deletion records remain local-to-cloud only.
+Queued local water-level readings and account changes synchronize to the cloud. Admins may also import cloud water-level readings and missing resident accounts; imports do not overwrite matching local records, and cloud admin accounts are not imported. Resident account changes and deletion records continue to synchronize from local to cloud.
 
 When connectivity is interrupted:
 

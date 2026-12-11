@@ -3,15 +3,13 @@
     "monitor_threshold_yellow_cm": 24.12,
     "monitor_threshold_red_cm": 35.26,
     "monitor_threshold_white_cm": 13.44,
-    "monitor_sensor_height_cm": 400,
-    "monitor_offline_after": 90,
+    "monitor_sensor_height_cm": 620,
+    "monitor_offline_after": 30,
     "notify_residents_email": false,
     "notify_residents_push": true,
     "notify_admin_on_red": true,
     "notify_admin_on_offline": true,
     "notify_residents_sms_auto": false,
     "sync_auto_enabled": false,
-    "sms_auto_last_result": null,
-    "monitor_threshold_yellow_m": 0.1,
-    "monitor_threshold_red_m": 0.2
+    "sms_auto_last_result": null
 }

@@ -24,7 +24,14 @@
       };
       var dismissButton = notice.querySelector('[data-admin-notice-dismiss]');
       if (dismissButton) dismissButton.addEventListener('click', dismissNotice);
-      window.setTimeout(dismissNotice, 5000);
+      if (notice.hasAttribute('data-admin-notice-scroll')) {
+        window.setTimeout(function () {
+          notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 0);
+      }
+      if ( ! notice.hasAttribute('data-admin-notice-persistent')) {
+        window.setTimeout(dismissNotice, 5000);
+      }
     })(statusNotices[noticeIndex]);
   }
 

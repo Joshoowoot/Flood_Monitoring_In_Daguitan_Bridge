@@ -10,7 +10,7 @@ The local application adds the `email`, `email_verified_at`, and unique email in
 
 The baseline schemas in `database/mdrrmo_dulag.sql` and `database/hybrid_sync.sql` include the new fields. If using a separately hosted production cloud database, add nullable `email VARCHAR(254)` and `email_verified_at DATETIME` columns to its `users` table and a unique index on `email` before enabling sync. The application checks for these cloud columns and logs a schema error rather than silently syncing an incomplete user record. Verification codes are stored as keyed hashes in the local database and are never copied to the cloud.
 
-Only verified resident accounts are synchronized. Admin rows continue to sync as before.
+Resident and admin accounts can be synchronized whether or not the resident email has been verified. Admins can import missing resident accounts from the cloud; imports do not overwrite local accounts and preserve the cloud verification status. Email verification is still required before a resident can activate and use the account.
 
 ## Resident flow
 

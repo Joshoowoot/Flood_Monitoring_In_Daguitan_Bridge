@@ -220,7 +220,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 			</div>
 		</form>
 	</div>
-	<p class="admin-settings-card__intro">Send queued local data to the cloud or import missing water-level readings from the cloud to this database.</p>
+	<p class="admin-settings-card__intro">Send queued local data to the cloud or import missing water-level readings and resident accounts from the cloud to this database.</p>
 	<form method="post" action="<?php echo site_url('admin/sync'); ?>" class="admin-settings-sync-form" id="adminSettingsSyncForm">
 		<?php echo csrf_field(); ?>
 		<input type="hidden" name="return_to" value="<?php echo html_escape(site_url('admin/settings')); ?>">
@@ -246,7 +246,7 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 		<div class="admin-settings-sync-actions">
 			<div class="admin-settings-sync-actions__intro">
 				<strong>Manual data actions</strong>
-				<p>Sync sends pending or failed rows. Cloud import adds missing readings without replacing existing local readings.</p>
+				<p>Sync sends pending or failed rows. Cloud imports add missing readings and resident accounts without replacing existing local records. Admin accounts are not imported.</p>
 			</div>
 			<div class="admin-settings-sync-action-buttons" role="group" aria-label="Cloud data actions">
 				<button class="btn btn--primary" type="submit">
@@ -264,6 +264,12 @@ $pending_users = isset($sync['pending_users']) ? (int) $sync['pending_users'] : 
 					onclick="return confirm('Import missing water-level readings from the cloud to this local database? Existing local readings will not be replaced.');">
 					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M5 17v3h14v-3" /></svg>
 					<span>Get readings from cloud</span>
+				</button>
+				<button class="btn btn--ghost admin-settings-sync-pull" type="submit"
+					formaction="<?php echo site_url('admin/pull_cloud_users'); ?>"
+					onclick="return confirm('Import missing resident accounts from the cloud to this local website? Existing local accounts will not be replaced. Imported accounts keep their cloud email-verification status.');">
+					<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M5 17v3h14v-3" /></svg>
+					<span>Get users from cloud</span>
 				</button>
 			</div>
 		</div>

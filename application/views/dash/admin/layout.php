@@ -1,7 +1,18 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $section = isset($admin_section) ? $admin_section : 'dashboard';
 $admin_login_notice = $this->session->flashdata('admin_login_notice');
-$sync_notice_type = $this->session->flashdata('sync_notice_type');
+$cloud_notice = $this->input->get('cloud_notice');
+$cloud_notice_type = $this->input->get('cloud_notice_type');
+if (is_string($cloud_notice) && trim($cloud_notice) !== ''
+	&& is_string($cloud_notice_type) && in_array($cloud_notice_type, array('success', 'error', 'warning', 'info'), TRUE))
+{
+	$sync_notice = $cloud_notice;
+	$sync_notice_type = $cloud_notice_type;
+}
+else
+{
+	$sync_notice_type = $this->session->flashdata('sync_notice_type');
+}
 $sync_notice_type = in_array($sync_notice_type, array('success', 'error', 'warning', 'info'), TRUE)
 	? $sync_notice_type
 	: 'info';
@@ -135,7 +146,7 @@ function admin_nav_icon($key) {
 					<div class="admin-notice admin-notice--<?php echo html_escape($sync_notice_type); ?>"
 						role="<?php echo $sync_notice_type === 'error' ? 'alert' : 'status'; ?>"
 						aria-live="<?php echo $sync_notice_type === 'error' ? 'assertive' : 'polite'; ?>"
-						aria-atomic="true" data-admin-notice>
+						aria-atomic="true" data-admin-notice data-admin-notice-persistent data-admin-notice-scroll>
 						<span class="admin-notice__icon" aria-hidden="true">
 							<?php if ($sync_notice_type === 'success'): ?>
 								<svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4.5 4.5L19 7" /></svg>
@@ -206,7 +217,7 @@ function admin_nav_icon($key) {
 		echo json_encode($admin_js, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
 		?>;
 	</script>
-	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261210-sync-notice-v1"></script>
+	<script src="<?php echo html_escape($asset_url); ?>js/admin-portal.js?v=20261211-cloud-action-banner-v2"></script>
 	<?php if (in_array($section, array('dashboard', 'analytics'), TRUE)): ?>
 	<script src="<?php echo html_escape($asset_url); ?>js/admin-analytics.js?v=20261210-water-trend"></script>
 	<?php endif; ?>

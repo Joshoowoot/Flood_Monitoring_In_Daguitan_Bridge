@@ -1,6 +1,6 @@
 # TiDB Cloud Starter setup
 
-The application uses local MySQL for normal page requests and device ingestion. TiDB Cloud Starter receives queued resident-account changes and water readings. Admins can also manually import cloud water-level readings that are missing locally; matching local readings are not overwritten. Resident-account changes and removals remain local-to-cloud only. This setup uses TiDB's MySQL-compatible endpoint.
+The application uses local MySQL for normal page requests and device ingestion. TiDB Cloud Starter receives queued resident-account changes and water readings. Admins can manually import missing cloud water-level readings and resident accounts; matching local records are not overwritten. Resident-account changes and removals still sync from local to cloud. This setup uses TiDB's MySQL-compatible endpoint.
 
 ## 1. Create the TiDB instance
 
@@ -49,6 +49,6 @@ Use Windows Task Scheduler to run `php index.php sync_job run` periodically with
 
 ## Scope and limitations
 
-This integration syncs queued `users` and `water_readings` to the cloud and applies queued resident deletions. The Settings page can pull cloud water readings into the local database, adding only records whose `record_uid` is not already present. It does not sync announcements, reports, notifications, login history, uploaded files, or application configuration. Account changes and deletions do not pull down from cloud. Check TiDB's current plan limits before depending on it for production workloads.
+This integration syncs queued `users` and `water_readings` to the cloud and applies queued resident deletions. Settings can import missing cloud water readings and resident accounts into the local database. Imports skip records with an existing `record_uid` or a conflicting local username, email, or phone; they never overwrite local accounts. Only resident accounts are imported, not cloud admins. Email-verification status is preserved, so unverified residents remain unable to sign in until verified. Announcements, reports, notifications, login history, uploaded files, and application configuration are not synchronized. Deletions still sync from local to cloud only. Check TiDB's current plan limits before depending on it for production workloads.
 
 The cloud `users` table contains `password_hash` values. Restrict database access accordingly.

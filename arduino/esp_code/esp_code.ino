@@ -108,13 +108,12 @@ const char* warningName(float level) {
 // Set your Wi-Fi information in secrets.h.
 // DO NOT share your Wi-Fi password with anyone.
 
-
 // ======================================================
 // SERVER CONFIGURATION
 // ======================================================
 
 // PC running XAMPP / CodeIgniter
-const char* PC_IP = "192.168.100.207";
+const char* PC_IP = "192.168.100.191";
 
 // API_KEY in secrets.h must match monitor_api_key in application/config/secrets.php.
 #include "secrets.h"
@@ -128,7 +127,7 @@ String ingestUrl() {
 
   String url = "http://";
   url += PC_IP;
-  url += "/Flood_Monitoring_In_Daguitan_Bridge/index.php/api/ingest";
+  url += "/ONE_DULAG_MDRRMO/index.php/api/ingest";
 
   return url;
 }
